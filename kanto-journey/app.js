@@ -10,22 +10,58 @@ if(!document.documentElement.dataset.pjVersion||
  return;
 }
 const {Game,cap,root,stats,cooldown,moveCD,known,moveName,journey}=Kanto;
-const SAVE_KEY='kanto-journey-v1',RUN_KEY=SAVE_KEY+'-active',runId=Math.random().toString(36).slice(2);let saveWarning=false,ownsSession=true;try{localStorage.setItem(RUN_KEY,runId)}catch{}
+const SAVE_KEY='kanto-journey-v1',RUN_KEY=SAVE_KEY+'-active',runId=Math.random().toString(36).slice(2);
 const validSave=KantoState.validate;
 const native=window.KantoNative;
 if(native?.native)document.documentElement.classList.add('native');
+
+let saveWarning=false,ownsSession=true,localReadable=true,temporary=false;
 let initial=null,corruptSave=false,sources=[];
-if(native?.native){try{await native.ready;const saved=await Promise.race([native.readSave(),new Promise((_,reject)=>setTimeout(()=>reject(Error('Tempo de leitura excedido')),4000))]);if(saved)sources.push(saved)}catch{saveWarning=true}}
-try{const local=localStorage.getItem(SAVE_KEY);if(local)sources.push(local)}catch{saveWarning=true}
+if(native?.native){
+ let timer;
+ try{
+  const saved=await Promise.race([
+   Promise.resolve(native.ready).then(()=>native.readSave()),
+   new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Tempo de leitura excedido')),4000)})
+  ]);
+  if(saved!=null)sources.push(saved);
+ }catch{
+  // An older local mirror cannot be written over unread native preferences.
+  temporary=true;
+ }finally{clearTimeout(timer)}
+}
+try{
+ const local=localStorage.getItem(SAVE_KEY);
+ if(local!=null)sources.push(local);
+}catch{localReadable=false}
 for(const raw of sources){try{initial=validSave(JSON.parse(raw));break}catch{corruptSave=true}}
-// A failed read must not turn a visibility event or a tap into an implicit reset.
+// An exception differs from the absence of a save. Never claim a session or
+// write to an unread storage area, even if it becomes writable on pagehide.
+if(!localReadable&&!initial)temporary=true;
+if(!native?.native&&!temporary){
+ try{localStorage.setItem(RUN_KEY,runId)}catch{temporary=true}
+}
+if(temporary){
+ const app=document.getElementById('app');
+ app.innerHTML=`<main class="storage-recovery paper-panel" role="alert">
+  <h1>Não foi possível acessar o progresso</h1>
+  <p>Seus dados foram preservados. Tente novamente para abrir a partida salva.</p>
+  <button type="button" class="primary" id="storage-retry">Tentar novamente</button>
+  <p>${initial?'Você pode usar uma cópia disponível, que pode estar desatualizada.':'Você pode iniciar uma partida temporária.'} As mudanças serão perdidas ao sair. Para guardá-las, exporte um backup em Opções.</p>
+  <button type="button" id="storage-temporary">Jogar sem salvar</button>
+ </main>`;
+ document.getElementById('storage-retry').onclick=()=>location.reload();
+ await new Promise(resolve=>{document.getElementById('storage-temporary').onclick=resolve});
+ app.replaceChildren();
+}
+// A readable but malformed save is exportable before explicit recovery.
 let protectedSave=!initial&&corruptSave?sources[0]:null;
-saveWarning=saveWarning||corruptSave;
+saveWarning=corruptSave;
 let game=new Game(initial);game.s.auto=false;window.game=game;
 const oldNext=Game.prototype.next;
 Game.prototype.next=function(){if(PokeJourneyShell.activateNext(this))return true;return oldNext.apply(this,arguments)};
 const oldStartJourney=Game.prototype.startJourney;
-Game.prototype.startJourney=function(){const started=oldStartJourney.apply(this,arguments);if(started)PokeJourneyShell.setupJourney(this);return started};let tab='journey',starter=1,modal=null,dexSearch='',dexFilter='all',captureTime=0,needle=0,lastFrame=performance.now(),lastPaint=0,lastSave=0,autoElapsed=0,soundOn=false,audioCtx=null,manualPaused=initial?.phase==='battle',offlineReady=!!native?.native,offlineStatus=native?.native?'ready':(!window.isSecureContext||!('serviceWorker'in navigator)?'unsupported':'preparing');
+Game.prototype.startJourney=function(){const started=oldStartJourney.apply(this,arguments);if(started)PokeJourneyShell.setupJourney(this);return started};let tab='journey',starter=1,modal=null,mapGuide=false,dexSearch='',dexFilter='all',captureTime=0,needle=0,lastFrame=performance.now(),lastPaint=0,lastSave=0,autoElapsed=0,soundOn=false,audioCtx=null,manualPaused=initial?.phase==='battle',offlineReady=!!native?.native,offlineStatus=native?.native?'ready':(!window.isSecureContext||!('serviceWorker'in navigator)?'unsupported':'preparing');
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sprite=(id,side='front',cls='')=>`<img class="${cls}" src="assets/${id}-${side}.png" alt="${esc(cap(DEX[id].name))}" draggable="false">`;
@@ -34,9 +70,9 @@ const number=n=>n.toLocaleString('pt-BR');const owned=()=>[...game.s.party,...ga
 const btn=(text,action,cls='',disabled=false)=>`<button type="button" class="${cls}" data-action="${action}" ${disabled?'disabled':''}>${text}</button>`;
 function toast(t){$('#toast').textContent=t;$('#toast').style.display='block';clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('#toast').style.display='none',3200)}
 function save(){
- if(!ownsSession||protectedSave)return;
+ if(!ownsSession||temporary||protectedSave!==null)return;
  const value=JSON.stringify(game.s);let localOK=false;
- try{if(!native?.native&&localStorage.getItem(RUN_KEY)!==runId)return;localStorage.setItem(SAVE_KEY,value);localOK=true}catch{}
+ try{if(!native?.native&&localStorage.getItem(RUN_KEY)!==runId)return;if(localReadable){localStorage.setItem(SAVE_KEY,value);localOK=true}}catch{}
  if(native?.native)native.writeSave(value).catch(()=>toast('Não foi possível gravar o save nativo. Exporte um backup.'));
  if(!localOK&&!native?.native&&!saveWarning){toast('Salvamento local indisponível. Exporte seu progresso em Opções.');saveWarning=true}
  lastSave=performance.now();
@@ -71,14 +107,42 @@ function journeyView(){
  const s=game.s;
  let content=PokeJourneyShell.mapView(game,btn)+PokeJourneyShell.battleScene(game,btn,sprite,battleCard,types,moveName,manualPaused);
  if(s.phase==='capture'&&!s.captureNotice)game.resolveCapture();
- if(s.captureNotice){const n=s.captureNotice;content+=`<div class="pj-capture-overlay" role="dialog" aria-modal="true" aria-label="Captura"><div class="pj-capture-result"><b>${n.success?'Pokémon capturado!':'Pokémon escapou!'}</b>${sprite(n.id,'front','pj-captured-sprite')}<h2>${esc(cap(DEX[n.id].name))}</h2><p>Nv. ${n.level} · ${n.success?(n.duplicate?'Linha repetida: +1 Candy.':s.party.some(p=>p.id===n.id)?'Entrou na equipe!':'Enviado ao PC.'):'Probabilidade: 50%.'}</p>${btn('Continuar','captureDismiss','pj-main-action')}</div></div>`;}
+ if(s.captureNotice){const n=s.captureNotice;content+=`<div class="pj-capture-overlay" role="dialog" aria-modal="true" aria-label="Captura"><div class="pj-capture-result"><b>${n.success?'Pokémon capturado!':'Pokémon escapou!'}</b>${sprite(n.id,'front','pj-captured-sprite')}<h2>${esc(cap(DEX[n.id].name))}</h2><p>Nv. ${n.level} · ${n.success?(n.duplicate?'Registro na Pokédex e +1 Candy. Nenhum novo exemplar.':s.party.some(p=>p.id===n.id)?'Entrou na equipe!':'Enviado ao PC.'):'Probabilidade: 50%.'}</p>${btn('Continuar','captureDismiss','pj-main-action')}</div></div>`;}
 
 
  return content;
 }
 function teamView(){return `${top('Seu time','Companheiros de jornada',`<span class="chip">${owned().length} Pokémon</span>`)}<div class="section-note">${['city','boss'].includes(game.s.phase)?'Abra a ficha para equipar golpes ou gastar Candies. Use o PC para trocar os integrantes.':'Durante a jornada, somente a ordem da equipe pode mudar. Durante a batalha, toque em Trocar.'}</div><div class="mobile-party-grid">${game.s.party.map(partyCard).join('')}</div><div class="subheading"><h3>PC de Pokémon</h3>${btn('Abrir PC','pc','small',!['city','boss'].includes(game.s.phase))}</div><div class="cards-grid">${game.s.pc.length?game.s.pc.map(p=>`<button class="pokemon-tile" data-action="profile:${p.uid}">${sprite(p.id)}<b>${esc(cap(DEX[p.id].name))}</b><p class="muted">Nv.${p.level} · PC</p>${types(p.id)}</button>`).join(''):'<p class="muted">O PC ainda está vazio.</p>'}</div>`}
+function trainingGuide(s,available){
+ const routes=PokeJourneyShell.collectionRoutes(s);
+ const finished=s.caught.length===151;
+ const hint=finished?'Pokédex completa! Você registrou as 151 espécies.':
+  !s.unlocked?'Vença Brock para liberar o primeiro treino.':
+  !available?'Volte ao checkpoint para iniciar um treino.':
+  !routes.length?'Confira as evoluções da equipe e do PC ou avance para liberar novas rotas.':
+  '';
+ const speciesLink=(id,label)=>`<button class="guide-species" data-action="dex:${id}" type="button">${sprite(id)}<span>${label||esc(cap(DEX[id].name))}</span></button>`;
+ const cards=routes.map(({index,steps,ids,gift,repeatEevee})=>{
+  const c=CAMPAIGN[index];
+  return `<article class="guide-route" data-journey="${index}">
+   <header><div><span class="eyebrow">Jornada ${String(index+1).padStart(2,'0')} · ${steps} pontos</span>
+   <h3>${esc(c.city)} → ${esc(c.next)}</h3></div>
+   ${btn('Treinar','train:'+index,'small',!available)}</header>
+   ${gift?'<p>Presente no Monte Lua</p>'+speciesLink(gift):''}
+   ${ids.length?'<p>Encontros possíveis</p><div class="guide-choices">'+ids.map(id=>speciesLink(id,repeatEevee&&id===133?'Outro Eevee':'')).join('')+'</div>':''}
+  </article>`;
+ });
+ return `${hint?'<div class="section-note guide-note">'+hint+'</div>':''}
+  <div class="route-list guide-list">${cards.join('')}</div>`;
+}
 function mapView(){
  const s=game.s, available=['city','boss'].includes(s.phase);
+ const heading=`${top('De Pallet à Liga','Mapa de Kanto',`<span class="chip">${s.unlocked} / ${CAMPAIGN.length} jornadas</span>`)}
+ <div class="map-toolbar"><div class="map-mode" role="group" aria-label="Exibir no mapa">
+ <button type="button" aria-pressed="${!mapGuide}" data-action="mapMode:story">Jornadas</button>
+ <button type="button" aria-pressed="${mapGuide}" data-action="mapMode:guide">Onde treinar</button></div>
+ ${mapGuide?`<div class="guide-links">${btn('Evoluções','guideDex:evolve','small')}${s.caught.length===151?'':btn('Faltantes','guideDex:missing','small')}${btn('Dicas','guideHelp','small')}</div>`:''}</div>`;
+ if(mapGuide)return heading+trainingGuide(s,available);
  const rows=CAMPAIGN.map((c,i)=>{
   const done=i<s.unlocked, current=i===s.unlocked, hasRoute=c.segments.length>0;
   const checkpoint=current&&s.phase==='boss';
@@ -89,8 +153,7 @@ function mapView(){
    <div class="route-info"><b>${esc(c.city)} → ${esc(c.next)}</b><p>${esc(c.boss)} · Nv. ${c.level} ${c.badge?'· Insígnia '+c.badge:''}</p>
    <span class="tiny muted">${done?'✓ CONCLUÍDA':current?'◆ PRÓXIMO DESTINO':'BLOQUEADA'}</span></div>${action}</div>`;
  }).join('');
- return `${top('De Pallet à Liga','Mapa de Kanto',`<span class="chip">${s.unlocked} / ${CAMPAIGN.length} jornadas</span>`)}
- <div class="section-note">${available?'Treine nas rotas concluídas para encontrar novas espécies e ganhar experiência. Ao terminar, você volta ao seu checkpoint.':'Volte ao checkpoint para treinar ou mudar de rota.'}</div><div class="route-list">${rows}</div>`;
+ return heading+` <div class="section-note">${available?'Treine nas rotas concluídas para encontrar novas espécies e ganhar experiência. Ao terminar, você volta ao seu checkpoint.':'Volte ao checkpoint para treinar ou mudar de rota.'}</div><div class="route-list">${rows}</div>`;
 }
 function dexView(){
  const s=game.s, query=dexSearch.trim().toLowerCase();
@@ -120,7 +183,7 @@ function dexView(){
   <div class="cards-grid">${cards.join('')||'<p>'+empty+'</p>'}</div>`;
 }
 function bagView(){let s=game.s;return `${top('Suprimentos','Mochila',btn('Visitar Poké Mart','shop','small',!['city','boss'].includes(s.phase)))}<div class="shop-grid">${Object.entries(ITEMS).map(([k,v])=>`<div class="shop-item"><span class="eyebrow">${['ball','great','ultra'].includes(k)?'Captura':k==='potion'?'Recuperação':'Evolução'}</span><h3 style="margin-top:7px">${v.name}</h3><p>Na mochila: <b>${s.bag[k]||0}</b></p></div>`).join('')}</div><div class="subheading"><h3>Candies por linha evolutiva</h3></div><div class="cards-grid">${Object.entries(s.candies).filter(([id,n])=>n>0).map(([id,n])=>`<div class="pokemon-tile">${sprite(id)}<b>${esc(cap(DEX[id].name))}</b><span class="muted">${n} Candies</span></div>`).join('')||'<p class="muted">Capture repetidos para ganhar Candies.</p>'}</div>`}
-function starterView(){return `<div class="starter-screen"><header><div class="brand"><span class="pokeball"></span>POKEJOURNEY</div><span class="tiny muted">AUTO BATTLER · v${PokeJourneyShell.BUILD_VERSION}</span></header><section class="starter-content"><span class="eyebrow">Professor Oak tem um presente para você</span><h1>Toda grande jornada<br>começa com uma escolha.</h1><p>Escolha seu primeiro parceiro, vença a Liga de Kanto e complete a Pokédex.</p><div class="starter-choices">${[1,4,7].map((id,i)=>`<button class="starter-choice ${starter===id?'chosen':''}" aria-pressed="${starter===id}" data-action="starter:${id}"><span class="number">Nº ${String(id).padStart(3,'0')}</span>${sprite(id)}<h3>${cap(DEX[id].name)}</h3>${types(id)}<p>${['Equilibrado e resistente.','Ataque e evolução explosivos.','Defesa para seguir em frente.'][i]}</p></button>`).join('')}</div>${btn(protectedSave?'Recuperar progresso':'Escolher '+cap(DEX[starter].name)+' →','confirmStarter','primary')}<div class="starter-foot"><span>◒ Captura automática</span><span>◆ 8 insígnias e a Liga</span><span>▣ 151 Pokémon</span></div><p class="footer-note" style="margin-top:25px">Fan game gratuito · Sprites e dados da PokéAPI · Salvamento automático local</p><div class="starter-links">${btn('Como jogar','help','small ghost')}${btn('Opções e backup','settings','small ghost')}</div></section></div>`}
+function starterView(){return `<div class="starter-screen"><header><div class="brand"><span class="pokeball"></span>POKEJOURNEY</div><span class="tiny muted">AUTO BATTLER · v${PokeJourneyShell.BUILD_VERSION}</span></header><section class="starter-content"><span class="eyebrow">Professor Oak tem um presente para você</span><h1>Toda grande jornada<br>começa com uma escolha.</h1><p>Escolha seu primeiro parceiro, vença a Liga de Kanto e complete a Pokédex.</p><div class="starter-choices">${[1,4,7].map((id,i)=>`<button class="starter-choice ${starter===id?'chosen':''}" aria-pressed="${starter===id}" data-action="starter:${id}"><span class="number">Nº ${String(id).padStart(3,'0')}</span>${sprite(id)}<h3>${cap(DEX[id].name)}</h3>${types(id)}<p>${['Equilibrado e resistente.','Ataque e evolução explosivos.','Defesa para seguir em frente.'][i]}</p></button>`).join('')}</div>${btn(protectedSave!==null?'Recuperar progresso':'Escolher '+cap(DEX[starter].name)+' →','confirmStarter','primary')}<div class="starter-foot"><span>◒ Captura automática</span><span>◆ 8 insígnias e a Liga</span><span>▣ 151 Pokémon</span></div><p class="footer-note" style="margin-top:25px">Fan game gratuito · Sprites e dados da PokéAPI · Salvamento automático local</p><div class="starter-links">${btn('Como jogar','help','small ghost')}${btn('Opções e backup','settings','small ghost')}</div></section></div>`}
 function render(){
  let rootEl=$('#app');
  if(!game.s.started){
@@ -128,7 +191,7 @@ function render(){
   if(rootEl.querySelector('.starter-choices')){
    rootEl.querySelectorAll('.starter-choice').forEach(button=>{const chosen=button.dataset.action==='starter:'+starter;button.classList.toggle('chosen',chosen);button.setAttribute('aria-pressed',String(chosen))});
    const confirm=rootEl.querySelector('[data-action="confirmStarter"]');
-   if(confirm)confirm.textContent=protectedSave?'Recuperar progresso':'Escolher '+cap(DEX[starter].name)+' →';
+   if(confirm)confirm.textContent=protectedSave!==null?'Recuperar progresso':'Escolher '+cap(DEX[starter].name)+' →';
   }else rootEl.innerHTML=starterView();
   game.dirty=false;
   return;
@@ -280,8 +343,10 @@ function dexInfo(id){
   source('Jornada '+(index+1)+' · '+state,areas.map(esc).join(' · '),training(index));
  }
  const family=all.find(p=>root(p.id)===root(id));
+ if(!family&&evolution&&routes.length&&!s.caught.includes(evolution.from))
+  source('Para treinar as duas formas','Capture '+name(evolution.from)+' primeiro. Se começar por '+name(id)+', uma captura posterior de '+name(evolution.from)+' registra a espécie e rende Candy, sem outro exemplar.',btn('Ver '+name(evolution.from),'dex:'+evolution.from,'small'));
  if(!member&&family&&root(id)!==133&&routes.length)
-  source('Família na coleção · '+name(family.id),'Uma nova captura desta família rende Candy e registra a espécie na Pokédex.');
+  source('Família na coleção · '+name(family.id),'Uma nova captura registra a espécie e rende Candy. Não entra outro exemplar na equipe ou no PC. A evolução não pode ser desfeita.');
  showModal('#'+String(id).padStart(3,'0')+' '+name(id),`
   <div class="profile-head">${sprite(id)}<div><h2>${name(id)}</h2>${types(id)}
    <p class="muted">${place}</p>${member?btn('Ver ficha','profile:'+member.uid,'small'):''}</div></div>
@@ -291,14 +356,14 @@ function dexInfo(id){
 function help(){
  showModal('Manual do treinador',`<div class="help-text">
  <h3>De Pallet ao Hall da Fama</h3>
- <p>Escolha seu inicial, inicie a jornada e avance pelos encontros. Conquiste oito insígnias, vença a Liga e explore cinco expedições lendárias. O mapa mostra seu progresso nas 20 jornadas.</p>
+ <p>Escolha seu inicial, inicie a jornada e avance pelos encontros. Conquiste oito insígnias, vença a Liga e explore cinco expedições lendárias. O mapa mostra seu progresso nas 20 jornadas. Em Onde treinar, veja quais formas básicas faltam nas rotas concluídas. Toque na espécie para conferir o local e o método.</p>
  <h3>Combate e trocas</h3>
  <p>Seu Pokémon ataca sozinho. Velocidade e recargas determinam quando cada golpe fica pronto. Ele prioriza o dano esperado, levando em conta tipos, precisão, ataque e defesa. Investida está sempre equipada. Na ficha você escolhe outros dois golpes, incluindo Rosnar e Endurecer.</p>
  <p>Toque em um colega da equipe para trocar. Espere terminar o ataque em andamento. O novo parceiro espera metade do intervalo e precisa atacar antes da próxima troca. Toda a equipe recebe experiência, com uma parcela menor para quem ficou sem forças.</p>
  <h3>Captura automática</h3>
  <p>Após vencer um selvagem, você tem uma única chance de 50%, sem gastar bolas. Toque em Continuar para fechar o resultado. Com Auto ligado, a jornada prossegue até o próximo aviso ou chefe.</p>
  <h3>Equipe, PC e Candy</h3>
- <p>Até seis Pokémon viajam com você. Os demais vão para o PC. Uma captura da mesma família registra a espécie e rende Candy. Na ficha, use Candies para aumentar atributos e dano ou liberar um golpe especial para equipar.</p>
+ <p>Até seis Pokémon viajam com você. Os demais vão para o PC. Na mesma família, a recaptura registra a espécie e rende Candy, sem outro exemplar. Para treinar todas as formas, comece pela primeira. A evolução é permanente. Eevee pode voltar a entrar enquanto faltar um dos três ramos. Na ficha, use Candies para aumentar atributos e dano ou liberar um golpe especial para equipar.</p>
  <p>As evoluções por nível são automáticas. Compre pedras e o Cabo de Troca na loja. Após evoluir Eevee, capture outro para obter um ramo diferente.</p>
  <p>Quando vir uma indicação de novos golpes, abra a ficha. A estrela marca sugestões gerais por potência, afinidade com o tipo do Pokémon e precisão. Leve em conta as resistências do adversário antes de escolher.</p>
  <h3>Retorno e treino</h3>
@@ -354,19 +419,20 @@ function updateOfflineStatus(status){
 function settings(){
  const [label,detail]=offlineInfo();
  showModal('Opções',`
-  ${protectedSave?'<div class="section-note" role="alert">O save local não pôde ser lido. A gravação automática está suspensa para proteger seus dados. Exporte o arquivo original antes de importar um backup ou recomeçar.</div>':''}
+  ${temporary?'<div class="section-note" role="alert"><b>Sessão temporária</b><p>O progresso deste dispositivo não será alterado. Exporte um backup antes de sair.</p></div>':''}
+  ${protectedSave!==null?'<div class="section-note" role="alert">O save local não pôde ser lido. A gravação automática está suspensa para proteger seus dados. Exporte o arquivo original antes de importar um backup ou recomeçar.</div>':''}
   <div class="settings-row" id="offline-status"><div><b>Jogar sem internet</b><p>${detail}</p></div><span class="chip">${label}</span></div>
   ${installOptions()}
   <div class="settings-row"><div><b>Áudio de combate</b><p>Efeitos sintetizados.</p></div>${btn(soundOn?'Ligado':'Desligado','sound','small')}</div>
-  <div class="settings-row"><div><b>Backup do progresso</b><p>Transfira seu save entre dispositivos.</p></div>${btn(protectedSave?'Exportar original':'Exportar save','export','small',!protectedSave&&!game.s.started)}</div>
-  <div class="settings-row"><div><b>Importar progresso</b><p>Substitui o progresso atual após confirmação.</p></div><label class="chip import-label">Escolher arquivo<input id="import-save" type="file" accept=".json,application/json"></label></div>
+  <div class="settings-row"><div><b>Backup do progresso</b><p>Transfira seu save entre dispositivos.</p></div>${btn(protectedSave!==null?'Exportar original':'Exportar save','export','small',protectedSave===null&&!game.s.started)}</div>
+  <div class="settings-row"><div><b>Importar progresso</b><p>${temporary?'Importa somente nesta sessão.':'Substitui o progresso atual após confirmação.'}</p></div><label class="chip import-label">Escolher arquivo<input id="import-save" type="file" accept=".json,application/json"></label></div>
   <div class="settings-row"><div><b>Guia de jogo</b><p>Regras de combate, capturas e evolução.</p></div>${btn('Como jogar','help','small')}</div>
-  <div class="settings-row"><div><b>Nova aventura</b><p>Apaga o save atual neste dispositivo.</p></div>${btn('Recomeçar','reset','small',!protectedSave&&!game.s.started)}</div>
+  <div class="settings-row"><div><b>Nova aventura</b><p>${temporary?'Recomeça apenas nesta sessão.':'Apaga o save atual neste dispositivo.'}</p></div>${btn('Recomeçar','reset','small',protectedSave===null&&!game.s.started)}</div>
   <p class="footer-note">PokeJourney v${PokeJourneyShell.BUILD_VERSION} · Fan game gratuito. Pokémon e personagens pertencem aos seus respectivos titulares. Dados e sprites da PokéAPI. Interface e cenários originais inspirados nos RPGs de GBA.</p>`,'settings');
 }
 function refreshModal(){if(modal?.startsWith('profile:'))profile(modal.slice(8));else if(modal==='shop')shop();else if(modal==='pc')pc()}
 async function exportSave(){
- const value=protectedSave||JSON.stringify(game.s,null,2);
+ const value=protectedSave??JSON.stringify(game.s,null,2);
  try{
   if(native?.native){await native.exportSave(value);toast('Backup disponibilizado para salvar ou compartilhar.');return}
   let a=document.createElement('a'),url=URL.createObjectURL(new Blob([value],{type:'application/json'}));a.href=url;a.download='kanto-journey-save.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('Backup exportado.');
@@ -376,16 +442,22 @@ function handle(action){let [cmd,a,b]=action.split(':');let s=game.s;if(!ownsSes
 case 'theme':PokeJourneyShell.setTheme(a);break;
 case 'path':if(s.phase==='ready'){const j=PokeJourneyShell.ensureJourney(game);if(PokeJourneyShell.options(game,j.pos).some(o=>o.index===+a)){j.routeChoices[j.pos]=+a;game.touch()}}break;
 case 'trainerCard':showModal('Seu treinador',`<p>Você conquistou ${s.badges.length} insígnias e registrou ${s.caught.length} Pokémon.</p><p>Kanto · ${s.unlocked} de ${CAMPAIGN.length} jornadas concluídas.</p>${btn('Fechar','close','primary')}`,'trainer');return;
-case 'starter':starter=+a;beep();break;case 'confirmStarter':if(protectedSave){settings();return}game.start(starter);beep(750);break;case 'tab':tab=a;break;case 'start':manualPaused=false;game.startJourney();tab='journey';break;case 'route':manualPaused=false;game.startJourney(+a);tab='journey';break;case 'train':if(game.startJourney(+a,true)){manualPaused=false;closeModal();tab='journey'}break;case 'next':if(!s.captureNotice)game.next();break;case 'boss':game.boss();break;case 'continuePlaying':manualPaused=false;closeModal();break;case 'pause':manualPaused=!manualPaused;lastFrame=performance.now();break;case 'exitNative':save();native?.exit();return;case 'auto':s.auto=!s.auto;autoElapsed=0;break;case 'speed':s.speed=+a;break;case 'swap':if(!game.swap(+a))toast('Aguarde o ataque terminar para trocar.');break;case 'order':game.reorder(+a,+b);break;case 'return':game.returnHome();break;case 'retreat':game.retreat();break;case 'catch':{if(manualPaused){toast('Retome a captura antes de lançar.');return}let quality=Math.max(0,1-Math.abs(needle-.5)*2),r=game.capture(a,quality);if(r){beep(r.success?850:200,.2);toast(r.success?'Captura bem-sucedida!':`Escapou! Precisão ${Math.round(quality*100)}%. Tente outra vez.`)}break}case 'skip':game.skipCapture();break;case 'heal':game.heal();break;case 'pc':pc();return;case 'pcpick':pcPick(a);return;case 'pcswap':game.pcSwap(a,+b);closeModal();break;case 'deposit':game.deposit(a);closeModal();break;case 'profile':profile(a);return;case 'upgrade':if(!game.upgrade(a,b))toast('Candies insuficientes ou limite atingido.');refreshModal();break;case 'evolve':if(!game.stone(a,+b))toast('Item indisponível ou evolução já registrada.');refreshModal();break;case 'potion':game.potion(a);refreshModal();break;case 'shop':shop();return;case 'buy':game.buy(a,+b);shop();break;case 'dex':dexInfo(+a);return;case 'filter':dexFilter=a;break;case 'settings':settings();return;case 'install':installWebApp();return;case 'sound':soundOn=!soundOn;beep();settings();return;case 'help':help();return;case 'export':exportSave();return;case 'reset':showModal('Começar uma nova aventura?',`<p>Exporte seu save antes de continuar. O progresso atual será apagado.</p><div class="row">${btn('Cancelar','close')}${btn('Apagar e recomeçar','resetConfirm','primary')}</div>`,'reset');return;case 'resetConfirm':protectedSave=null;game=new Game();window.game=game;game.changed=()=>{game.dirty=true};game.event=animateAttack;starter=1;tab='journey';manualPaused=false;closeModal();break;case 'takeover':try{let data=localStorage.getItem(SAVE_KEY);if(data){game=new Game(validSave(JSON.parse(data)));window.game=game;game.changed=()=>{game.dirty=true};game.event=animateAttack;game.s.auto=false}localStorage.setItem(RUN_KEY,runId);ownsSession=true;protectedSave=null;phaseBefore=game.s.phase;manualPaused=game.s.phase==='battle';tab='journey';closeModal()}catch{toast('Não foi possível recuperar o save.')}break;case 'close':if(!ownsSession)return;closeModal();return;case 'importConfirm':if(window.pendingImport){game=new Game(window.pendingImport);protectedSave=null;window.game=game;game.s.auto=false;game.changed=()=>{game.dirty=true};game.event=animateAttack;window.pendingImport=null;tab='journey';manualPaused=game.s.phase==='battle';closeModal();toast('Progresso importado.')}break;}if(s.phase==='battle'&&tab==='journey'&&$('.battle-stage')&&['pause','speed','auto','swap','retreat'].includes(cmd)){refreshBattleControls();if(!refreshBattleUI())render()}else render();save()}
+case 'starter':starter=+a;beep();break;case 'confirmStarter':if(protectedSave!==null){settings();return}game.start(starter);beep(750);break;case 'tab':tab=a;break;
+case 'mapMode':mapGuide=a==='guide';break;
+case 'guideHelp':showModal('Dicas de treino',`<div class="help-text">
+ <h3>Por onde começar</h3><p>O mapa prioriza o fóssil que falta no Monte Lua. Depois vêm as rotas com mais chances de registrar formas básicas por ponto. Toque numa espécie para ver a área onde ela aparece.</p>
+ <h3>Quem levar</h3><p>Mantenha dois parceiros experientes e traga os outros do PC para a equipe. Todos ganham experiência em combate. Confira em Evoluções quais deles precisam de um item.</p>
+ <h3>Para treinar todas as formas</h3><p>Comece pela forma básica. Uma captura da mesma família dá Candy e registra a espécie sem adicionar um novo exemplar. Eevee pode voltar à equipe enquanto faltar uma das três evoluções.</p></div>`,'guideHelp');return;
+case 'guideDex':tab='dex';dexFilter=a;dexSearch='';break;case 'start':manualPaused=false;game.startJourney();tab='journey';break;case 'route':manualPaused=false;game.startJourney(+a);tab='journey';break;case 'train':if(game.startJourney(+a,true)){manualPaused=false;closeModal();tab='journey'}break;case 'next':if(!s.captureNotice)game.next();break;case 'boss':game.boss();break;case 'continuePlaying':manualPaused=false;closeModal();break;case 'pause':manualPaused=!manualPaused;lastFrame=performance.now();break;case 'exitNative':save();native?.exit();return;case 'auto':s.auto=!s.auto;autoElapsed=0;break;case 'speed':s.speed=+a;break;case 'swap':if(!game.swap(+a))toast('Aguarde o ataque terminar para trocar.');break;case 'order':game.reorder(+a,+b);break;case 'return':game.returnHome();break;case 'retreat':game.retreat();break;case 'catch':{if(manualPaused){toast('Retome a captura antes de lançar.');return}let quality=Math.max(0,1-Math.abs(needle-.5)*2),r=game.capture(a,quality);if(r){beep(r.success?850:200,.2);toast(r.success?'Captura bem-sucedida!':`Escapou! Precisão ${Math.round(quality*100)}%. Tente outra vez.`)}break}case 'skip':game.skipCapture();break;case 'heal':game.heal();break;case 'pc':pc();return;case 'pcpick':pcPick(a);return;case 'pcswap':game.pcSwap(a,+b);closeModal();break;case 'deposit':game.deposit(a);closeModal();break;case 'profile':profile(a);return;case 'upgrade':if(!game.upgrade(a,b))toast('Candies insuficientes ou limite atingido.');refreshModal();break;case 'evolve':if(!game.stone(a,+b))toast('Item indisponível ou evolução já registrada.');refreshModal();break;case 'potion':game.potion(a);refreshModal();break;case 'shop':shop();return;case 'buy':game.buy(a,+b);shop();break;case 'dex':dexInfo(+a);return;case 'filter':dexFilter=a;break;case 'settings':settings();return;case 'install':installWebApp();return;case 'sound':soundOn=!soundOn;beep();settings();return;case 'help':help();return;case 'export':exportSave();return;case 'reset':showModal('Começar uma nova aventura?',`<p>${temporary?'Somente a sessão temporária será reiniciada.':'Exporte seu save antes de continuar. O progresso atual será apagado.'}</p><div class="row">${btn('Cancelar','close')}${btn('Apagar e recomeçar','resetConfirm','primary')}</div>`,'reset');return;case 'resetConfirm':protectedSave=null;game=new Game();window.game=game;game.changed=()=>{game.dirty=true};game.event=animateAttack;starter=1;tab='journey';manualPaused=false;closeModal();break;case 'takeover':try{let data=localStorage.getItem(SAVE_KEY);if(data!==null){game=new Game(validSave(JSON.parse(data)));window.game=game;game.changed=()=>{game.dirty=true};game.event=animateAttack;game.s.auto=false}localStorage.setItem(RUN_KEY,runId);ownsSession=true;protectedSave=null;phaseBefore=game.s.phase;manualPaused=game.s.phase==='battle';tab='journey';closeModal()}catch{toast('Não foi possível recuperar o save.')}break;case 'close':if(!ownsSession)return;closeModal();return;case 'importConfirm':if(window.pendingImport){game=new Game(window.pendingImport);protectedSave=null;window.game=game;game.s.auto=false;game.changed=()=>{game.dirty=true};game.event=animateAttack;window.pendingImport=null;tab='journey';manualPaused=game.s.phase==='battle';closeModal();toast('Progresso importado.')}break;}if(s.phase==='battle'&&tab==='journey'&&$('.battle-stage')&&['pause','speed','auto','swap','retreat'].includes(cmd)){refreshBattleControls();if(!refreshBattleUI())render()}else render();save()}
 document.addEventListener('click',e=>{let action=e.target.closest('[data-action]');if(action&&!action.disabled)handle(action.dataset.action);else if(e.target.classList.contains('modal-backdrop'))closeModal()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal();if(modal&&e.key==='Tab'){let els=$$('#modal-root button:not(:disabled),#modal-root select:not(:disabled),#modal-root input');let first=els[0],last=els.at(-1);if(e.shiftKey&&document.activeElement===first){last?.focus();e.preventDefault()}else if(!e.shiftKey&&document.activeElement===last){first?.focus();e.preventDefault()}}});
 document.addEventListener('input',e=>{if(e.target.id==='dex-search'){let pos=e.target.selectionStart;dexSearch=e.target.value;render();$('#dex-search').focus();$('#dex-search').setSelectionRange(pos,pos)}});
-document.addEventListener('change',async e=>{if(e.target.matches('select[data-uid]')){game.equip(e.target.dataset.uid,+e.target.dataset.slot,e.target.value);refreshModal();render();save()}if(ownsSession&&e.target.id==='import-save'&&e.target.files[0]){try{if(e.target.files[0].size>2000000)throw Error('Arquivo muito grande');let data=validSave(JSON.parse(await e.target.files[0].text()));if(!ownsSession||modal!=='settings')return;window.pendingImport=data;showModal('Importar este progresso?',`<p>${data.party.length} Pokémon na equipe · ${data.badges.length} insígnias · ${data.caught.length}/151 na Pokédex.</p><p>O save atual será substituído. Exporte-o antes se quiser preservá-lo.</p><div class="row">${btn('Cancelar','close')}${btn('Importar','importConfirm','primary')}</div>`,'import')}catch{toast('Save inválido ou incompatível. Seu progresso foi preservado.')}}});
+document.addEventListener('change',async e=>{if(e.target.matches('select[data-uid]')){game.equip(e.target.dataset.uid,+e.target.dataset.slot,e.target.value);refreshModal();render();save()}if(ownsSession&&e.target.id==='import-save'&&e.target.files[0]){try{if(e.target.files[0].size>2000000)throw Error('Arquivo muito grande');let data=validSave(JSON.parse(await e.target.files[0].text()));if(!ownsSession||modal!=='settings')return;window.pendingImport=data;showModal('Importar este progresso?',`<p>${data.party.length} Pokémon na equipe · ${data.badges.length} insígnias · ${data.caught.length}/151 na Pokédex.</p><p>${temporary?'A importação vale somente para esta sessão temporária.':'O save atual será substituído. Exporte-o antes se quiser preservá-lo.'}</p><div class="row">${btn('Cancelar','close')}${btn('Importar','importConfirm','primary')}</div>`,'import')}catch{toast('Save inválido ou incompatível. Seu progresso foi preservado.')}}});
 game.changed=()=>{game.dirty=true};game.event=animateAttack;
 let phaseBefore=game.s.phase;
 function animateAttack(e){let actor=$('.combat-sprite.'+(e.side==='A'?'ally':'foe')),target=$('.combat-sprite.'+(e.side==='A'?'foe':'ally'));actor?.classList.add('lunge');if(e.hit)target?.classList.add('hit');beep(e.side==='A'?500:280,.04)}
 function frame(now){if(game.s.phase==='capture'){game.resolveCapture();render();save()}let real=Math.min(.15,(now-lastFrame)/1000);lastFrame=now;if(!document.hidden&&!modal&&ownsSession&&!manualPaused&&native?.isActive!==false&&tab==='journey'){if(game.s.phase==='capture'){captureTime+=real;needle=(Math.sin(captureTime*2.7)+1)/2;let n=$('.capture-needle');if(n)n.style.left=Math.min(98,needle*98)+'%'}else if(game.s.phase==='battle'&&!game.s.captureNotice){game.tick(real*game.s.speed)}else if(game.s.phase==='ready'&&game.s.auto&&!game.s.captureNotice){autoElapsed+=real;if(autoElapsed>.7){autoElapsed=0;game.next()}}if(game.s.phase!==phaseBefore){phaseBefore=game.s.phase;autoElapsed=0;captureTime=0;game.dirty=true;save()}if(game.dirty&&now-lastPaint>180){if(!(game.s.phase==='battle'&&tab==='journey'&&$('.battle-stage')&&refreshBattleUI())){let focus=document.activeElement?.dataset?.action;render();if(focus){let el=$$('[data-action]').find(x=>x.dataset.action===focus);el?.focus({preventScroll:true})}}lastPaint=now}if(now-lastSave>3000&&game.s.started)save()}requestAnimationFrame(frame)}
-window.addEventListener('storage',e=>{if(e.key===RUN_KEY&&e.newValue!==runId){ownsSession=false;showModal('Jogo aberto em outra aba',`<p>Esta sessão foi pausada para proteger seu progresso. Continue na outra aba ou carregue aqui o save mais recente.</p>${btn('Continuar nesta aba','takeover','primary')}`,'other-tab')}});
+window.addEventListener('storage',e=>{if(!temporary&&!native?.native&&e.key===RUN_KEY&&e.newValue!==runId){ownsSession=false;showModal('Jogo aberto em outra aba',`<p>Esta sessão foi pausada para proteger seu progresso. Continue na outra aba ou carregue aqui o save mais recente.</p>${btn('Continuar nesta aba','takeover','primary')}`,'other-tab')}});
 function suspend(){lastFrame=performance.now();if(game.s.phase==='battle'||(game.s.phase==='ready'&&game.s.auto))manualPaused=true;save();game.dirty=true;render()}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend();else{lastFrame=performance.now();render()}});
 window.addEventListener('pagehide',save);
@@ -395,12 +467,13 @@ window.addEventListener('kanto:back',()=>{
  if(modal){closeModal();return}
  if(tab!=='journey'){tab='journey';render();return}
  manualPaused=true;save();
- showModal('Fechar o jogo?',`<p>Seu progresso está salvo. A aventura continuará quando você voltar.</p><div class="row">${btn('Continuar jogando','continuePlaying')}${btn('Salvar e sair','exitNative','primary')}</div>`,'exit-native');
+ showModal('Fechar o jogo?',`<p>${temporary?'Ao sair, você perderá o progresso temporário. Exporte um backup em Opções para guardá-lo.':'Seu progresso está salvo. A aventura continuará quando você voltar.'}</p><div class="row">${btn('Continuar jogando','continuePlaying')}${btn(temporary?'Sair sem salvar':'Salvar e sair','exitNative','primary')}</div>`,'exit-native');
 });
-render();requestAnimationFrame(frame);if(saveWarning)toast(initial?'Seu progresso foi recuperado. Exporte um backup para preservar esta cópia.':'Não foi possível ler o save. Importe um backup em Opções.');
+render();requestAnimationFrame(frame);if(temporary)toast('Sessão temporária. Exporte um backup antes de sair.');else if(saveWarning)toast(initial?'Seu progresso foi recuperado. Exporte um backup para preservar esta cópia.':'Não foi possível ler o save. Importe um backup em Opções.');
 if(!native?.native&&'serviceWorker'in navigator&&location.protocol.startsWith('http')){
  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{
   let check=0;
+  const release=document.documentElement.dataset.pjRelease;
   function status(){
    const ticket=++check;
    if(reg.waiting&&reg.active){updateOfflineStatus('waiting');return}
@@ -413,17 +486,20 @@ if(!native?.native&&'serviceWorker'in navigator&&location.protocol.startsWith('h
    function finish(result){
     port1.close();
     if(check!==ticket)return;
-    offlineReady=result?.release?.startsWith('v'+PokeJourneyShell.BUILD_VERSION+'-')&&result.complete;
-    updateOfflineStatus(offlineReady?'ready':result?'failed':'transition');
+    offlineReady=!!release&&result?.release===release&&result.complete&&navigator.serviceWorker.controller===reg.active;
+    updateOfflineStatus(offlineReady?'ready':result&&!result.complete?'failed':'transition');
    }
    const timeout=setTimeout(()=>finish(null),4000);
    port1.onmessage=event=>{clearTimeout(timeout);finish(event.data)};
-   reg.active.postMessage({type:'offline-status'},[port2]);
+   reg.active.postMessage({type:'offline-status',release,claim:!navigator.serviceWorker.controller},[port2]);
   }
   function observe(){
    reg.installing?.addEventListener('statechange',status);
    status();
   }
+  navigator.serviceWorker.addEventListener('controllerchange',status);
+  window.addEventListener('pageshow',status);
+  window.addEventListener('focus',()=>{if(!offlineReady)status()});
   reg.addEventListener('updatefound',observe);
   observe();
   navigator.serviceWorker.ready.then(status);

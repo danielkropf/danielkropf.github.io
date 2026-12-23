@@ -13,6 +13,37 @@ function setTheme(value){if(!['light','dark'].includes(value))return;theme=value
 function chooseSeed(seed,step,lane){let x=(seed+step*2654435761+lane*1013904223)>>>0;x^=x<<13;x^=x>>>17;x^=x<<5;return x>>>0}
 function ensureJourney(g){const j=g.s.journey;if(!j)return null;if(!Number.isInteger(j.routeSeed))j.routeSeed=g.s.rng;j.routeMode='vanilla';if(!j.routeChoices||typeof j.routeChoices!=='object')j.routeChoices={};return j}
 function eventKind(e){if(!e)return 'boss';if(/fósseis do monte lua/i.test(e.name||''))return 'gift';return e.trainer?'trainer':'wild'}
+// Estimate new base-form entries per step, conditional on winning wild encounters.
+// This is read-only advice. Never consume the save's RNG or include trainer teams.
+function collectionRoutes(state){
+ const caught=new Set(state.caught);
+ const members=new Set([...state.party,...state.pc].map(p=>p.id));
+ const needEevee=caught.has(133)&&!members.has(133)&&[134,135,136].some(id=>!caught.has(id));
+ const options=[];
+ for(let index=0;index<state.unlocked;index++){
+  const steps=Kanto.journey(index), chances=new Map();
+  let gift;
+  for(const step of steps){
+   const kind=eventKind(step);
+   if(kind==='gift'){
+    if(!caught.has(138))gift=138;
+    else if(!caught.has(140))gift=140;
+   }else if(kind==='wild'&&step.pool){
+    for(const id of step.pool){
+     if(Kanto.root(id)!==id)continue;
+     if(caught.has(id)&&!(needEevee&&id===133))continue;
+     const chance=.5/step.pool.length;
+     chances.set(id,1-(1-(chances.get(id)||0))*(1-chance));
+    }
+   }
+  }
+  if(!chances.size&&!gift)continue;
+  const ids=[...chances.keys()];
+  const score=[...chances.values()].reduce((a,b)=>a+b,0)/steps.length;
+  options.push({index,steps:steps.length,ids,gift,repeatEevee:needEevee&&ids.includes(133),score});
+ }
+ return options.sort((a,b)=>Number(!!b.gift)-Number(!!a.gift)||b.score-a.score||a.index-b.index);
+}
 // Only pool entries actually visited by Game.next are wild encounters.
 function sources(id){
  const routes=[];
@@ -103,5 +134,5 @@ const partyCandy=s.party.reduce((total,p)=>total+(s.candies[Kanto.root(p.id)]||0
 const teamLink=canPrepare?btn(partyCandy?'Equipe · Candy':'Ver equipe','tab:team','pj-muted-action'):'';
 return `<section class="pj-frame pj-arena"><div class="pj-arena-head"><div><span class="pj-eyebrow">${b?.boss?'CHEFE':b?.trainer?'TREINADOR':opp?'SELVAGEM':'KANTO'}</span><b>${phase==='battle'?e(b.name):phase==='capture'?'Tentativa de captura':phase==='boss'?'Chefe à frente':phase==='city'?'Área segura':'Campo de batalha'}</b></div>${phase==='battle'?`<span class="pj-live">${manualPaused?'Ⅱ PAUSA':b.enemies.length>1?(b.foe+1)+' / '+b.enemies.length:'● EM COMBATE'}</span>`:`<span class="pj-live quiet">${phase==='city'?'● DESCANSO':'○ AGUARDANDO'}</span>`}</div><div class="battle-stage pj-stage">${landscape(15+(s.journey?.index||0),'battle')}${leftInfo}${rightInfo}<div class="pj-trainer-wrap">${trainer()}</div>${activeSprite}${enemySprite}</div><div class="pj-arena-foot"><div class="battle-dialog"><p>${e(s.log[0]||'Seu próximo encontro aparecerá aqui.')}</p>${teamLink}${phase==='battle'?btn(b.returning?'Retorno em andamento':'↩ Voltar ao Centro','retreat','pj-muted-action',b.lock>b.clock||b.returning):''}</div><div class="pj-timer">${phase==='battle'?`<span>Autoataques ativos</span><span>Intervalos em tempo real</span>`:'<span>Os combates acontecem automaticamente</span>'}</div></div><div class="pj-battle-actions"><div class="journey-controls">${btn(manualPaused?'▶ Retomar':'Ⅱ Pausar','pause','small '+(manualPaused?'active':''))}<div class="speed-group">${[1,2,4,8].map(v=>btn(v+'×','speed:'+v,v===s.speed?'active':'')).join('')}</div>${btn('Auto: '+(s.auto?'ON':'OFF'),'auto',s.auto?'small active':'small')}</div>${phase==='battle'?quickSwap(g,sprite):''}${phase==='battle'? `<div class="moves-row">${['basic',...(ally?.moves||[])].map(n=>{const m=n==='basic'?{type:'normal',power:35}:MOVES[n],remaining=Math.max(0,(b.cdA[n]||0)-b.clock);return `<div class="move-pill"><b>${e(n==='basic'?'Investida':moveName(n))}</b><div>${TYPE_NAMES[m.type]} · ${m.power||'Efeito'} <span class="muted">${remaining?remaining.toFixed(1)+'s':'Pronto'}</span></div><div class="progress"><div style="width:100%"></div></div></div>`}).join('')}</div>`:'<div class="moves-row pj-empty-moves" aria-hidden="true"></div>'}</div></section>`}
 function starterModeLine(){return ''}
-G.PokeJourneyShell={BUILD_VERSION,sources,navHtml,header,sidebar,mapView,battleScene,setTheme,mode,setupJourney,ensureJourney,options,activateNext,starterModeLine,theme:()=>theme,modeName:()=>preference};
+G.PokeJourneyShell={BUILD_VERSION,sources,collectionRoutes,navHtml,header,sidebar,mapView,battleScene,setTheme,mode,setupJourney,ensureJourney,options,activateNext,starterModeLine,theme:()=>theme,modeName:()=>preference};
 })(window);
