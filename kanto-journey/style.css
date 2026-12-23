@@ -614,6 +614,20 @@ html[data-poke-theme] body{height:100dvh;overflow:hidden}
  .pj-journey-layout:not(.pj-phase-battle) .pj-route{flex:1 1 0!important}
  .pj-journey-layout:not(.pj-phase-battle) .pj-arena{flex:0 0 auto!important}
 }
+/* Keep a full label and tap target for every desktop tab, even at tablet widths. */
+@media(min-width:901px) and (max-width:1499px){
+ .pj-header .pj-build-version{position:static;transform:none;flex:none;margin-inline:auto;font-size:11px;padding:4px 6px}
+ .pj-header .pj-tabs{flex:0 1 auto;gap:5px}
+ .pj-header .pj-tab{padding:8px 10px!important}
+ .pj-header .pj-head-right{gap:6px}
+}
+@media(min-width:901px) and (max-width:1240px){
+ .pj-header .pj-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));flex:1;max-width:525px}
+ .pj-header .pj-tab{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;min-height:49px!important;gap:3px;padding:4px 2px!important;font-size:12px;line-height:1.15}
+ .pj-header .pj-tab span{margin:0;line-height:1}
+ .pj-header .pj-money{padding:7px}
+ .pj-header .pj-service-btn{min-height:42px}
+}
 @media(min-width:901px) and (max-width:1199px){
  .pj-layout{grid-template-columns:218px minmax(0,1fr)}
  .pj-layout .pj-left .pj-members{padding:5px}
