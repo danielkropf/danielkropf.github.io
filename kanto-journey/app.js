@@ -405,7 +405,7 @@ async function installWebApp(){
 function offlineInfo(){
  if(offlineStatus==='waiting')return ['Atualização pronta','Feche todas as abas e janelas do jogo, depois abra de novo para atualizar.'];
  if(offlineStatus==='transition')return ['Atualizando','O cache anterior ainda está ativo. Aguarde a atualização e reabra o jogo com internet.'];
- if(offlineStatus==='failed')return ['Incompleto','Verifique sua conexão e reabra o jogo para preparar o modo offline.'];
+ if(offlineStatus==='failed')return ['Incompleto','Verifique a conexão e o espaço disponível. Reabra o jogo para preparar o modo offline.'];
  if(offlineStatus==='unsupported')return ['Online','O modo offline requer um navegador compatível e acesso por HTTPS.'];
  if(offlineReady)return ['Pronto','Arquivos do jogo disponíveis neste dispositivo.'];
  return ['Preparando','Aguarde o carregamento completo dos arquivos.'];
@@ -471,7 +471,20 @@ window.addEventListener('kanto:back',()=>{
 });
 render();requestAnimationFrame(frame);if(temporary)toast('Sessão temporária. Exporte um backup antes de sair.');else if(saveWarning)toast(initial?'Seu progresso foi recuperado. Exporte um backup para preservar esta cópia.':'Não foi possível ler o save. Importe um backup em Opções.');
 if(!native?.native&&'serviceWorker'in navigator&&location.protocol.startsWith('http')){
- navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{
+ // The first offline launch after a legacy update can fail registration
+ // while this exact build is already active and serving the page.
+ async function registerOffline(){
+  const workers=navigator.serviceWorker;
+  try{return await workers.register('sw.js',{updateViaCache:'none'})}
+  catch(error){
+   const reg=await workers.getRegistration();
+   if(!reg?.active||reg.active!==workers.controller||
+      reg.scope!==new URL('./',location.href).href||
+      reg.active.scriptURL!==new URL('sw.js',location.href).href)throw error;
+   return reg; // The normal status check still verifies the release and cache.
+  }
+ }
+ registerOffline().then(reg=>{
   let check=0;
   const release=document.documentElement.dataset.pjRelease;
   function status(){
