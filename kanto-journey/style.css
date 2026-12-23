@@ -460,7 +460,7 @@ html[data-poke-theme] body{height:100dvh;overflow:hidden}
 
 /* Touch layouts: preserve navigation and expose controls at every journey stage. */
 .pj-quick-swap{display:none}
-@media(max-width:900px){
+@media(max-width:900px), (max-width:1024px) and (max-height:500px) and (orientation:landscape) and (pointer:coarse){
  html[data-poke-theme] body{height:100dvh;overflow:hidden}
  #app{height:100dvh;display:flex;flex-direction:column;min-height:0;overflow:hidden}
  .pj-header{height:calc(54px + env(safe-area-inset-top,0px))!important;min-height:calc(54px + env(safe-area-inset-top,0px))!important;flex:0 0 calc(54px + env(safe-area-inset-top,0px))!important;flex-wrap:nowrap!important;padding:calc(4px + env(safe-area-inset-top,0px)) max(9px,env(safe-area-inset-right,0px)) 4px max(9px,env(safe-area-inset-left,0px))!important}
@@ -471,7 +471,8 @@ html[data-poke-theme] body{height:100dvh;overflow:hidden}
  .pj-mobile-nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;flex:0 0 auto;min-height:61px;padding:4px max(5px,env(safe-area-inset-right,0px)) calc(4px + env(safe-area-inset-bottom,0px)) max(5px,env(safe-area-inset-left,0px));background:var(--pj-surface);border-top:2px solid var(--pj-line)}
  .pj-mobile-nav .pj-tab{min-width:0!important;min-height:49px!important;padding:3px 0!important;white-space:normal;font-size:10px!important;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
  .pj-mobile-nav .pj-tab span{margin:0;font-size:19px;line-height:1.1}
- .pj-layout{display:block!important;flex:1 1 auto;min-height:0!important;overflow:hidden!important;margin:0!important;padding:5px!important;width:100%}
+ .pj-layout{display:block!important;flex:1 1 auto;min-height:0!important;overflow:hidden!important;margin:0!important;
+  padding:5px max(5px,env(safe-area-inset-right,0px)) 5px max(5px,env(safe-area-inset-left,0px))!important;width:100%}
  .pj-main{height:100%;min-height:0;display:flex;flex-direction:column;gap:5px!important;overflow-y:auto;overflow-x:hidden}
  .pj-journey-layout .pj-main{overflow:hidden!important}
  .pj-journey-layout .pj-route{display:flex;flex-direction:column;flex:1 1 0!important;min-height:0;overflow:hidden}
@@ -506,7 +507,7 @@ html[data-poke-theme] body{height:100dvh;overflow:hidden}
  .pj-quick-swap button{flex:1 0 42px;min-width:42px;min-height:40px;padding:2px;font-size:9px}
  .pj-quick-swap img{width:26px;height:26px;object-fit:contain;vertical-align:middle}
 }
-@media(max-width:900px) and (orientation:landscape) and (max-height:500px){
+@media(max-width:900px) and (orientation:landscape) and (max-height:500px), (max-width:1024px) and (max-height:500px) and (orientation:landscape) and (pointer:coarse){
  .pj-mobile-nav{min-height:40px}.pj-mobile-nav .pj-tab{min-height:36px!important;flex-direction:row}.pj-mobile-nav .pj-tab span{font-size:14px}
  .pj-journey-layout.pj-phase-battle .pj-map-head{display:none!important}
  .pj-journey-layout.pj-phase-battle .pj-arena{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(220px,42%);grid-template-rows:30px minmax(0,1fr) auto}
@@ -514,12 +515,12 @@ html[data-poke-theme] body{height:100dvh;overflow:hidden}
  .pj-journey-layout.pj-phase-battle .pj-stage{grid-column:1;grid-row:2}
  .pj-journey-layout.pj-phase-battle .pj-arena-foot{grid-column:1;grid-row:3}
 }
-@media(max-width:900px){
+@media(max-width:900px), (max-width:1024px) and (max-height:500px) and (orientation:landscape) and (pointer:coarse){
  .pj-journey-layout .pj-battle-actions{align-items:stretch!important}
  .pj-journey-layout.pj-phase-battle .pj-battle-actions .moves-row{flex:0 0 auto!important}
 }
-@media(max-width:900px){.pj-journey-layout .pj-battle-actions{flex:0 0 auto!important;flex-wrap:nowrap!important}}
-@media(max-width:900px){
+@media(max-width:900px), (max-width:1024px) and (max-height:500px) and (orientation:landscape) and (pointer:coarse){.pj-journey-layout .pj-battle-actions{flex:0 0 auto!important;flex-wrap:nowrap!important}}
+@media(max-width:900px), (max-width:1024px) and (max-height:500px) and (orientation:landscape) and (pointer:coarse){
  .pj-quick-swap button{background:var(--pj-inner);color:var(--pj-text);border:1px solid var(--pj-line);display:flex;align-items:center;justify-content:center;gap:3px}
  .pj-quick-swap button.active{border-color:var(--pj-gold);opacity:1}
  .pj-quick-swap button:disabled:not(.active){opacity:.6}
@@ -557,6 +558,9 @@ html[data-poke-theme] body{height:100dvh;overflow:hidden}
 .starter-screen .starter-choice.chosen:after{content:'✓';font-weight:900;font-size:14px;color:var(--pj-gold)}
 .starter-screen .starter-choice{box-shadow:none}
 .starter-screen header{padding-top:max(8px,env(safe-area-inset-top))}
+.starter-screen{padding-left:max(0px,env(safe-area-inset-left,0px));padding-right:max(0px,env(safe-area-inset-right,0px))}
+#modal-root .modal-backdrop{padding:max(10px,env(safe-area-inset-top,0px)) max(10px,env(safe-area-inset-right,0px)) max(10px,env(safe-area-inset-bottom,0px)) max(10px,env(safe-area-inset-left,0px))}
+#modal-root .modal{max-height:min(94dvh,100%)}
 .modal-backdrop{z-index:80}
 #toast{z-index:90;pointer-events:none;bottom:calc(74px + env(safe-area-inset-bottom));font-size:12px;padding:10px 14px;max-width:95vw;width:max-content}
 #modal-root .modal{overflow-y:auto;overscroll-behavior:contain}
@@ -586,7 +590,7 @@ html[data-poke-theme] body{height:100dvh;overflow:hidden}
 #modal-root .pj-move-guide{font-size:12px;margin-top:10px;padding:8px 10px;border-left:3px solid var(--pj-gold);background:var(--pj-panel)}
 #modal-root .pj-move-guide b{color:var(--pj-text)}
 .pj-journey-layout:not(.pj-phase-battle) .pj-arena-foot .battle-dialog button{flex-shrink:0}
-.pj-capture-overlay{overflow:auto;overscroll-behavior:contain;padding:max(10px,env(safe-area-inset-top)) 10px max(10px,env(safe-area-inset-bottom))}
+.pj-capture-overlay{overflow:auto;overscroll-behavior:contain;padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
 .pj-capture-result{margin:auto}
 @media(min-width:901px){
  .pj-journey-layout .pj-route{flex:0 1 clamp(182px,36dvh,380px)!important}
@@ -637,7 +641,7 @@ html[data-poke-theme] body{height:100dvh;overflow:hidden}
  .pj-layout .pj-battle-actions .journey-controls button{padding:4px!important;min-width:34px}
  .pj-layout .pj-battle-actions .move-pill{font-size:9px;padding:5px;overflow-wrap:anywhere}
 }
-@media(max-width:900px){
+@media(max-width:900px), (max-width:1024px) and (max-height:500px) and (orientation:landscape) and (pointer:coarse){
  .starter-screen{overflow:auto!important;max-height:100dvh}
  .pj-journey-layout:not(.pj-phase-battle) .pj-arena-foot{height:auto;flex:0 0 auto;min-height:0;padding:5px 8px;border:0}
  .pj-journey-layout:not(.pj-phase-battle) .pj-timer{display:none}
@@ -700,7 +704,7 @@ html[data-poke-theme] body{height:100dvh;overflow:hidden}
  .starter-screen .starter-foot{font-size:10px}
  .pj-mobile-nav .pj-tab{font-size:10px!important}
 }
-@media(max-width:900px) and (orientation:landscape) and (max-height:500px){
+@media(max-width:900px) and (orientation:landscape) and (max-height:500px), (max-width:1024px) and (max-height:500px) and (orientation:landscape) and (pointer:coarse){
  .pj-journey-layout:not(.pj-phase-battle) .pj-main{display:grid;grid-template-columns:minmax(0,1fr) minmax(173px,32%);grid-template-rows:minmax(0,1fr);align-items:stretch}
  .pj-journey-layout:not(.pj-phase-battle) .pj-main .pj-arena{align-self:center;max-height:100%;overflow-y:auto}
  .pj-journey-layout:not(.pj-phase-battle) .pj-main .battle-dialog{display:block}
@@ -759,7 +763,7 @@ html[data-poke-theme] body{height:100dvh;overflow:hidden}
  .guide-links button{flex:1}
  .pj-main .map-mode{max-width:none}
 }
-@media(max-height:500px) and (max-width:900px) and (orientation:landscape){
+@media(max-width:900px) and (orientation:landscape) and (max-height:500px), (max-width:1024px) and (max-height:500px) and (orientation:landscape) and (pointer:coarse){
  .pj-main:has(.map-toolbar) .page-top{align-items:center;margin:0}
  .pj-main:has(.map-toolbar) .page-top .eyebrow{display:none}
  .pj-main:has(.map-toolbar) .page-top h2{font-size:17px;margin:0}
