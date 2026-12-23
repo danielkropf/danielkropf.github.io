@@ -209,7 +209,7 @@ function navHtml(tab){
    ${pjIcon(id)}<span>${label}</span>
  </button>`).join('');
 }
-const BUILD_VERSION='1.4.4';
+const BUILD_VERSION='1.4.5';
 function header(g,tab,number){
  const services=['city','boss'].includes(g.s.phase);
  const badges=g.s.badges.length;

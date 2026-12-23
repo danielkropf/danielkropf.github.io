@@ -976,6 +976,7 @@ function offlineInfo(){
  if(offlineStatus==='checking')return ['Verificando','Conferindo os arquivos salvos neste dispositivo.'];
  if(offlineStatus==='pending-error')return ['Atualização incompleta','Exporte o save e reabra o jogo com internet antes de jogar offline.'];
  if(offlineStatus==='transition')return ['Atualizando','O cache anterior ainda está ativo. Aguarde a atualização e reabra o jogo com internet.'];
+ if(offlineStatus==='failed'&&retryOffline)return ['Incompleto','Confira a conexão e o espaço livre. Tente novamente sem fechar a partida.'];
  if(offlineStatus==='failed')return ['Incompleto','Verifique a conexão e o espaço disponível. Reabra o jogo para preparar o modo offline.'];
  if(offlineStatus==='unsupported')return ['Online','O modo offline requer um navegador compatível e acesso por HTTPS.'];
  if(offlineReady)return ['Pronto','Arquivos do jogo disponíveis neste dispositivo.'];
@@ -983,11 +984,18 @@ function offlineInfo(){
 }
 function updateOfflineStatus(status){
  offlineStatus=status;
+ if(status!=='failed')retryOffline=null;
  const [label,detail]=offlineInfo();
  const note=$('#offline-status');
  if(note){note.dataset.state=status;note.querySelector('p').textContent=detail;note.querySelector('.chip').textContent=label}
+ const row=$('#retry-offline');
+ if(row){
+  const focused=row.contains(document.activeElement);
+  row.hidden=!retryOffline;
+  if(row.hidden&&focused)note?.focus({preventScroll:true});
+ }
 }
-let checkOffline;
+let checkOffline,retryOffline;
 function settings(){
  // A paused session does not run the periodic save. Retry before showing its status.
  if(writeFailed){
@@ -1006,7 +1014,10 @@ function settings(){
    ${hasProgress?btn(pjIcon('trainer')+' Treinador','trainerCard'):''}
    ${btn(pjIcon('help')+' Como jogar','help')}
   </div>
-  <div class="settings-row" id="offline-status" data-state="${offlineStatus}" role="status"><div><b>${pjIcon('offline')} Jogar sem internet</b><p>${detail}</p></div><span class="chip">${label}</span></div>
+  <div class="settings-row" id="offline-status" tabindex="-1" data-state="${offlineStatus}" role="status"><div><b>${pjIcon('offline')} Jogar sem internet</b><p>${detail}</p></div><span class="chip">${label}</span></div>
+  <div id="retry-offline" class="settings-tools" ${retryOffline?'':'hidden'}>
+   <button type="button" data-action="retryOffline" aria-describedby="offline-status">Tentar novamente</button>
+  </div>
   ${installOptions()}
   <div class="settings-row"><b>Aparência</b><div class="appearance" role="group" aria-label="Tema">
    ${['light','dark'].map((id,i)=>`<button type="button" data-action="theme:${id}" aria-pressed="${theme===id}">${pjIcon(i?'moon':'sun')}${i?'Escuro':'Claro'}</button>`).join('')}
@@ -1065,7 +1076,7 @@ case 'guideDex':tab='dex';dexFilter=a;dexSearch='';break;case 'start':returnedWi
  break;
 }
 case 'familyTip':familyTip();return;
-case 'catch':{if(manualPaused){toast('Retome a captura antes de lançar.');return}let quality=Math.max(0,1-Math.abs(needle-.5)*2),r=game.capture(a,quality);if(r){beep(r.success?850:200,.2);toast(r.success?'Captura bem-sucedida!':`Escapou! Precisão ${Math.round(quality*100)}%. Tente outra vez.`)}break}case 'skip':game.skipCapture();break;case 'heal':game.heal();break;case 'pc':pc();return;case 'pcpick':pcPick(a);return;case 'pcswap':game.pcSwap(a,+b);closeModal();break;case 'deposit':game.deposit(a);closeModal();break;case 'profile':profile(a);return;case 'upgrade':if(!game.upgrade(a,b))toast('Candies insuficientes ou limite atingido.');refreshModal();break;case 'evolve':if(!game.stone(a,+b))toast('Item indisponível ou evolução já registrada.');refreshModal();break;case 'potion':game.potion(a);refreshModal();break;case 'shop':shop();return;case 'buy':game.buy(a,+b);shop();break;case 'dex':dexInfo(+a);return;case 'filter':dexFilter=a;break;case 'settings':settings();return;case 'install':installWebApp();return;case 'sound':soundOn=!soundOn;beep();settings();return;case 'help':help();return;case 'export':exportSave();return;case 'reset':showModal('Começar uma nova aventura?',`<p>${temporary?'Somente a sessão temporária será reiniciada.':'Exporte seu save antes de continuar. O progresso atual será apagado.'}</p><div class="row">${btn('Cancelar','close')}${btn('Apagar e recomeçar','resetConfirm','reset-action')}</div>`,'reset');return;case 'resetConfirm':returnedWild=null;protectedSave=null;game=new Game();window.game=game;game.changed=()=>{game.dirty=true};game.event=animateAttack;starter=1;tab='journey';manualPaused=false;closeModal();break;case 'takeover':resumeSession();return;case 'close':if(!ownsSession)return;closeModal();return;case 'importConfirm':if(window.pendingImport){returnedWild=null;game=new Game(window.pendingImport);protectedSave=null;window.game=game;game.s.auto=false;game.changed=()=>{game.dirty=true};game.event=animateAttack;window.pendingImport=null;tab='journey';manualPaused=game.s.phase==='battle';closeModal();toast('Progresso importado.')}break;}if(s.phase==='battle'&&tab==='journey'&&$('.battle-stage')&&['pause','speed','auto','swap','retreat'].includes(cmd)){refreshBattleControls();if(!refreshBattleUI())render()}else render();save()}
+case 'catch':{if(manualPaused){toast('Retome a captura antes de lançar.');return}let quality=Math.max(0,1-Math.abs(needle-.5)*2),r=game.capture(a,quality);if(r){beep(r.success?850:200,.2);toast(r.success?'Captura bem-sucedida!':`Escapou! Precisão ${Math.round(quality*100)}%. Tente outra vez.`)}break}case 'skip':game.skipCapture();break;case 'heal':game.heal();break;case 'pc':pc();return;case 'pcpick':pcPick(a);return;case 'pcswap':game.pcSwap(a,+b);closeModal();break;case 'deposit':game.deposit(a);closeModal();break;case 'profile':profile(a);return;case 'upgrade':if(!game.upgrade(a,b))toast('Candies insuficientes ou limite atingido.');refreshModal();break;case 'evolve':if(!game.stone(a,+b))toast('Item indisponível ou evolução já registrada.');refreshModal();break;case 'potion':game.potion(a);refreshModal();break;case 'shop':shop();return;case 'buy':game.buy(a,+b);shop();break;case 'dex':dexInfo(+a);return;case 'filter':dexFilter=a;break;case 'settings':settings();return;case 'install':installWebApp();return;case 'retryOffline':retryOffline?.();return;case 'sound':soundOn=!soundOn;beep();settings();return;case 'help':help();return;case 'export':exportSave();return;case 'reset':showModal('Começar uma nova aventura?',`<p>${temporary?'Somente a sessão temporária será reiniciada.':'Exporte seu save antes de continuar. O progresso atual será apagado.'}</p><div class="row">${btn('Cancelar','close')}${btn('Apagar e recomeçar','resetConfirm','reset-action')}</div>`,'reset');return;case 'resetConfirm':returnedWild=null;protectedSave=null;game=new Game();window.game=game;game.changed=()=>{game.dirty=true};game.event=animateAttack;starter=1;tab='journey';manualPaused=false;closeModal();break;case 'takeover':resumeSession();return;case 'close':if(!ownsSession)return;closeModal();return;case 'importConfirm':if(window.pendingImport){returnedWild=null;game=new Game(window.pendingImport);protectedSave=null;window.game=game;game.s.auto=false;game.changed=()=>{game.dirty=true};game.event=animateAttack;window.pendingImport=null;tab='journey';manualPaused=game.s.phase==='battle';closeModal();toast('Progresso importado.')}break;}if(s.phase==='battle'&&tab==='journey'&&$('.battle-stage')&&['pause','speed','auto','swap','retreat'].includes(cmd)){refreshBattleControls();if(!refreshBattleUI())render()}else render();save()}
 document.addEventListener('click',event=>{
  const button=event.target.closest('[data-action]');
  if(button&&!button.disabled){
@@ -1118,64 +1129,101 @@ window.addEventListener('kanto:back',()=>{
 });
 render();requestAnimationFrame(frame);if(temporary)toast('Sessão temporária. Exporte um backup antes de sair.');else if(saveWarning)toast(initial?'Seu progresso foi recuperado. Exporte um backup para preservar esta cópia.':'Não foi possível ler o save. Importe um backup em Opções.');
 if(!native?.native&&'serviceWorker'in navigator&&location.protocol.startsWith('http')){
- // The first offline launch after a legacy update can fail registration
- // while this exact build is already active and serving the page.
- async function registerOffline(){
-  const workers=navigator.serviceWorker;
-  try{return await workers.register('sw.js',{updateViaCache:'none'})}
-  catch(error){
-   const reg=await workers.getRegistration();
-   if(!reg?.active||reg.active!==workers.controller||
-      reg.scope!==new URL('./',location.href).href||
-      reg.active.scriptURL!==new URL('sw.js',location.href).href)throw error;
-   return reg; // The normal status check still verifies the release and cache.
-  }
+ // Listen once per page. A retry can replace the registration in every open tab.
+ const workers=navigator.serviceWorker;
+ const scope=new URL('./',location.href).href;
+ const script=new URL('sw.js',scope).href;
+ let registration,observedWorker,check=0;
+ const local=reg=>reg?.scope===scope&&[reg.active,reg.installing,reg.waiting].every(w=>!w||w.scriptURL===script);
+ const occupied=reg=>reg?.active||reg?.installing||reg?.waiting;
+ function failed(reg){
+  // A new registration cannot repair an evicted active cache or a staged build.
+  retryOffline=!workers.controller&&!occupied(reg)?()=>prepareOffline(true):null;
+  updateOfflineStatus('failed');
  }
- registerOffline().then(reg=>{
-  if(!reg){updateOfflineStatus('unsupported');return}
-  let check=0;
+ function status(verifyCore=false){
+  const reg=registration;
+  if(!reg)return;
+  const ticket=++check;
+  if(!reg.active){
+   if(!occupied(reg))failed(reg);
+   else updateOfflineStatus('preparing');
+   return;
+  }
   const release=document.documentElement.dataset.pjRelease;
-  function status(verifyCore=false){
-   const ticket=++check;
-   if(!reg.active){
-    if(!reg.installing&&!reg.waiting)updateOfflineStatus('failed');
+  if(retryOffline)updateOfflineStatus('checking');
+  if(reg.active.state!=='activated')return;
+  const pending=reg.waiting;
+  const worker=pending||reg.active;
+  if(pending||verifyCore===true)updateOfflineStatus('checking');
+  const {port1,port2}=new MessageChannel();
+  function finish(result){
+   port1.close();
+   if(check!==ticket)return;
+   if(worker!==(reg.waiting||reg.active))return status(true);
+   if(pending){
+    updateOfflineStatus(result?.complete&&result.release?'waiting':'pending-error');
     return;
    }
-   if(reg.active.state!=='activated')return;
-   const pending=reg.waiting;
-   const worker=pending||reg.active;
-   if(pending||verifyCore===true)updateOfflineStatus('checking');
-   const {port1,port2}=new MessageChannel();
-   function finish(result){
-    port1.close();
-    if(check!==ticket)return;
-    if(worker!==(reg.waiting||reg.active))return status(true);
-    if(pending){
-     updateOfflineStatus(result?.complete&&result.release?'waiting':'pending-error');
-     return;
-    }
-    offlineReady=!!release&&result?.release===release&&result.complete&&navigator.serviceWorker.controller===reg.active;
-    updateOfflineStatus(offlineReady?'ready':result&&!result.complete?'failed':'transition');
-   }
-   const timeout=setTimeout(()=>finish(null),4000);
-   port1.onmessage=event=>{clearTimeout(timeout);finish(event.data)};
-   try{
-    worker.postMessage({type:'offline-status',release,
-     claim:!pending&&!navigator.serviceWorker.controller,verifyCore:!!pending||verifyCore===true},[port2]);
-   }catch{clearTimeout(timeout);finish(null)}
+   offlineReady=!!release&&result?.release===release&&result.complete&&navigator.serviceWorker.controller===reg.active;
+   updateOfflineStatus(offlineReady?'ready':result&&!result.complete?'failed':'transition');
   }
-  function observe(){
-   reg.installing?.addEventListener('statechange',status);
-   status();
+  const timeout=setTimeout(()=>finish(null),4000);
+  port1.onmessage=event=>{clearTimeout(timeout);finish(event.data)};
+  try{
+   worker.postMessage({type:'offline-status',release,
+    claim:!pending&&!navigator.serviceWorker.controller,verifyCore:!!pending||verifyCore===true},[port2]);
+  }catch{clearTimeout(timeout);finish(null)}
+ }
+ function observe(){
+  const worker=registration?.installing||registration?.waiting||registration?.active;
+  if(observedWorker!==worker){
+   observedWorker?.removeEventListener('statechange',status);
+   observedWorker=worker;
+   observedWorker?.addEventListener('statechange',status);
   }
-  navigator.serviceWorker.addEventListener('controllerchange',status);
-  window.addEventListener('pageshow',status);
-  window.addEventListener('focus',status);
-  checkOffline=()=>status(true);
-  reg.addEventListener('updatefound',observe);
+  status();
+ }
+ function watch(reg){
+  if(registration!==reg){
+   ++check;
+   registration?.removeEventListener('updatefound',observe);
+   registration=reg;
+   registration?.addEventListener('updatefound',observe);
+  }
   observe();
-  navigator.serviceWorker.ready.then(status);
- }).catch(()=>updateOfflineStatus('failed'));
+ }
+ async function prepareOffline(retry=false){
+  // Clear the retry action synchronously, before a second tap can start a download.
+  if(retry){
+   updateOfflineStatus('preparing');
+   watch(null);
+  }
+  try{
+   if(retry){
+    const known=await workers.getRegistration();
+    if(local(known)&&occupied(known)){watch(known);return}
+    if(workers.controller||(known?.scope===scope&&occupied(known))){failed(known);return}
+   }
+   const reg=await workers.register('sw.js',{updateViaCache:'none'});
+   if(local(reg))watch(reg);
+   else updateOfflineStatus('unsupported');
+  }catch{
+   // Registration may fail even though this exact game already works offline.
+   let known;
+   try{known=await workers.getRegistration()}catch{}
+   if(local(known)&&occupied(known))watch(known);
+   else if(occupied(registration))status();
+   else failed(known);
+  }
+ }
+ workers.addEventListener('controllerchange',status);
+ window.addEventListener('pageshow',status);
+ window.addEventListener('focus',status);
+ checkOffline=()=>status(true);
+ // Another tab can finish a retry after our original registration went away.
+ workers.ready.then(reg=>{if(local(reg)&&reg.active)watch(reg)});
+ prepareOffline();
 }
 
 })();
