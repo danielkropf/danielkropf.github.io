@@ -33,6 +33,11 @@ function validate(s){
   let j=s.journey;if(!object(j)||!integer(j.index,0,Math.min(s.unlocked,CAMPAIGN.length-1))||!integer(j.pos,0,Kanto.journey(j.index).length)||typeof j.training!=='boolean'||typeof j.returning!=='boolean')bad();
  }
  if(s.phase==='boss'&&s.journey.pos!==Kanto.journey(s.journey.index).length)bad();
+ if(s.captureNotice!=null){
+  const n=s.captureNotice;
+  if(!object(n)||!species(n.id)||!integer(n.level,1,100)||typeof n.success!=='boolean'||(n.duplicate!==undefined&&typeof n.duplicate!=='boolean'))bad();
+  if(!['city','boss','ready'].includes(s.phase))bad();
+ }
  if(s.phase==='capture'){
   let p=s.pending;if(!object(p)||!species(p.id)||!integer(p.level,1,100)||!integer(p.attempts,0,1e6)||typeof p.boss!=='boolean'||typeof p.returning!=='boolean')bad();
   if(p.boss&&p.bossIndex!==s.journey.index)bad();

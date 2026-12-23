@@ -47,16 +47,32 @@ class Game{
  finishBattle(boss,index,returning){let s=this.s;s.battle=null;s.pending=null;if(returning){this.goHome('Você conseguiu retornar ao Centro Pokémon.');return}if(boss){let c=CAMPAIGN[index];if(c.badge&&!s.badges.includes(c.badge))s.badges.push(c.badge);s.unlocked=Math.max(s.unlocked,index+1);s.city=Math.min(s.unlocked,CAMPAIGN.length);s.phase='city';s.checkpoint=null;s.journey=null;s.auto=false;this.heal(false);if(index===6){this.addCapture(131,38);this.msg('Silph Co. agradece o resgate: Lapras se juntou a você!')}if(index===14){s.achievements.push('Campeão de Kanto');this.msg('CAMPEÃO DE KANTO! Seu nome está no Hall da Fama. As expedições lendárias estão abertas.')}else if(index===19){s.achievements.push('Lendas de Kanto');this.msg('Todas as jornadas concluídas! Complete a Pokédex e fortaleça sua equipe.')}else this.msg('Chefe vencido! Próxima parada: '+(CAMPAIGN[s.unlocked]?.city||'Hall da Fama')+'.');}else{s.journey.pos++;s.phase='ready'}this.touch()}
  resolveCapture(){let s=this.s,p=s.pending;if(s.phase!=='capture'||!p)return false;
   const success=this.random()<.5;
-  const duplicate=success&&[...s.party,...s.pc].some(x=>root(x.id)===root(p.id));
-  const result={id:p.id,level:p.level,success,duplicate};
-  if(success)this.addCapture(p.id,p.level);
+  const result={id:p.id,level:p.level,success,duplicate:false};
+  if(success)result.duplicate=this.addCapture(p.id,p.level).duplicate;
   else this.msg(cap(DEX[p.id].name)+' escapou! Chance de captura: 50%.');
   this.finishBattle(p.boss,p.bossIndex,p.returning);
   s.captureNotice=result;
   this.touch();return result;
  }
  capture(ball,precision){let s=this.s,p=s.pending;if(s.phase!=='capture'||!p||!['ball','great','ultra'].includes(ball)||!Number.isFinite(precision)||!(s.bag[ball]>0))return false;s.bag[ball]--;p.attempts++;let rate=DEX[p.id].capture/255;let quality=Math.max(0,Math.min(1,precision));let chance=Math.min(.97,(.27+rate*.4)*({ball:1,great:1.5,ultra:2}[ball]||1)*(.45+.85*quality)+Math.min(.2,(p.attempts-1)*.05));let success=this.random()<chance;if(success){this.addCapture(p.id,p.level);this.finishBattle(p.boss,p.bossIndex,p.returning)}else{this.msg('A Poké Ball se abriu! Tente novamente ou siga viagem.');this.touch()}return {success,chance}}
- addCapture(id,level){let s=this.s,r=root(id),owned=[...s.party,...s.pc];let duplicate;if(r===133){duplicate=owned.some(p=>p.id===id)||id===133&&(owned.some(p=>p.id===133)||[134,135,136].every(x=>owned.some(p=>p.id===x)))}else duplicate=owned.some(p=>root(p.id)===r);if(duplicate){s.candies[r]=(s.candies[r]||0)+1;this.msg('Linha já registrada: +1 Candy de '+cap(DEX[r].name)+'.')}else{let p=make(id,level);(s.party.length<6?s.party:s.pc).push(p);this.msg(cap(DEX[id].name)+' capturado! '+(s.party.includes(p)?'Entrou na equipe.':'Enviado ao PC.'))}if(!s.caught.includes(id))s.caught.push(id);this.touch()}
+ addCapture(id,level){
+  const s=this.s,r=root(id),owned=[...s.party,...s.pc];
+  const duplicate=r===133
+   ? owned.some(p=>p.id===id)||(id===133&&[134,135,136].every(x=>owned.some(p=>p.id===x)))
+   : owned.some(p=>root(p.id)===r);
+  if(duplicate){
+   s.candies[r]=(s.candies[r]||0)+1;
+   this.msg('Linha já registrada: +1 Candy de '+cap(DEX[r].name)+'.');
+  }else{
+   const p=make(id,level);
+   (s.party.length<6?s.party:s.pc).push(p);
+   this.msg(cap(DEX[id].name)+' capturado! '+(s.party.includes(p)?'Entrou na equipe.':'Enviado ao PC.'));
+  }
+  if(!s.seen.includes(id))s.seen.push(id);
+  if(!s.caught.includes(id))s.caught.push(id);
+  this.touch();
+  return {duplicate};
+ }
  skipCapture(){let p=this.s.pending;if(p)this.finishBattle(p.boss,p.bossIndex,p.returning)}
  heal(message=true){if(!['city','boss'].includes(this.s.phase))return false;for(let p of this.s.party)p.hp=stats(p)[0];if(message)this.msg('Seus Pokémon estão totalmente recuperados. Até a próxima!');this.touch();return true}
  goHome(message){let s=this.s;s.phase=s.checkpoint===s.unlocked?'boss':'city';s.battle=null;s.pending=null;s.journey=s.phase==='boss'?{index:s.unlocked,pos:journey(s.unlocked).length,training:false,returning:false}:null;s.auto=false;for(let p of s.party)p.hp=stats(p)[0];this.msg(message);this.touch()}

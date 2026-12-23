@@ -1,40 +1,398 @@
-const CACHE='pokejourney-v1.3.13-network-first';
-const ASSETS=["./", "app.js", "PokeJourney-shell.js", "assets/1-back.png", "assets/1-front.png", "assets/10-back.png", "assets/10-front.png", "assets/100-back.png", "assets/100-front.png", "assets/101-back.png", "assets/101-front.png", "assets/102-back.png", "assets/102-front.png", "assets/103-back.png", "assets/103-front.png", "assets/104-back.png", "assets/104-front.png", "assets/105-back.png", "assets/105-front.png", "assets/106-back.png", "assets/106-front.png", "assets/107-back.png", "assets/107-front.png", "assets/108-back.png", "assets/108-front.png", "assets/109-back.png", "assets/109-front.png", "assets/11-back.png", "assets/11-front.png", "assets/110-back.png", "assets/110-front.png", "assets/111-back.png", "assets/111-front.png", "assets/112-back.png", "assets/112-front.png", "assets/113-back.png", "assets/113-front.png", "assets/114-back.png", "assets/114-front.png", "assets/115-back.png", "assets/115-front.png", "assets/116-back.png", "assets/116-front.png", "assets/117-back.png", "assets/117-front.png", "assets/118-back.png", "assets/118-front.png", "assets/119-back.png", "assets/119-front.png", "assets/12-back.png", "assets/12-front.png", "assets/120-back.png", "assets/120-front.png", "assets/121-back.png", "assets/121-front.png", "assets/122-back.png", "assets/122-front.png", "assets/123-back.png", "assets/123-front.png", "assets/124-back.png", "assets/124-front.png", "assets/125-back.png", "assets/125-front.png", "assets/126-back.png", "assets/126-front.png", "assets/127-back.png", "assets/127-front.png", "assets/128-back.png", "assets/128-front.png", "assets/129-back.png", "assets/129-front.png", "assets/13-back.png", "assets/13-front.png", "assets/130-back.png", "assets/130-front.png", "assets/131-back.png", "assets/131-front.png", "assets/132-back.png", "assets/132-front.png", "assets/133-back.png", "assets/133-front.png", "assets/134-back.png", "assets/134-front.png", "assets/135-back.png", "assets/135-front.png", "assets/136-back.png", "assets/136-front.png", "assets/137-back.png", "assets/137-front.png", "assets/138-back.png", "assets/138-front.png", "assets/139-back.png", "assets/139-front.png", "assets/14-back.png", "assets/14-front.png", "assets/140-back.png", "assets/140-front.png", "assets/141-back.png", "assets/141-front.png", "assets/142-back.png", "assets/142-front.png", "assets/143-back.png", "assets/143-front.png", "assets/144-back.png", "assets/144-front.png", "assets/145-back.png", "assets/145-front.png", "assets/146-back.png", "assets/146-front.png", "assets/147-back.png", "assets/147-front.png", "assets/148-back.png", "assets/148-front.png", "assets/149-back.png", "assets/149-front.png", "assets/15-back.png", "assets/15-front.png", "assets/150-back.png", "assets/150-front.png", "assets/151-back.png", "assets/151-front.png", "assets/16-back.png", "assets/16-front.png", "assets/17-back.png", "assets/17-front.png", "assets/18-back.png", "assets/18-front.png", "assets/19-back.png", "assets/19-front.png", "assets/2-back.png", "assets/2-front.png", "assets/20-back.png", "assets/20-front.png", "assets/21-back.png", "assets/21-front.png", "assets/22-back.png", "assets/22-front.png", "assets/23-back.png", "assets/23-front.png", "assets/24-back.png", "assets/24-front.png", "assets/25-back.png", "assets/25-front.png", "assets/26-back.png", "assets/26-front.png", "assets/27-back.png", "assets/27-front.png", "assets/28-back.png", "assets/28-front.png", "assets/29-back.png", "assets/29-front.png", "assets/3-back.png", "assets/3-front.png", "assets/30-back.png", "assets/30-front.png", "assets/31-back.png", "assets/31-front.png", "assets/32-back.png", "assets/32-front.png", "assets/33-back.png", "assets/33-front.png", "assets/34-back.png", "assets/34-front.png", "assets/35-back.png", "assets/35-front.png", "assets/36-back.png", "assets/36-front.png", "assets/37-back.png", "assets/37-front.png", "assets/38-back.png", "assets/38-front.png", "assets/39-back.png", "assets/39-front.png", "assets/4-back.png", "assets/4-front.png", "assets/40-back.png", "assets/40-front.png", "assets/41-back.png", "assets/41-front.png", "assets/42-back.png", "assets/42-front.png", "assets/43-back.png", "assets/43-front.png", "assets/44-back.png", "assets/44-front.png", "assets/45-back.png", "assets/45-front.png", "assets/46-back.png", "assets/46-front.png", "assets/47-back.png", "assets/47-front.png", "assets/48-back.png", "assets/48-front.png", "assets/49-back.png", "assets/49-front.png", "assets/5-back.png", "assets/5-front.png", "assets/50-back.png", "assets/50-front.png", "assets/51-back.png", "assets/51-front.png", "assets/52-back.png", "assets/52-front.png", "assets/53-back.png", "assets/53-front.png", "assets/54-back.png", "assets/54-front.png", "assets/55-back.png", "assets/55-front.png", "assets/56-back.png", "assets/56-front.png", "assets/57-back.png", "assets/57-front.png", "assets/58-back.png", "assets/58-front.png", "assets/59-back.png", "assets/59-front.png", "assets/6-back.png", "assets/6-front.png", "assets/60-back.png", "assets/60-front.png", "assets/61-back.png", "assets/61-front.png", "assets/62-back.png", "assets/62-front.png", "assets/63-back.png", "assets/63-front.png", "assets/64-back.png", "assets/64-front.png", "assets/65-back.png", "assets/65-front.png", "assets/66-back.png", "assets/66-front.png", "assets/67-back.png", "assets/67-front.png", "assets/68-back.png", "assets/68-front.png", "assets/69-back.png", "assets/69-front.png", "assets/7-back.png", "assets/7-front.png", "assets/70-back.png", "assets/70-front.png", "assets/71-back.png", "assets/71-front.png", "assets/72-back.png", "assets/72-front.png", "assets/73-back.png", "assets/73-front.png", "assets/74-back.png", "assets/74-front.png", "assets/75-back.png", "assets/75-front.png", "assets/76-back.png", "assets/76-front.png", "assets/77-back.png", "assets/77-front.png", "assets/78-back.png", "assets/78-front.png", "assets/79-back.png", "assets/79-front.png", "assets/8-back.png", "assets/8-front.png", "assets/80-back.png", "assets/80-front.png", "assets/81-back.png", "assets/81-front.png", "assets/82-back.png", "assets/82-front.png", "assets/83-back.png", "assets/83-front.png", "assets/84-back.png", "assets/84-front.png", "assets/85-back.png", "assets/85-front.png", "assets/86-back.png", "assets/86-front.png", "assets/87-back.png", "assets/87-front.png", "assets/88-back.png", "assets/88-front.png", "assets/89-back.png", "assets/89-front.png", "assets/9-back.png", "assets/9-front.png", "assets/90-back.png", "assets/90-front.png", "assets/91-back.png", "assets/91-front.png", "assets/92-back.png", "assets/92-front.png", "assets/93-back.png", "assets/93-front.png", "assets/94-back.png", "assets/94-front.png", "assets/95-back.png", "assets/95-front.png", "assets/96-back.png", "assets/96-front.png", "assets/97-back.png", "assets/97-front.png", "assets/98-back.png", "assets/98-front.png", "assets/99-back.png", "assets/99-front.png", "content.js", "data.js", "engine.js", "icon-192.png", "icon-512.png", "icon.svg", "index.html", "manifest.webmanifest", "native-bridge.js", "state.js", "style.css"];
+// Generated by npm run pwa:prepare. Install and activate are deliberately separate.
+// BEGIN RELEASE
+const RELEASE = 'v1.4.0-a16f8b5da47cb6e6be86';
+const FILE_HASHES = {
+  "style.css": "7508970d8ed90bc1a9bb7d1edf88640063ba9999b954b4a168861068367993e3",
+  "data.js": "85d9cbd1cc81f6486cf6dc15bf0214ffb6c710f1d25bfba6f3e5b5e4501a257e",
+  "content.js": "56938f84166fb3fb8683e2aaf6aa581d799f747e8f2fb0b39512827912a7f115",
+  "engine.js": "6a26887add10269109f86ce9859a8753cc83e8f804d2dc02110ef47b978327e9",
+  "state.js": "6ab2c8211a8ae78ca7932919007dff8047672111331bc05d07f769bec647075d",
+  "native-bridge.js": "7f9e041c80fe6231daf9e0557bdd2b90613c415e9155319f7e1ccb7ac1bd9583",
+  "PokeJourney-shell.js": "c974589ee70579be42dbfef70223b40a73346f26f7301b244c7f636d28311699",
+  "app.js": "a803eba803cf11a153f35e581ce133d0ef78fd4c2ed97dc99a06a406ba4b632e",
+  "index.html": "c40b8d37870c5a488e1453b37c27ad9d28c08e9913f93e721b71b58e80fdd08f",
+  "manifest.webmanifest": "2e86b8bd4117102251aadad0e317c552f23bb4eb8013c841f087c7618ebc12f6",
+  "icon-192.png": "a7eae993b93783fb2d8d12643c242becd3fc9c0af90350a9dce12018694fb7d6",
+  "icon-512.png": "100e5416bc867846813537a68975513be1c39718b2c689ffe7115434cd08d144",
+  "icon.svg": "13939427f588d87e9924877c34a889d5d7efb736a353657f2ced3dbea7d6f4de",
+  "assets/1-front.png": "7307265558511ea080add119ab7e86b9f87aaab4cedef76df2a13290ca5ad8c9",
+  "assets/1-back.png": "d7070e94a8857a86072d87137f985555dd810cf415f87493aa71f7006e19e345",
+  "assets/2-front.png": "0d73b98081fcaa3fe22524d47573da3391a24465dc31c92c4ce2f1c00d14908e",
+  "assets/2-back.png": "d5f3dd721ebae28ec052004cf4dd92a3b48d3b7ffb383c7804dbb43fd5b242cd",
+  "assets/3-front.png": "f3ed13e1666f67ccf6aef1453d4a3fb0ceb6b6c5769c56f9e46ec4ac021542af",
+  "assets/3-back.png": "bab30bfbe63fe21a6ddfb9541242e98408c57c7659f9a6ce7221ebdd6eeaec16",
+  "assets/4-front.png": "4e943ded73aff00aa8323800481412cf0912649d640f5ad5021e8e1e2b3e77c6",
+  "assets/4-back.png": "e0be9cacd9ef58bf496fb300b6ec1cf35027e34152b6d017739250836796abd7",
+  "assets/5-front.png": "bcde3e81319fa632e1aa953ea3ea07752b7b467f268f3ef8079f23c81b07b1e4",
+  "assets/5-back.png": "8fc9f7c47fa8bdabf9b6e4796a6e0ac6251333b2746bfb01a12140516e31b933",
+  "assets/6-front.png": "53358b7e8be91014bd18285862bd56c0549b5d23af175deb59f0e6f6339c878f",
+  "assets/6-back.png": "4379d6d2702e49ef34c39c2ee9f962d60cebdd8c1d30c16dadf927a97d2523d9",
+  "assets/7-front.png": "1309dd0971ab7c5cd1699fa6ead8b00c9d8fa7f39e09313e697b3d31527f0517",
+  "assets/7-back.png": "bc678a19df0e76968dbc97ecfb9b3864b55efdf0bc78cabe28eeaffa30933da3",
+  "assets/8-front.png": "b134db468e452916048b96f574d7a2342b401ddb67c061473a88d92e78943f48",
+  "assets/8-back.png": "73e2d648b6e469e2009dfd71bac7494c958912efd444d255fc1dbb4fba1edaa3",
+  "assets/9-front.png": "440579ff6026385631d7fe17377e5e58da3f0088531afffb527fbb8c3936dc34",
+  "assets/9-back.png": "65d7dbb10e578745000e1dcb57a5fec097a28318b3e6417eb669c0c9bf507aa5",
+  "assets/10-front.png": "a1289541d01ae034b4549742a999838967dbda70b2a194fa38271f5a24e7e132",
+  "assets/10-back.png": "67d5eb67d801f5c226100b31d462136401c1f94193cc3bcc653689f92bf9af85",
+  "assets/11-front.png": "0f8865a2a3b4ccc48f158033d56d4f50f8a8a43fb02a4c41f3a74d0f41d7b558",
+  "assets/11-back.png": "6e1451d436e8e5756c0f5cb2c326938fb70fbe650a0ff2461249600873286b63",
+  "assets/12-front.png": "468fd8600f9ac15c8a45668a3feaf68fd896d9a61480540c22315c2f5cc12869",
+  "assets/12-back.png": "34fce2fbad444fd456496f1b464c655e49ba0c4bff2f9c8e351220ffbbe2dd93",
+  "assets/13-front.png": "599f25195879e0b4cd4fafdc8bbb79ea4c5a761bc4aa185d9d87b5591e4781a3",
+  "assets/13-back.png": "c4c126518e8a536a8a6d4241969a89c5049ea7686f5d4c48e638a5ee55d53c4a",
+  "assets/14-front.png": "060dfe484c7520cfdaaae959f4ac40fea4bdc2040b1a34f81d072a248c77f95c",
+  "assets/14-back.png": "4f95452fd584d88b468eb9037692c1ace850f5a938152e3e11959f5f580424ec",
+  "assets/15-front.png": "e664ed91c3789fe42de1373346f9796f167dfdf8ee39061a97287922f5394b78",
+  "assets/15-back.png": "c2a9cfa35f48e66ab8c092fcd9eda92d099e1e6f021c6200820a1690af79260d",
+  "assets/16-front.png": "5c5a61d93b38fe834b926d34dc340ff92bc7ad33583d7ae47bcfb84291e809a8",
+  "assets/16-back.png": "9c8246c3ad4e0d47c672ff640766d61f65c7a45872b1671ba24e077a6d8fbc7b",
+  "assets/17-front.png": "08044a8e2f052c8e5debadc632c88727838b17cb0bef1b7a88ebd38d3df70eea",
+  "assets/17-back.png": "8f19fbffccf91f215ea12c379e1257f360130d3699bcb0e3083342810b8ba284",
+  "assets/18-front.png": "396bc1cc5bc7173b7c09e3ea379a8c4b716a7af8a2b9cfbbe55df4a937a24e80",
+  "assets/18-back.png": "e3d271ba54a525cfad88228c98df98090a77c70a39fe08f0bb1917f0f88310f0",
+  "assets/19-front.png": "f5f7a28abef1a2f3d3e2b746fde5a97569c3eacd45474f88e8f40cc5b6a0c967",
+  "assets/19-back.png": "1543e1c9f609b6fe406be96efc515b942b3655db4f2b5de46ce2c326c86d5e88",
+  "assets/20-front.png": "d723d4ded10ee30de99787e03c0552f37f3061396fe31b811317d8babd2dc0d0",
+  "assets/20-back.png": "b19292097ed71a5b9b5acc5ad3a02cc6cc63ee4252e504239d37980261842426",
+  "assets/21-front.png": "1c4bfd9efffd5aad8691c0c8c1ccb6d74671c6caeac6935df45532d71ced4a09",
+  "assets/21-back.png": "5c54efd1d424a92363c513369294c59ceeac18e61a21d61a8d5b290d23d319f3",
+  "assets/22-front.png": "d6eee716cc6a41e9df068cf08f5deeb3e3359d6e5c38c1dc85645a25bfec4b89",
+  "assets/22-back.png": "2e11554e2df1877b04da87cddabd966b065cfed694ce81bd08c7825870270db1",
+  "assets/23-front.png": "92d5eb6b30c9631932d19d36efbdd45c3dee89af38ecf8c18b9720a158c0f9cf",
+  "assets/23-back.png": "0806240fc4bab0f6f96c5c750b7016a146c989e8ae7616af5f9d17f5da35f519",
+  "assets/24-front.png": "bc7e2f3765edb5f4ff07c4e469e4ec1b457e79afc8cfb8a269ad16e0c5b00019",
+  "assets/24-back.png": "ef68c4fb1d487b4ed8d7e47976e5d045648a26c6af08b38e6b4a3ed26f984e97",
+  "assets/25-front.png": "80d30eb1b9f2a05eb4a216d53034e2a0bb16f2619ec43d281f36d601e5819c2c",
+  "assets/25-back.png": "a3a1bfcbdbcbf7a37619be62dd369f88785f9b601fa92816325cda036fc1d958",
+  "assets/26-front.png": "95fadcfe8222d6b3218cfccd431d3da14cd65ad76be6d34a84f9457d5b237e44",
+  "assets/26-back.png": "bfa43562ca8a156794181f57665ee536b9add488519813d153f16e2a0a3e1a8b",
+  "assets/27-front.png": "05a2f476ec44cf1f74524a5580efab7dc7d3f3248c0a546821ffc80aaf141f8f",
+  "assets/27-back.png": "cec7cd57ba83ef0b637c74fc0ceb3d6b9492902cb69a739fb59e88bb496826f3",
+  "assets/28-front.png": "418c4b6ce14c748f756a168f2311ad38f3b2d1335fd4a11a01f4516d3f2da901",
+  "assets/28-back.png": "ca77455bb741d6239d4c540cb8f3407749dc74ee729bc1bf81122e082ee4890e",
+  "assets/29-front.png": "6fb8c8ce78edd5b148ad3fbc61cec9c6e6616127c9e7bb79a94e7f0a8b7b8518",
+  "assets/29-back.png": "d2f3ebe449f87e948b35c677b10a4bdea8fcc32afbba72a722715a363f628b57",
+  "assets/30-front.png": "dca43586ab29e98aea8fd5b1ca7e0b66d2969a871c80a125f0feadbb3d90ff09",
+  "assets/30-back.png": "30a5dc02a2f6bab8c27fe86c7383726711df601652a3b8f07bb00317806f2b20",
+  "assets/31-front.png": "7ec974e35ff214a65fd30b7ab61954b81450efd5240d5d1c8d06f14e4ad2eee9",
+  "assets/31-back.png": "f9f2e1b0a3a04bc23b1f8fc42dddce87cb416eede1e203b3032b4febc24ba16d",
+  "assets/32-front.png": "67778a30a104467b8e69a3c620edbaf65fca377b025ff40e2ddb4189352f56cd",
+  "assets/32-back.png": "5fef387ee39de0351202c07524bb2f80e16d32b9ae57c48d39082816bda39295",
+  "assets/33-front.png": "2b890f83679880db7911acf65b2eeda77a9af6f412357c2791d8febf2fc55ea0",
+  "assets/33-back.png": "13724dd65c4af12f643b67ef6e7cedab03e79e64df9a2d39ed9396b92d7f4980",
+  "assets/34-front.png": "2189c44e3353585bb275849c4095fef3a8c5582efa54cc2f70aa23a68017e123",
+  "assets/34-back.png": "2900eb19406e88e4b4da715ff8df6ab2fb7b0b122e42b75c2871d757f960b64e",
+  "assets/35-front.png": "ac0619bb1469083b1e122753c5b7d23e07a7191eba999b32e9667f4a166e0d38",
+  "assets/35-back.png": "1c597d7a4ab8c062e909aa3b9df07c010a51c21da921052e12731f8228cba6fc",
+  "assets/36-front.png": "cf394d483b36fe9556e4a862489a2fe64ed01f5702de26c4ada0e91602dadefa",
+  "assets/36-back.png": "0458b8747c63f0b24d768f1b9103be4ac5d265ebb130706ec1686a413e5502d5",
+  "assets/37-front.png": "9bae640b947d39623a070d0d7d8e9f3d26ea74b604e681faf20b976e382e11a3",
+  "assets/37-back.png": "864f69b5b909ecf240425af8a03ac3e3659704257399ec18a61db202ed8580ed",
+  "assets/38-front.png": "b5156cc5c4f2b510115b8c6735cb5fb3e74e6a649e23afeec692185fb0a8d13b",
+  "assets/38-back.png": "a7e28649210e00b290691c9694b22fbbbe5415b0252f9f82ce2c8d734fbeb268",
+  "assets/39-front.png": "1bd0edc862890da037247c6247161a7147628f49b367160458b7cbf7d18d924f",
+  "assets/39-back.png": "4e0c03639276271007232e84d51b61f491c8568dfb25d37cc3e1b2dc86e48c66",
+  "assets/40-front.png": "2a9ab642433b66f3776999fdd387b536fed9ee430a743d86c2dff5bda356c3ab",
+  "assets/40-back.png": "1dcc38845e9d496dd53ddee9b601c330e03f49285f39d1b4850d8bb89feb5837",
+  "assets/41-front.png": "e861d2a3681cc814eafe4a934e1ee7f37cb5c7e849fb3189b4e65d14d63076be",
+  "assets/41-back.png": "45c9fbf2882e908ac7fc1ea1bd6e64622c7b8ccd89a50cbab0b91f0231bd01ae",
+  "assets/42-front.png": "88c392db3abd544163be058f2370a7badbe95b4ea9863a0be9e6f879121dfd6d",
+  "assets/42-back.png": "b8c44a4a9c2489e65c81b8ed823dbba1c7c5d3c6955848771d8b6cc1470aefd5",
+  "assets/43-front.png": "a3a8f5cbae73020b3ed917fe952d7ff55fd25e61deaaf717e5393c0418b13102",
+  "assets/43-back.png": "83a2873986b46e291acf49d0f36b255f0ae75020401c11545a268f785233108b",
+  "assets/44-front.png": "9f08c01d9d6e43f554b3c7569b1de409bbbd99149cad5adaccf661851553a930",
+  "assets/44-back.png": "900893b5905a948f0aace2547783841ede440f969f34d6e7d781b46c57165bc0",
+  "assets/45-front.png": "86ad784843512f16d00e5fdf386e30ee560671c0ced3105ffa4f16d5ac06924a",
+  "assets/45-back.png": "65d8f5be31e360d9c7a44f315f5bbc570307ab76cb204937ec96ba34a95cfb74",
+  "assets/46-front.png": "a8548c96ca61dc710a63e855d31d0d30dbdffe60f223f3a1b594a4d22c7b101d",
+  "assets/46-back.png": "e84dc9da0b3161afa180a9b65f6a6c684ebf983ae800baca5ed9cd94641f6449",
+  "assets/47-front.png": "3a21895faf72d366966d4dd3d4b210cd69025a9bc24e1eb948962f3998c04920",
+  "assets/47-back.png": "0052c78acf90e469420419f528a562f5f67e7cc003c6fe27f668a1a49ad7c954",
+  "assets/48-front.png": "5dd9019bcfef5351e28100057f60004a79d941b0f7c323b7d5d91a920ae815f7",
+  "assets/48-back.png": "182ecbb104a5cecb943b48a4439eb42d0dc757187351540be2c0cfc604e445a3",
+  "assets/49-front.png": "96a0a9aeb1ff8968f6256c09f8e0e6ab016e285317de29af22af75062b310ae8",
+  "assets/49-back.png": "cae3022de0825d0fc555ceaed152ed1516453fb105c4f225afc2d2dd59885d5a",
+  "assets/50-front.png": "ea2beb66d724155983dc47c4b5d0cebcb5780d7268daaa06274fed7e31c2beb8",
+  "assets/50-back.png": "06e9e92b67b7c109fa9d0c5a5c09720dba07bf2a4353a6d95929b7318e1654bb",
+  "assets/51-front.png": "7d0d4439f30acc3206ae9eee72ee490a7dec544d603e57172cd8a822449fd282",
+  "assets/51-back.png": "a551dd5523d2c8cb19a4429e2fe0dba4ba94c2d82c05b12c5ff5dc6c4a274eb7",
+  "assets/52-front.png": "66f194ccca113647d606bc3a601958979a7220ad033c6db79ab0da18de37c93c",
+  "assets/52-back.png": "887d603fb8448c778b10963aafb751015ae7d2eb648f25b5e8795c5571d29d09",
+  "assets/53-front.png": "8436b3e48656bc2a4f2c4a091fd9fb49d311dfb9b29ec1a023876ffd5b2069b2",
+  "assets/53-back.png": "9c6a0f410b7e1d2dbea8983c9beb4a1f6d1f56022927462e9069b61f37b47ae4",
+  "assets/54-front.png": "c6cee8266a57cb24657c8230b5f43bc22872b185c871b3ccf66cae8e52da0952",
+  "assets/54-back.png": "47b940284ecfc7ed5ced9a1e572c6ac7e6e0a8c47b670880bd51d574db1de20f",
+  "assets/55-front.png": "4c1bd77d137b89bbda60aae4ab07ac1474681d130f6c7ebe85f8358b99a51bc5",
+  "assets/55-back.png": "5131599f919fb21072854337f94532345c8c883403cbceccffeb25f9bd6b1fdb",
+  "assets/56-front.png": "2a4cb4ef1ea6e9509814e1643c354feab1d61a9bdf73ad9b674007b8edbec7cf",
+  "assets/56-back.png": "e98035e92a8e22d369f300a9654a519b0a602f42ffdc962badda572775758005",
+  "assets/57-front.png": "64e26a7a6cbee03764ec0deca41af2c9c17812d2969248f73096c53606f63c98",
+  "assets/57-back.png": "6074fe0a9324693407f38035f39ab5a4003a939d6faae2cd85a48e8b2d1c14bc",
+  "assets/58-front.png": "59fd8c6642feadf9ec48d688679a53043731242d3fabf9adf6692e7c0cc287e7",
+  "assets/58-back.png": "e4fdeca4ef7e04c43975ca05231950df55aae0ba13daca30d81eb755012f1b34",
+  "assets/59-front.png": "67af0d0019c010338d108621830aea946489940b781464994068e595ebb5a0a9",
+  "assets/59-back.png": "13fdec8a585e2e9a407c5f6d620d6bcf6baa10656271a8f8e4ae8a448b111de1",
+  "assets/60-front.png": "ba108c8e41d3883e7c6065bffafa300277983f57fc1e70cece39124535a106b4",
+  "assets/60-back.png": "008d393d3da4b3124dad0cf90cc6c20e90c485b94b2d25dd1b7f64dc694be561",
+  "assets/61-front.png": "cb521606eb5ece4139dde6a26c8b3212f13ae02418ce38b2410a1f77e1f894cf",
+  "assets/61-back.png": "71ad62f79551087cc00cd5aa4ec59701abe97874b0329cabfee8f47b4fed7b33",
+  "assets/62-front.png": "e58a967b08304fa0d891490c27427402dbf7d5d1afc5849c43d101ab4f35ca1e",
+  "assets/62-back.png": "e934015bb5ff3ed91e80110a54186fd40e5f91493caf3045e6186aef63045312",
+  "assets/63-front.png": "d91f4cdc796462b6dcb019fb3428d53a383353d403a61d0d4029181d57554dfd",
+  "assets/63-back.png": "44bccacdf9997b97cf55ea88205a0231c616be3dc5ea54ef994aa53bdf95af7e",
+  "assets/64-front.png": "30d93e35f62fda2e8a9ed9dff8d9ec3910db03e15681fa5553b1b97e29cb14ee",
+  "assets/64-back.png": "1dcd31a8c2be3f715ab974fd6ff723e1acbcd0a1253571d143d4f8793f462c79",
+  "assets/65-front.png": "752cdf98d00200922871829e25fab2c8ac7af0521c9613b149d61310dc713597",
+  "assets/65-back.png": "ac6da92044ac357eed0f42e7ac4e2311ba69ba052b353d446680570c6f1730f6",
+  "assets/66-front.png": "2456b1a2888f23bb942ed3d08cb2d6ab89a8806bbdc42e5a91557d9dd9356272",
+  "assets/66-back.png": "ff71f4509de5ff4514f0ee0c05e9e0082c132b2337388cc0646ef5c8384fc265",
+  "assets/67-front.png": "c205f151b64a026d78928594112c66b1ad1d1e6164720dcb0d9eee09c09dc537",
+  "assets/67-back.png": "ede823bce47a2f0d47b73c1e948cfd9c6f1b1b384f16d156d8b5117d89de71bc",
+  "assets/68-front.png": "fe5078d878410cfb2490c773b2ab879c87e35e890d8198ea5117019f1e41d747",
+  "assets/68-back.png": "5e7a884cf31b735e06d07b5979a30e27e22bc67755006eb9a33da6865969738f",
+  "assets/69-front.png": "ede5bad5bc070fe1373224ba79e1d282b2163477c7c8c25bafe6ceecc69150c7",
+  "assets/69-back.png": "04d493f87089e793f066b8ae86079384fc1fe4fae431b9b4c82e50aaa8e2285b",
+  "assets/70-front.png": "b1429f90a35e608f088e18220743955ce8e296ed4bd5c830fa831bb4e1e48ee2",
+  "assets/70-back.png": "165d472f7d229bd46eb9a3a1859f1ff69005982b28990bf044e88ce14f031a0c",
+  "assets/71-front.png": "e1c03238814f6dc010f8c28bc7f61a12b5a04ec9af42f0926646ae715b5402da",
+  "assets/71-back.png": "25a39590fb59a1832bef17b3ca3289caf9ad7a3a71a06992fbf5f2db3a3ebc96",
+  "assets/72-front.png": "15a020de2875ad2ce53961807ea662dd3f4f04fc45ee9630d9c2019e2e40a439",
+  "assets/72-back.png": "93cb89c58fc2b3cecf4bdc5aa4643e545fc71ad52fe3133713afc5c956c22f87",
+  "assets/73-front.png": "6fd0ce9b4abc247b8bebc7bbbad93748996285aae8d58dc8da610ae49e88fadd",
+  "assets/73-back.png": "14c04223fe088ff75af23ee59569095a731d7a69a3f4058df339e9806e2a664b",
+  "assets/74-front.png": "708b807b310802c460b9b70fa69f6c7ce3f10eeab7c467ff54e8ff0d0b01fcdd",
+  "assets/74-back.png": "ca9fd45ca416b8168eef5949027ad3410fa918a4dff309abfe858924945b8448",
+  "assets/75-front.png": "58920694b2313b2e33002b4f616a6e9f196319cddfbbd80438dafc95fbfad5e9",
+  "assets/75-back.png": "32794258fb3f37b113e264689dd5bb4849111407e81bddee103517441315560a",
+  "assets/76-front.png": "068a5547fdaa24c87b84144baad7bb8a6da6ea8065de2f3eeb252ea8bc415250",
+  "assets/76-back.png": "945edcbdaa19f834cb74be16d9bf5716f0cb7333f6f14b1c5569d4f1ccf84a81",
+  "assets/77-front.png": "90400ee44ccb5660a7f2e96570ed119b9712a046bdcb77512e896ae98a8776d6",
+  "assets/77-back.png": "cd1d0577351ffe8084ce2c5eed2b81231f4f170748f53f35966c90ea7f461ea2",
+  "assets/78-front.png": "5aa6e1b023857bfe0e62313490153f2d1960373ed1d1d765f45d9e3b986f222b",
+  "assets/78-back.png": "02179875d5620d82a1184dab586eab3fb179f17f7fda69875c51624fdceb2b48",
+  "assets/79-front.png": "8cedb26c8118cf89f0b6825ae11afe6f882c48d794461a52e64a13a5b08793a5",
+  "assets/79-back.png": "2ad1096c5e5e6974ee9959f30c44710a0d1c6ec058123ca7219b6a86b210e972",
+  "assets/80-front.png": "d50566a2e9936c3c64e04ea9b3a2b9d7738a98b12ff7192ed2da376ba3c461a4",
+  "assets/80-back.png": "a77aea505858103dfc0dac34100dd2e6e5804f946557fc29ef06013b0d339897",
+  "assets/81-front.png": "3ade4f95ee99ce8a84afdb1ca46541a4caa2533e3e198a78fbad95a834b23afd",
+  "assets/81-back.png": "76524898cd05755ce8e7566c95887d218dfc9ae815faeef67b841ae8f61db65f",
+  "assets/82-front.png": "620ebad92ba42e48f85a7c0dc1191883094e6c19f31868e26b6c3b7e05eec3ef",
+  "assets/82-back.png": "ba4512545b140fc3db8c67b4512a0452bd7fa46e9799b6bfd275eb8ca25f6212",
+  "assets/83-front.png": "3d939e7b10339634cc5e6914a619c1802b8e36f83baaf156507f7e63bc81110e",
+  "assets/83-back.png": "fa5acae6b487bffed5d63c8efc9a6059ddd1d8fd3b2d198cedc222fa5728b188",
+  "assets/84-front.png": "9975156df4dfafbf94682521c62e6f7cf807a28fee1a5059985375e70647222e",
+  "assets/84-back.png": "2e12a09c9b1da4f63b8d9aac3d5b2724ed0de66b144ee123ee792257eec82f6b",
+  "assets/85-front.png": "f7a5e743bd86cdd02d7342b032820368c31d93f0862e8041b2255dc93043cb55",
+  "assets/85-back.png": "8ae100a9ea00af8a638e27f35f93bc6648154c2af69d00e944b299f5f6e16df8",
+  "assets/86-front.png": "fe5c199b062dfc67f05bf0af5a3b4378162754a8000688dbf1246fcc4faf8add",
+  "assets/86-back.png": "a9e83369ed370477ab34f3f1caf4139c8ffe2cf59bb3e10512acb876dd4a3933",
+  "assets/87-front.png": "a93c6b82440e9c066fa6ed77f75d4affea75efa66e0d739a65388cdc72e7bd7d",
+  "assets/87-back.png": "29cea1570e9700145b971eeb0f5025f586b20b403894071a74306356debbf2b9",
+  "assets/88-front.png": "03c72d7e56a3d0c1ac1eb0a319a23ffc521cf8e62751539aef982251b30066a5",
+  "assets/88-back.png": "bbf424e1ac1b2163522736b93a6b162f9a50c5358abdcbd11529a9c3d7cf32f5",
+  "assets/89-front.png": "2accd82231cf35bf9c5c393aa140831f6c1bd2844ce1eaa6bb30fcce4e2a35ee",
+  "assets/89-back.png": "cb34a113700c29b6d75f7d155aea95aafce15df6aa1b3e0038f4e3bce6c087e4",
+  "assets/90-front.png": "96b68448c1541873a87e06ca71cb0b8a6231ebc1464284022939070c564256d4",
+  "assets/90-back.png": "61f87d773092cca6887926fbe83679df0466040fcba2408d538b765e0841725b",
+  "assets/91-front.png": "651f89d949275a7f1239d8b259b8c05307b7a885b4a0efb089bc39c2daa0284d",
+  "assets/91-back.png": "ea9eb2a087e478ef0cf55c265fea144dff76bfa0150b179e6c79af75c1ffb464",
+  "assets/92-front.png": "eaed759213fab01f32b8814d7a2ae8e12ce5d8501001888ad8315da3286dfe3c",
+  "assets/92-back.png": "2a559609880307c18542a39891ceec41ebc5fdc652fe6b8b37d2ac5cd1cd2403",
+  "assets/93-front.png": "8f0a50e396bb5e0a975afa8a7beb84f1b58544e7acc4c38dad34bf679b755617",
+  "assets/93-back.png": "5fea7323781d330492b2cbc2b1467593d8947f88f85d9827d80df07c0005c9de",
+  "assets/94-front.png": "00ad4a589f9fc1a88f77dcd512477e2e124ec4030b01d8e786700fad14d38ead",
+  "assets/94-back.png": "2dd8674ca48628221a7c6da8c674a7fef2ebf3afa0ce690b53fc5876ac350ef2",
+  "assets/95-front.png": "85b38372ca190f64c8d562a69a50c444d116e8f01d3f19891d66df11d8977ae3",
+  "assets/95-back.png": "d0160fe85c9c5a397722b9bca9b30c26f2b1c442d8ba6a49a3f9108fa3611cbf",
+  "assets/96-front.png": "85122732b566156c32676ec35c74f19c5a048677ac976eb098eac0efdabe924b",
+  "assets/96-back.png": "1d522dfb9aa2e362b218b516c372785c1ba8c0ca45fa418860a0af63c47ef16d",
+  "assets/97-front.png": "d7f4142e03fcd8bbfb80859e404996f8247e91a962afcf7c6b3ce4b3a489375f",
+  "assets/97-back.png": "5c1b3a943111260800c2d044989e523b29c1b5ac122bad930e2c7186f62e516c",
+  "assets/98-front.png": "762668719496421194a8d76c3964984d63e42d4ff061fe85894922a15e8bca5b",
+  "assets/98-back.png": "42572d4a48ec6f83247704646ae81911e13ebdfd005deb4d1385316eb247bda0",
+  "assets/99-front.png": "4a85b15721776767b4fea5b495d9bb74214cb8589615b9bc4cb866812f0b1107",
+  "assets/99-back.png": "1f2c3339367b13afa0d9c51a7e7d818752ba98d718590ee219c2904b121cec7a",
+  "assets/100-front.png": "e925e538b787b20b1f4eccc9281085d1ecfe4cbd463e3d6a941b0c5b6774844c",
+  "assets/100-back.png": "89f3f02ab888304488f8a7033bec0afea0badf48648f494c63e0dac9c74a98ec",
+  "assets/101-front.png": "7c4cd3e1fe1ab7170069c3302ffe9680f5c4433ff7fb9093cbb4dff7e5bc8d5a",
+  "assets/101-back.png": "b7898cb9bfa674d3af155ab0d1f84ef487e3fe78d07bebaf5ab7e8d6b64e05a3",
+  "assets/102-front.png": "06e195017035254815c7ef2dbf9795b03baab0a07ffc1ad048cbc28c18ab7c35",
+  "assets/102-back.png": "e05787a14d1f414cc0d4c7ab2ec036dfdb5778a4a265d8d959bd785a8087314a",
+  "assets/103-front.png": "eb44243b21b2b787ea5c13ddb31ada3997d173a8b3da381d71f9cc3e2d6f8647",
+  "assets/103-back.png": "8f3b99f70557db19f2093ce81910788867861db8cbf155384423c98a39365989",
+  "assets/104-front.png": "f46526010db2711ac9263145a192e13c305cecc45cf1d302f2b1231c070fa323",
+  "assets/104-back.png": "556a29b335cc1c2c33beaea7627e757cc38e0c3889bd7cac136a916e4be44459",
+  "assets/105-front.png": "0a1e6c0a65bba22cae277732710aad45a1a99492cb6ce4ca035d9668addf42e2",
+  "assets/105-back.png": "244778d2466a7d5f169688b3da393a24eac53fddd88980091a0ea24e27f7e6c3",
+  "assets/106-front.png": "9d9a23f757f8623f88bac6d29d32b07693daef6474d8902488b3541e2aa4ad16",
+  "assets/106-back.png": "e453a645e1f03ccda64669533623caf6812b6cd31730651fd7a8b643f27e5821",
+  "assets/107-front.png": "aa88d8d819e131fd1d62724596d981f6e255425a54a01c01adca245309c95b71",
+  "assets/107-back.png": "dc4e949bec6b674f630082fa730adcf4bbd05ff520cbbb917dba56e89c701790",
+  "assets/108-front.png": "690e15b2d872aac73f5efcecb44e3d5ba6e83ff4bb0c7e48a72e724bed5ce8b7",
+  "assets/108-back.png": "4dcac8b41ac9ca6e4c99ca9a4752a97ae49397efce1d25eca3a80c26ba6ac801",
+  "assets/109-front.png": "c5cfba7b89b1c9bd722aa5d83d2c6cb243855f6cb6eea0857881642ad415cf54",
+  "assets/109-back.png": "d0448f191fae9b30c208540e9476a8fba2b472a8ce57daae17def5df1ff3f7d0",
+  "assets/110-front.png": "6bcb8ef2e774c4bb9a46435d387bc21328129925113fa8304389cce2fed4377c",
+  "assets/110-back.png": "23696fb460bf06333579951de46c6cb5356791ec2712f995ae6121d8695e72fd",
+  "assets/111-front.png": "991f0edd76cb1c4eae2b0be83851078a0c3f60799f6db56a5f168f564decd857",
+  "assets/111-back.png": "4aef966b6b45967c04bb1b8c5b040a15767b1a91be31b7641fbe5bfdf6b829ff",
+  "assets/112-front.png": "219f6f5e22e598def13a22180a49eba3e4dc166abb33ce92b2a5e44b7ec22c82",
+  "assets/112-back.png": "34ae46910d439f56003ae6651366c9bbcd5e4c603b0d1ef7b6d1383118e53ceb",
+  "assets/113-front.png": "095e3c94149ae531b040f5b4ac4b6f7dc22dee7bf8104828bffde6253ceacb28",
+  "assets/113-back.png": "0cba00c76a7b0bf179e53699ed98b2f9f4a1cbe87344ae95a0e5eb3bd3912ba6",
+  "assets/114-front.png": "a449f3cbc4610d6112b5b9fdf66e651227030159e7e4a80b83104eb0f8b3f0c4",
+  "assets/114-back.png": "b926cea516c1940b051effbed4df8563ab5bcf1791e7ecca161acc8d09309cb0",
+  "assets/115-front.png": "8b03d5f245457e8b06179c59aefa148d68ba88eec8245681a5320b4485e55fa3",
+  "assets/115-back.png": "6cc7015e42329ea6407b4283dcb4944044f11c971bf132c35cadc5a2c8f7f168",
+  "assets/116-front.png": "06e09900f3df2c114a8b0740fcfcb0f03dde691ff7b1166dcba9954ecd31ccdc",
+  "assets/116-back.png": "09a7cd791a04fedd2f3f288c5452bb790b5e9ee9560102b1c833de46795201f9",
+  "assets/117-front.png": "397a22d22e03eb0b0b1682d990952c052c4e6453d0d767164d087cb68d5b1ed7",
+  "assets/117-back.png": "6c4018769628b48cf92898c8585ec5b6f1b9bb6dbe31f481ccfad1913b430a7e",
+  "assets/118-front.png": "dd7a2f5318ca04e0f55d8202a597df48ed973d66531d38880ddf7daa0964db8d",
+  "assets/118-back.png": "71b9185df32301d928dbb3bb305cc7af0e27f28b8ff0fef4e1563fe8aed23b44",
+  "assets/119-front.png": "0085b9d70878c591608a5e4386cd9bdcefb75aaf143c3ff4b9f9993ec15a57ce",
+  "assets/119-back.png": "f9848138ab204ddce607d9b3f7527ff2113175a0303ae3c200f9e2b6c5e90ece",
+  "assets/120-front.png": "3e483af1cbba86361b0e3781eb76c02d1d33f211687b1c799e977f075f89130c",
+  "assets/120-back.png": "d644e679fc941016ccd7f3f7e41562c54b5b0f5300cdd7359a86652e9d59c611",
+  "assets/121-front.png": "78a7f2bb3cb19538d44ab6bf0d3d0ef4a685f50109ac8097f3c765e91907bffe",
+  "assets/121-back.png": "f4c51dd2b0a47e3c9c4e3ffb7e4537689379436270fa1e232b7040e45cbe6440",
+  "assets/122-front.png": "72ec0590b6f3c997f001eb7febe129d11927cde7e0aa3eac81066ac8ddfe3c8d",
+  "assets/122-back.png": "9e8abe4a27b8bf1640ded6aeaf650486ff9f5ad641873c0f4424216ba3b5e09f",
+  "assets/123-front.png": "6e3b0710d037f586093f2c2a49e9c920c8c11e695f1e8a17b742fec8586ea577",
+  "assets/123-back.png": "a0ed39238355eb2a5f7800dbd3b3b1cf25e4678c202be951f382a445ce044e1a",
+  "assets/124-front.png": "cf5317e96641166f875ded3a2b8f4818f82af04d33cdd40e752c6592eb9cc78c",
+  "assets/124-back.png": "26c1bac50d2dc0f3d226b12551f80298746ee8b12b841622ed5b77dacec5316b",
+  "assets/125-front.png": "447fcb0271961492e6b2633b8de47e41a7902c326d4eb40bb514e36b080fa67c",
+  "assets/125-back.png": "6b82abf8c9dccdfbf69c4b26ee1d325933e71faf328afb63bea8136d0ba16b8f",
+  "assets/126-front.png": "ff41b94d43bad61a0428b751bb8ca369d1ad8549328cd11d4b21e34fe89def4d",
+  "assets/126-back.png": "2a2159a88ce85e6bf4e85ec8b00c9d951dad479cda40f7af29438b67b85757f8",
+  "assets/127-front.png": "ae9e6c8c5d5ed0534d63064c133f26bf6a43d3cbccfa39dd9808a7d443672aa2",
+  "assets/127-back.png": "c76bd40b5d9111eaacc45571c72d490748d58be1a7bde60b0ac66623753a38fb",
+  "assets/128-front.png": "2d8ec658707a370288456a65f46c779c15002ed7bae29f3123ef7003870c49a3",
+  "assets/128-back.png": "aa4b4945dc703174ff310c0f483f75e588fd8cea03d03be9137f71a7657cffd2",
+  "assets/129-front.png": "294a910a973703af55ab43211d70a5adb0cbca9cada4f3416dcda2c32c2ea7a8",
+  "assets/129-back.png": "ed0e0f01493e85f5688a954fb5510b9ca20e3adf4be27b321b64ec256ce61c42",
+  "assets/130-front.png": "113668f60e8a1211c852af22903ebbec2072a91bdb8ddd957056498bd2b8e6f2",
+  "assets/130-back.png": "fa59f530bf58b3fddf38f131587ec2a84336887dc3e1f3d57303762a4cfc1d1d",
+  "assets/131-front.png": "6924fe1c7defc96dee50ad6263560534423410accdb71c038e89bd55e9ae8a04",
+  "assets/131-back.png": "6d7c9d90c23ce735740b56c555d3b4a97b5221817ee44f54bd8b265e741e3acb",
+  "assets/132-front.png": "57567a3971b2262783eecf8b9d4b80a200b87069b36ab95868f664066876ea5b",
+  "assets/132-back.png": "c445e623508667696d83f321fce86e3fda508f62d571d718dc4d40aef5e238ce",
+  "assets/133-front.png": "56ad4ec369aadb71218b080e6a67b85eea97b3cd63f9d3097d63d9b4b7483df9",
+  "assets/133-back.png": "6c64be2695637380c713edf59c9b95f0029d6c89ba9fc83c316a6d19966fa90d",
+  "assets/134-front.png": "709755b8676dcabf09ccad8a98b2af918869f8a092b27ee2ac7d25cafdbfee89",
+  "assets/134-back.png": "06f8f2997071f59f744b7c140f63f6bb23e72287661ec8515dbde4e8b173d84b",
+  "assets/135-front.png": "17a9215bd8276df8cdfc38709e956551b699188738bf628cab89a55bd384f85d",
+  "assets/135-back.png": "7e09449887066ffebf7e4f384ccb0ce9ab236ae811dbdb175c00c0c14f42e8fc",
+  "assets/136-front.png": "80d64fb2e7ad492e68d4a7a3e48ef430275246c6e48da4b3678eebfd903b8c44",
+  "assets/136-back.png": "36168e89e9f9162ff0bc552ce706562f46a47712b96742f4a76453e41298fe9d",
+  "assets/137-front.png": "eb7afddad23b85c181f4393e9c430c238ebd934d18c41b2708c0b896ac5db160",
+  "assets/137-back.png": "47270782bb3d47cb969a0c1a2e8379ff23c809fa83e9e327b50d651c14715d61",
+  "assets/138-front.png": "ef59a56892a039a1049ef092e6a13b9638c2d13cba70766e2ca155980fe46e98",
+  "assets/138-back.png": "241578c277fe74b143d1935ba4ad5edb54c32ca720406e09cf7cda23f8052a0b",
+  "assets/139-front.png": "03a723cf2a9f1043c19010710000e1568aa8692930fa363f66e4644ed619b204",
+  "assets/139-back.png": "43620c0e72562fd0bb0bf28dd8c326f44176a0b09a15b73c4c16172e082ef409",
+  "assets/140-front.png": "3a2b452ec3aef2520c0b6c1b816a6050db2896d43fe678b2a08d2b7fad22342d",
+  "assets/140-back.png": "8e044674755f187f9f33a18a50de73bed734016de9e2b0be07e73f9c39688495",
+  "assets/141-front.png": "79beddc95b13be204dc7f3b9159a73e4ef221ef066032a360097ca1ac7e5a691",
+  "assets/141-back.png": "d9b0a7025f62fd1f08d2387445837129bc1ab0ba4623d077ec2acd3642f12721",
+  "assets/142-front.png": "d983e2e373898aafcfcd92f0ef9d7a80570b3a68e9e2fb6b0d9e724c41ed6d38",
+  "assets/142-back.png": "844e3f2a47fe7182463771d315e91b6c77b26a6703ee6b65b6aa8b23b297b207",
+  "assets/143-front.png": "116f67650d9e2145e307fe153ba6a8fba3bdd02606ffb0364c05e71b5a0dba4b",
+  "assets/143-back.png": "58b20a43839e1e32c48965c5ad03e25d9bbc05c56d77a0f23e8fb75c5a7b42f5",
+  "assets/144-front.png": "99bea2a5dc94e75358abf92b205e370f692cacaf0171a2af743b28f6c1ce614a",
+  "assets/144-back.png": "d3f4cbd78a680c3b31b1a8a59ef8ca0352b53efa775052768f3da00fd5c45a0a",
+  "assets/145-front.png": "001fee7d56c08a8e3f9b76142e1051c6e640e80e3b7efc39c152c9ff53091d45",
+  "assets/145-back.png": "bf843a8cf3db5d16b1deee8de8e3d98219d6160cae0fae523b46e6e0a1264af9",
+  "assets/146-front.png": "985ab0a99c18014f437bef4f2c04cf6c391f6e9d47af329604df814877c186ac",
+  "assets/146-back.png": "8cbe54b65d4c5f07164d7fd1fb44264e4a60277c89c8a7f3bf375a5a735c7439",
+  "assets/147-front.png": "7c5175e0b896be89c782c4ea0462041669f541cd8422c6204fbe140f8dc2e58b",
+  "assets/147-back.png": "d3033ed91cd5b22bae6b9f7c1a157ecc78c8fbce97a0ff981bbf8a6f45b093ba",
+  "assets/148-front.png": "255717f7670719797a6a6db739641535a49c8b1f77e65fafed33be1642d10d39",
+  "assets/148-back.png": "074aaca91576b3b26a3daf6e57f334026ffd1be2ef5ef4a9338630ca440a3ae1",
+  "assets/149-front.png": "09216753ae96a01d1444a7568548bbfcfb22fe5de7605151e1e01baac7cdda38",
+  "assets/149-back.png": "33e3eedff32cbeec3ca3968624a617c15594fca61b48e95924d7772849c64a42",
+  "assets/150-front.png": "31c5aebb134a3711864a92091cb1b5c35158e4e90ca5c88afddf56f0cf4bc129",
+  "assets/150-back.png": "b4b962c5c64581fbb8f3f7a1a7fb7eb2460f05369a481825d286082520e3393c",
+  "assets/151-front.png": "dfbeeafd632403044da8f1a981425612d3fde80fb0bfcf6cc25de7d150b025ba",
+  "assets/151-back.png": "e3c7583da468bf1722bf63a1100a8304820bd288b16a1afd572d69c8349d9598"
+};
+// END RELEASE
 
-// Core gameplay documents are network-first: an ordinary F5 must not restore an older build.
-// Images remain cache-first, preserving the game's offline asset bundle.
-const CORE_FILES=new Set(['','index.html','app.js','PokeJourney-shell.js','style.css','data.js','content.js','engine.js','state.js','native-bridge.js','manifest.webmanifest']);
-const isCore=request=>{const u=new URL(request.url);if(request.mode==='navigate')return true;const path=u.pathname.substring(new URL(self.registration.scope).pathname.length);return CORE_FILES.has(path)};
-self.addEventListener('install',event=>{
- event.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting()));
-});
-self.addEventListener('activate',event=>{
- event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>(k.startsWith('kanto-journey-')||k.startsWith('pokejourney-'))&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));
-});
-self.addEventListener('fetch',event=>{
- const request=event.request;
- if(request.method!=='GET'||new URL(request.url).origin!==self.location.origin)return;
- event.respondWith((async()=>{
-  const cache=await caches.open(CACHE);
-  if(isCore(request)){
-   try{
-    const response=await fetch(request,{cache:'no-store'});
-    if(response.ok)await cache.put(request,response.clone());
-    return response;
-   }catch(error){
-    const fallback=await cache.match(request,{ignoreSearch:true});
-    if(fallback)return fallback;
-    if(request.mode==='navigate'){
-     const page=await cache.match(new URL('index.html',self.registration.scope).href);
-     if(page)return page;
-    }
-    throw error;
-   }
-  }
-  const saved=await cache.match(request,{ignoreSearch:true});
-  if(saved)return saved;
-  const response=await fetch(request);
-  if(response.ok)await cache.put(request,response.clone());
+const scopeURL = new URL(self.registration.scope);
+const prefix = 'pokejourney:' + scopeURL.pathname + ':';
+const CACHE = prefix + RELEASE;
+const previousCache = 'pokejourney-v1.3.13-network-first';
+
+async function verified(path) {
+  const response = await fetch(new URL(path, scopeURL).href, {cache: 'no-store'});
+  if (!response.ok || response.redirected) throw Error('Unavailable release asset: ' + path);
+  const bytes = await response.clone().arrayBuffer();
+  const hash = await crypto.subtle.digest('SHA-256', bytes);
+  const actual = Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, '0')).join('');
+  if (actual !== FILE_HASHES[path]) throw Error('Invalid release asset: ' + path);
   return response;
- })());
+}
+
+async function install() {
+  const cache = await caches.open(CACHE);
+  const paths = Object.keys(FILE_HASHES);
+  try {
+    // Limit memory and concurrent requests. Finish outstanding writes before cleanup.
+    for (let i = 0; i < paths.length; i += 12) {
+      const batch = paths.slice(i, i + 12);
+      const results = await Promise.allSettled(batch.map(async path => {
+        const response = await verified(path);
+        await cache.put(new URL(path, scopeURL).href, response);
+      }));
+      const failed = results.find(result => result.status === 'rejected');
+      if (failed) throw failed.reason;
+    }
+  } catch (error) {
+    await caches.delete(CACHE);
+    throw error;
+  }
+}
+
+self.addEventListener('install', event => event.waitUntil(install()));
+// Let open clients finish on their own release. No skipWaiting or forced takeover.
+self.addEventListener('activate', event => {
+  event.waitUntil(caches.keys().then(keys => Promise.all(keys
+    .filter(key => key !== CACHE && (key.startsWith(prefix) ||
+      (key === previousCache && scopeURL.pathname === '/kanto-journey/')))
+    .map(key => caches.delete(key)))));
+});
+
+// Browsers may still have the previous, network-first worker in control during migration.
+self.addEventListener('message', event => {
+  if (event.data?.type !== 'offline-status' || !event.ports[0]) return;
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    const urls = new Set((await cache.keys()).map(request => request.url));
+    const complete = Object.keys(FILE_HASHES).every(path => urls.has(new URL(path, scopeURL).href));
+    event.ports[0].postMessage({release: RELEASE, complete});
+  })());
+});
+
+async function serve(path) {
+  const cache = await caches.open(CACHE);
+  const key = new URL(path, scopeURL).href;
+  const saved = await cache.match(key);
+  if (saved) return saved;
+  // An evicted file may be restored only from the same build.
+  const response = await verified(path);
+  if (response.ok) await cache.put(key, response.clone());
+  return response;
+}
+
+self.addEventListener('fetch', event => {
+  const request = event.request;
+  const url = new URL(request.url);
+  if (request.method !== 'GET' || url.origin !== scopeURL.origin ||
+      !url.pathname.startsWith(scopeURL.pathname)) return;
+  const path = url.pathname.slice(scopeURL.pathname.length) || 'index.html';
+  if (Object.hasOwn(FILE_HASHES, path)) {
+    event.respondWith(serve(path));
+  }
 });

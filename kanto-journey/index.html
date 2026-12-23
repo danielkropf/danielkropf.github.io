@@ -1,1 +1,47 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#243c39"><meta name="description" content="Uma jornada diferente a cada partida. Monte sua equipe, capture Pokémon e conquiste a Liga neste auto battler para navegador."><title>PokeJourney — Auto Battler</title><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><link rel="apple-touch-icon" href="icon-192.png"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"></head><body><div id="app"></div><div id="modal-root"></div><div id="toast" role="status"></div><script src="data.js"></script><script src="content.js"></script><script src="engine.js"></script><script src="state.js"></script><script src="native-bridge.js"></script><script src="PokeJourney-shell.js"></script><script src="app.js"></script></body></html>
+<!doctype html>
+<html lang="pt-BR" data-pj-version="1.4.0">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#152338">
+  <meta name="description" content="Monte sua equipe, complete a Pokédex de Kanto e conquiste a Liga neste autobattler para navegador.">
+  <title>PokeJourney — Auto Battler</title>
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <script>
+    // A first visit may have no controlling worker. A partial build must not open a save.
+    window.addEventListener('error', function(event) {
+      if (event.target.matches?.('script[src], link[rel="stylesheet"]')) {
+        document.documentElement.setAttribute('data-load-error', '');
+      }
+    }, true);
+  </script>
+  <style>
+    #load-error { display:none; max-width:26rem; margin:12vh auto; padding:1.25rem; font:16px/1.5 system-ui; background:#152338; color:#fff }
+    #load-error a { color:#ffe29a }
+    html[data-load-error] #load-error { display:block }
+  </style>
+  <link rel="stylesheet" href="style.css" integrity="sha256-dQiXDY7ZC8Gpu30e34hkAGO6mZm5VLShaIYQaDZ5k+M=">
+</head>
+<body>
+  <div id="app">
+    <main id="load-error" role="alert">
+      <h1>O jogo não carregou por completo.</h1>
+      <p>Seu progresso foi preservado. Verifique a conexão e tente novamente.</p>
+      <a href="./">Tentar novamente</a>
+    </main>
+  </div>
+  <div id="modal-root"></div>
+  <div id="toast" role="status"></div>
+  <script src="data.js" integrity="sha256-hdnL0cyB9khs9twVvwIU/7bHEPHSW/um8+W15FAaJX4="></script>
+  <script src="content.js" integrity="sha256-VpOPhBZvs/uGg+Kq9qpYHXmfdH6PL7CzlRKCeRKn8RU="></script>
+  <script src="engine.js" integrity="sha256-aiaIet0QJpEJ+GzphZqHU8yD6PgE0twCEQ70e5eDJ+k="></script>
+  <script src="state.js" integrity="sha256-arLIIRqK54ynkykZAH3/gEdnIREzG8BdB/dpvsZHB10="></script>
+  <script src="native-bridge.js" integrity="sha256-f54EHID+YjHa+eBVe90rkGE8QV6RVTGffhzLesG9lYM="></script>
+  <script src="PokeJourney-shell.js" integrity="sha256-yXRYnucFeb5C2/73AiO0CnM0byb3MBskTH9jbSgxFpk="></script>
+  <script src="app.js" integrity="sha256-qAPrqAPPEaFT815YHOEz0O94/Uwu2X3JmgakBrpLYy4="></script>
+</body>
+</html>
