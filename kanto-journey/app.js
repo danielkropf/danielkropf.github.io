@@ -10,6 +10,12 @@ if(!document.documentElement.dataset.pjVersion||
  return;
 }
 const {Game,cap,root,stats,cooldown,moveCD,known,moveName,journey}=Kanto;
+const pjIcon=PokeJourneyShell.pjIcon;
+// WebKit can keep a first visit on the network font loader after a worker claims it.
+// Warm both local faces while online. A failed font must never delay save recovery.
+for(const face of ['16px "Nunito Sans"','28px "Jersey 10"']){
+ document.fonts?.load(face).catch(()=>{});
+}
 const SAVE_KEY='kanto-journey-v1',RUN_KEY=SAVE_KEY+'-active',runId=Math.random().toString(36).slice(2);
 const validSave=KantoState.validate;
 const native=window.KantoNative;
@@ -53,6 +59,7 @@ if(!localReadable&&!initial)temporary=true;
 if(temporary){
  const app=document.getElementById('app');
  app.innerHTML=`<main class="storage-recovery paper-panel" role="alert">
+  ${pjIcon('save')}
   <h1>Não foi possível acessar o progresso</h1>
   <p>Seus dados foram preservados. Tente novamente para abrir a partida salva.</p>
   <button type="button" class="primary" id="storage-retry">Tentar novamente</button>
@@ -81,7 +88,8 @@ function toast(t){$('#toast').textContent=t;$('#toast').style.display='block';cl
 function showWriteStatus(){
  const icon=$('[data-action="settings"]');
  if(icon){
-  icon.textContent=writeFailed?'⚠':'⚙';
+  icon.innerHTML=pjIcon('settings');
+  icon.toggleAttribute('data-unsaved',writeFailed);
   icon.setAttribute('aria-label',writeFailed?'Configurações, progresso não salvo':'Configurações');
  }
  const note=$('#write-warning');
@@ -152,30 +160,48 @@ function save(){
 }
 function beep(freq=520,duration=.08){if(!soundOn)return;try{audioCtx=audioCtx||new(window.AudioContext||window.webkitAudioContext)();let o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='square';o.frequency.value=freq;g.gain.value=.025;o.connect(g);g.connect(audioCtx.destination);o.start();g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+duration);o.stop(audioCtx.currentTime+duration)}catch{}}
 function hpbar(p){let r=p.hp/stats(p)[0]*100;return `<div class="hp-track"><div class="hp-fill ${r<25?'low':r<50?'mid':''}" style="width:${Math.max(0,Math.min(100,r))}%"></div></div>`}
+// Each local sheet contains four original icons. Labels and prices stay live text.
+function sheetIcon(category,index){
+ const col=index%2,row=Math.floor(index/2)%2;
+ return `<span class="pj-token" aria-hidden="true" style="background-image:url('art/${category}-${index<4?1:2}.webp');background-position:${100*col}% ${100*row}%"></span>`;
+}
+function itemIcon(key){
+ const index=['potion','water','fire','thunder','leaf','moon','link','candy'].indexOf(key);
+ return index<0?pjIcon('ball'):sheetIcon('items',index);
+}
 function teamHint(p){
  if(!['city','boss'].includes(game.s.phase))return '';
- const count=game.s.candies[root(p.id)]||0;
- const hints=[];
- if(count)hints.push(count+(count===1?' Candy':' Candies'));
- if(Kanto.autoMoves(p).some(n=>!p.moves.includes(n)))hints.push('Novos golpes');
- return hints.length?`<span class="pj-team-hint">${hints.join(' · ')}</span>`:'';
+ const candy=game.s.candies[root(p.id)]||0;
+ const moves=Kanto.autoMoves(p).some(n=>!p.moves.includes(n));
+ return candy||moves?`<span class="pj-team-hint tm-hints">${candy?`<span>${itemIcon('candy')}${number(candy)} ${candy===1?'Candy':'Candies'}</span>`:''}${moves?`<span>${pjIcon('star')}Sugestão de golpe</span>`:''}</span>`:'';
 }
-function partyCard(p,i){let s=game.s,b=s.battle,active=s.phase==='battle'&&b.active===i;return `<div class="party-card ${active?'selected':''}" data-party-index="${i}"><div class="party-main">${sprite(p.id)}<div class="party-info"><div class="meta"><b>${esc(cap(DEX[p.id].name))}</b><span>Lv.${p.level}</span></div>${hpbar(p)}<div class="meta"><span>${Math.ceil(p.hp)} / ${stats(p)[0]} HP</span><span>${active?'EM CAMPO':''}</span></div></div></div>${teamHint(p)}<div class="party-actions">${s.phase==='battle'?btn(active?'Em campo':p.hp?'Trocar':'Sem forças','swap:'+i,'',active||!p.hp||b.swapLock||b.lock>b.clock):`${btn('Ficha','profile:'+p.uid)}${btn('↑','order:'+i+':'+(i-1),'',i===0||s.phase==='capture')}${btn('↓','order:'+i+':'+(i+1),'',i===s.party.length-1||s.phase==='capture')}`}</div></div>`}
-const navItems=[['journey','⌁','Jornada'],['team','◒','Equipe'],['map','◇','Mapa de Kanto'],['dex','▣','Pokédex'],['bag','▤','Mochila']];
-function navigation(mobile=false){return navItems.map(([id,icon,title])=>`<button type="button" data-action="tab:${id}" class="${tab===id?'active':''}" aria-label="${title}" ${tab===id?'aria-current="page"':''}><span aria-hidden="true">${icon}</span>${mobile?(id==='map'?'Mapa':title):title}</button>`).join('')}
+function teamName(p){return esc(cap(DEX[p.id].name))}
+function teamMeter(p){
+ const limit=stats(p)[0],percent=Math.max(0,Math.min(100,p.hp/limit*100));
+ return `<span class="hp-track tm-life" aria-hidden="true"><span class="hp-fill ${percent<25?'low':percent<50?'mid':''}" style="width:${percent}%"></span></span>`;
+}
+function partyCard(p,i){
+ const s=game.s,b=s.battle,battle=s.phase==='battle',active=battle&&b.active===i;
+ const name=teamName(p),hint=teamHint(p),hp=Math.ceil(p.hp)+' / '+stats(p)[0]+' HP';
+ const face=`<span class="tm-portrait">${sprite(p.id)}<span class="tm-number">${String(i+1).padStart(2,'0')}</span></span>
+ <span class="party-info">
+  <span class="meta"><b>${name}</b><span>Nv. ${p.level}</span></span>
+  <span class="tm-types">${types(p.id)}</span>
+  ${teamMeter(p)}
+  <span class="meta"><span>${hp}</span><span>${!battle&&!p.hp?'Sem forças':''}</span></span>
+  ${hint?`<span id="tm-hint-${i}">${hint}</span>`:''}
+ </span>`;
+ const reorder=(up,dest)=>`<button type="button" class="tm-key tm-sort ${up?'tm-up':'tm-down'}" aria-label="${up?'Subir':'Descer'} ${name} na equipe" data-action="order:${i}:${dest}" ${dest<0||dest>=s.party.length||s.phase==='capture'?'disabled':''}>${pjIcon('next')}</button>`;
+ return `<div class="party-card tm-card ${active?'selected':''}" data-party-index="${i}" data-element="${DEX[p.id].types[0]}">
+  ${battle?`<div class="party-main">${face}</div>`:`<button type="button" data-action="profile:${p.uid}" class="party-main" aria-label="Ficha de ${name}, vaga ${i+1}, nível ${p.level}, ${DEX[p.id].types.map(t=>TYPE_NAMES[t]).join(', ')}, ${hp}" ${hint?`aria-describedby="tm-hint-${i}"`:''}>${face}</button>`}
+  <div class="party-actions">${battle?btn(active?'Em campo':p.hp?'Trocar':'Sem forças','swap:'+i,'tm-key',active||!p.hp||b.swapLock||b.lock>b.clock):reorder(true,i-1)+reorder(false,i+1)}</div>
+ </div>`;
+}
+
 function header(){return PokeJourneyShell.header(game,tab,number)}
 function sidebar(){return PokeJourneyShell.sidebar(game,sprite,hpbar,stats)}
-function rightbar(){return ''}
 function top(eye,title,extra=''){return `<div class="page-top"><div><span class="eyebrow">${eye}</span><h2>${title}</h2></div>${extra}</div>`}
-function townSVG(city){let gym=city>0;let trees='';for(let i=0;i<13;i++){let x=i*48-10;trees+=`<g transform="translate(${x},5)"><rect x="13" y="31" width="7" height="20" fill="#73945c"/><path d="M0 34 L17 0 L34 34Z" fill="#628857"/><path d="M0 25 L17 -3 L34 25Z" fill="#7ca165"/><path d="M6 17 L17 0 L28 17Z" fill="#90b172"/></g>`}let flowers='';for(let i=0;i<25;i++){let x=(i*79+22)%590,y=68+(i*47)%186;flowers+=`<rect x="${x}" y="${y}" width="3" height="3" fill="${i%3?'#aec786':'#e2d586'}"/>`}return `<svg viewBox="0 0 600 280" preserveAspectRatio="xMidYMid slice" shape-rendering="crispEdges" aria-label="Cidade pixel art"><defs><pattern id="grass" width="24" height="24" patternUnits="userSpaceOnUse"><rect width="24" height="24" fill="#bfd39e"/><path d="M4 17l2-2 2 2m10-10l2-2 2 2" fill="none" stroke="#adc68f"/></pattern><g id="tree"><rect x="14" y="28" width="8" height="22" fill="#8d9360"/><path d="M0 34L18 1l18 33z" fill="#5e8755"/><path d="M2 24L18-3l16 27z" fill="#7fa267"/><path d="M8 15L18-3l10 18z" fill="#92b474"/></g></defs><rect width="600" height="280" fill="url(#grass)"/>${flowers}<path d="M0 198H600V233H0zM280 90H322V280H280z" fill="#e8d7a0"/><path d="M0 198H600M280 90V198M322 90V198M0 233H280M322 233H600" stroke="#bfb880" stroke-width="3"/><path d="M0 204H600M286 112V198M316 112V198" stroke="#efdfb3" stroke-width="3"/>${trees}<g transform="translate(70,79)"><rect x="0" y="45" width="145" height="66" fill="#b6a482"/><rect x="4" y="42" width="137" height="62" fill="#f3e5bd"/><path d="M-8 42L15 0H132L153 42Z" fill="#bc6652"/><path d="M0 31H145M7 20H138M13 9H132" stroke="#d28669" stroke-width="3"/><rect x="57" y="68" width="30" height="36" fill="#5c7e75"/><rect x="61" y="72" width="22" height="32" fill="#88ad9c"/><rect x="14" y="59" width="28" height="25" fill="#a18c6b"/><rect x="17" y="62" width="22" height="18" fill="#8db6a5"/><path d="M28 62V80M17 71H39" stroke="#e9dbb2" stroke-width="3"/><rect x="101" y="59" width="28" height="25" fill="#a18c6b"/><rect x="104" y="62" width="22" height="18" fill="#8db6a5"/><path d="M115 62V80M104 71H126" stroke="#e9dbb2" stroke-width="3"/><rect x="39" y="41" width="69" height="18" fill="#fff0ce"/><text x="74" y="54" text-anchor="middle" font-family="monospace" font-size="10" font-weight="bold" fill="#a34e47">${city===0?'OAK LAB':'POKé CENTER'}</text></g><g transform="translate(375,95)"><rect x="0" y="36" width="111" height="54" fill="#a9987d"/><rect x="4" y="35" width="103" height="49" fill="#ebe5c5"/><path d="M-9 35L12 0H101L120 35Z" fill="#718e98"/><path d="M-3 25H113M4 14H106" stroke="#92a9a7" stroke-width="4"/><rect x="43" y="55" width="25" height="29" fill="#6e8d7c"/><rect x="13" y="46" width="19" height="17" fill="#91b6aa"/><rect x="79" y="46" width="19" height="17" fill="#91b6aa"/><rect x="37" y="31" width="39" height="16" fill="#fbf0d0"/><text x="56" y="43" font-family="monospace" font-size="10" text-anchor="middle" fill="#536e72">${gym?'MART':'HOME'}</text></g><g transform="translate(289,175)"><ellipse cx="11" cy="25" rx="13" ry="4" fill="#9cae7b"/><rect x="5" y="18" width="5" height="8" fill="#3c5658"/><rect x="14" y="18" width="5" height="8" fill="#3c5658"/><rect x="3" y="9" width="18" height="12" fill="#c85b4b"/><rect x="7" y="2" width="12" height="10" fill="#e2bc88"/><path d="M4 2H21V6H2V2Z" fill="#b84e42"/><rect x="6" y="-2" width="14" height="5" fill="#d26f53"/><rect x="0" y="11" width="5" height="10" fill="#e2bc88"/></g><image href="assets/${game.s.party[0].id}-front.png" x="321" y="157" width="52" height="52"/><use href="#tree" x="15" y="220"/><use href="#tree" x="48" y="239"/><use href="#tree" x="520" y="224"/><use href="#tree" x="558" y="238"/><g transform="translate(235,128)"><rect width="5" height="47" x="12" y="5" fill="#9f956c"/><rect width="36" height="24" fill="#e5d9ad" stroke="#aaa27b" stroke-width="3"/><path d="M9 8h19M9 15h13" stroke="#a79870" stroke-width="2"/></g><rect y="272" width="600" height="8" fill="#9bb780"/></svg>`}
-function cityView(){let s=game.s,c=CAMPAIGN[s.unlocked],name=c?.city||'Hall da Fama';return `${top('Kanto · '+(s.unlocked>=15?'Pós-jogo':'Capítulo '+String(s.unlocked+1).padStart(2,'0')),esc(name),'<span class="chip"><span class="dot"></span> Área segura</span>')}<div class="paper-panel"><div class="scene">${townSVG(s.unlocked)}<div class="scene-label">${esc(name.toUpperCase())}</div><span class="scene-weather">☀ CÉU LIMPO · KANTO</span></div><div class="dialogue"><span class="avatar">${s.unlocked===0?'◉':'✚'}</span><div><h3>${s.unlocked===0?'O primeiro passo de uma grande jornada.':s.unlocked>=20?'Kanto tem um novo campeão.':'Uma pausa antes da próxima aventura.'}</h3><p>${s.unlocked===0?'Escolha sua equipe, prepare a mochila e siga em direção a Pewter.':s.unlocked>=20?'Todas as jornadas foram vencidas. A Pokédex e as rotas continuam esperando por você.':'Recupere sua equipe, use seus Candies e prepare-se para seguir viagem.'}</p></div></div><div class="action-area"><div><span class="tiny muted">Próxima jornada</span><h3 style="margin:4px 0">${c?esc(c.next):'Explore as rotas de Kanto'}</h3><p class="muted">${c?`${journey(s.unlocked).length} encontros · ${esc(c.boss)} · Nv. ${c.level}`:'151 Pokémon para registrar na Pokédex'}</p></div>${c?btn('Iniciar jornada →','start','primary',game.healthy()<0):btn('Escolher rota →','tab:map','primary')}</div></div><div class="city-services"><button class="service" data-action="heal"><span class="icon" style="color:var(--red)">✚</span><b>Centro Pokémon</b><p>Recupere sua equipe</p></button><button class="service" data-action="pc"><span class="icon" style="color:#7b9b9d">▣</span><b>PC de Pokémon</b><p>${s.pc.length} Pokémon guardados</p></button><button class="service" data-action="shop"><span class="icon" style="color:#bba05b">▤</span><b>Poké Mart</b><p>Itens para a jornada</p></button></div><div class="subheading"><h3>O caminho pela frente</h3><span class="tiny muted">${c?'Até o próximo chefe':'Jornada completa'}</span></div>${c?roadView(s.unlocked,0):'<div class="road">★ Campeão de Kanto · Todas as expedições lendárias concluídas.</div>'}<div class="mobile-team"><div class="subheading"><h3>Sua equipe</h3>${btn('Gerenciar →','tab:team','small ghost')}</div><div class="mobile-party-grid">${s.party.map(partyCard).join('')}</div></div>`}
-function roadView(index,pos){let c=CAMPAIGN[index],all=journey(index),total=all.length,labels=[...new Set(c.segments.map(x=>x.name))];return `<div class="road"><div class="row" style="justify-content:space-between"><b style="font-size:11px">${esc(c.city)} → ${esc(c.next)}</b><span class="tiny muted">${Math.min(pos,total)} / ${total}</span></div><div class="road-nodes">${Array.from({length:Math.min(12,total+1)},(_,i)=>{let n=Math.round(i*total/Math.max(1,Math.min(11,total)));return `<span class="road-node ${pos>n?'done':pos===n?'current':''}"></span>${i<Math.min(11,total)?'<span class="road-line"></span>':''}`}).join('')}</div><div class="road-foot"><span>${esc(labels[0]||'Desafio da Liga')}</span><span>◆ ${esc(c.boss)}</span></div></div>`}
-function controls(){let s=game.s;return `<div class="journey-controls">${btn(manualPaused?'▶ Retomar':'Ⅱ Pausar','pause','small '+(manualPaused?'active':''))}<div class="speed-group">${[1,2,4,8].map(v=>btn(v+'×','speed:'+v,v===s.speed?'active':'')).join('')}</div>${btn('Avanço auto: '+(s.auto?'ON':'OFF'),'auto',s.auto?'small active':'small')}${btn('↩ Retornar','return','small ghost',s.phase!=='ready')}</div>`}
-function battleCard(p,side){let b=game.s.battle,next=b['next'+(side==='ally'?'A':'E')],progress=Math.max(0,Math.min(100,100-(next-b.clock)/cooldown(p)*100));return `<div class="battle-card ${side}"><div class="name-line"><span>${esc(cap(DEX[p.id].name))}</span><span>Lv.${p.level}</span></div><div style="margin-top:3px">${types(p.id)}</div>${hpbar(p)}<div class="details"><span>HP</span><span>${Math.ceil(p.hp)} / ${stats(p)[0]}</span></div><div class="cd-track"><div class="cd-fill" style="width:${progress}%"></div></div></div>`}
-function battleView(){let s=game.s,b=s.battle,a=game.active(),e=b.enemies[b.foe];return `${top(b.boss?'Desafio de chefe':b.trainer?'Batalha de treinador':'Encontro selvagem',esc(b.name),`<span class="chip">${b.foe+1} / ${b.enemies.length}</span>`)}${controls()}<div class="paper-panel"><div class="battle-stage">${battleCard(e,'foe')}<div class="platform foe"></div>${sprite(e.id,'front','combat-sprite foe')}<div class="platform ally"></div>${sprite(a.id,'back','combat-sprite ally')}${battleCard(a,'ally')}</div><div class="battle-dialog"><p>${esc(s.log[0]||'Preparando o combate…')}</p>${btn(b.returning?'Retorno em andamento':'↩ Voltar ao Centro','retreat','small ghost',b.lock>b.clock||b.returning)}</div><div class="moves-row">${['basic',...a.moves].map(n=>{let m=n==='basic'?{type:'normal',power:35}:MOVES[n],remaining=Math.max(0,(b.cdA[n]||0)-b.clock),progress=n==='basic'?100:Math.max(0,100-remaining/moveCD(n)*100);return `<div class="move-pill"><b>${esc(n==='basic'?'Investida':moveName(n))}</b><div style="margin-top:4px">${TYPE_NAMES[m.type]} · ${m.power||'Efeito'} <span class="muted">${remaining?remaining.toFixed(1)+'s':'Pronto'}</span></div><div class="progress"><div style="width:${progress}%"></div></div></div>`}).join('')}</div></div><div class="subheading"><h3>Troca de Pokémon</h3><span class="tiny muted">${b.swapLock?'Aguarde o primeiro ataque':b.lock>b.clock?'Ataque em andamento':'Troca disponível'}</span></div><div class="mobile-party-grid">${s.party.map(partyCard).join('')}</div><div class="subheading"><h3>Registro do combate</h3></div><div class="road">${s.log.slice(0,4).map(t=>`<p style="font-size:10px;margin:5px 0">${esc(t)}</p>`).join('')}</div>`}
-function captureView(){let s=game.s,p=s.pending;return `${top('Teste de captura','Sua chance de capturar!',`<span class="chip">${p.attempts} tentativas</span>`)}<div class="paper-panel"><div class="capture-view">${btn(manualPaused?'▶ Retomar captura':'Ⅱ Pausar captura','pause','small ghost')}<br><span class="eyebrow">Pokémon selvagem</span><h2 style="margin-top:5px">${esc(cap(DEX[p.id].name))} <small style="font-size:12px">Lv.${p.level}</small></h2>${sprite(p.id)}<div>${types(p.id)}</div><div class="capture-meter" aria-label="Barra de precisão de captura"><div class="capture-zone"></div><div class="capture-needle" style="left:${needle*100}%"></div></div><p style="font-size:11px">Lance quando o marcador estiver na área verde.</p><p style="font-size:10px;color:#64805c;margin-top:7px">A precisão aumenta a chance. Cada tentativa também ajuda.</p><div class="capture-actions">${['ball','great','ultra'].map(k=>btn(`${ITEMS[k].name}<br><span style="font-size:10px;font-weight:400">× ${s.bag[k]||0}</span>`,'catch:'+k,k==='ball'?'primary':'',!s.bag[k])).join('')}</div>${btn('Deixar ir e continuar →','skip','small ghost')}</div><div class="dialogue"><span class="avatar">◒</span><div><h3>${owned().some(x=>root(x.id)===root(p.id))?'Fortaleça seus companheiros.':'Um novo companheiro espera por você.'}</h3><p>Capturas repetidas viram Candy. Use na cidade para melhorar stats, ataques e liberar um golpe especial.</p></div></div></div>${!s.bag.ball&&!s.bag.great&&!s.bag.ultra?'<div class="section-note" style="margin-top:15px">Sem Poké Balls. Deixe o Pokémon ir e reabasteça no Poké Mart.</div>':''}`}
-function routeSVG(name){let forest=/Floresta|Jardins|Safari|Rota [12]$/.test(name),water=/Mar|Maré|Rota (19|20|21)|Ilhas|gelado|Espuma/.test(name),cave=/Caverna|Lua|Pedra|Road|Mansão|Usina|Silph|Esconderijo|Torre|vulc/.test(name);let bg=water?'#a7c6b5':cave?'#b6b6a0':'#b8ce94',objects='';for(let i=0;i<32;i++){let x=(i*83)%640-12,y=(i*67)%260;if(x>240&&x<350)continue;objects+=cave?`<g transform="translate(${x},${y})"><path d="M0 24L6 4L22 0L35 20L28 31H5Z" fill="#8f9e85" stroke="#7b8d76" stroke-width="3"/><path d="M7 7L20 4L29 19H12Z" fill="#a3ad94"/></g>`:water?`<path d="M${x} ${y}h25m-18 4h10" stroke="#8fb3a4" fill="none" stroke-width="3"/>`:`<g transform="translate(${x},${y})"><rect x="13" y="26" width="8" height="21" fill="#8d9160"/><path d="M-1 32L17 0L35 32Z" fill="#5c8351"/><path d="M2 22L17-5L32 22Z" fill="#7b9f61"/><path d="M8 12L17-5L26 12Z" fill="#94b571"/></g>`}return `<svg viewBox="0 0 600 280" preserveAspectRatio="xMidYMid slice" shape-rendering="crispEdges" aria-label="Cenário de ${esc(name)}"><rect width="600" height="280" fill="${bg}"/>${water?'':`<path d="M245 0H333V280H245Z" fill="${cave?'#c6c4a5':'#e3d5a2'}"/><path d="M254 0V280M325 0V280" stroke="${cave?'#d2cfb3':'#ecdfb4'}" stroke-width="4"/>`}${objects}<ellipse cx="291" cy="203" rx="22" ry="6" fill="#667c5c33"/><g transform="translate(277,166)"><rect x="3" y="19" width="7" height="13" fill="#3e5352"/><rect x="15" y="19" width="7" height="13" fill="#3e5352"/><rect x="2" y="8" width="22" height="15" fill="#c9614e"/><rect x="6" y="0" width="15" height="12" fill="#dfb685"/><path d="M3 0H24V5H0V0Z" fill="#b54b3d"/><rect x="6" y="-4" width="16" height="6" fill="#d37155"/></g><image href="assets/${game.s.party[0].id}-front.png" x="315" y="159" width="54" height="54"/><path d="M278 43L290 31L302 43M290 31V65" stroke="${cave?'#828d75':'#92ab7a'}" stroke-width="5" fill="none"/></svg>`}
-function travelView(){let s=game.s,j=s.journey,c=CAMPAIGN[j.index],all=journey(j.index),boss=s.phase==='boss',e=all[j.pos];return `${top(j.training?'Treino livre':'Jornada em andamento',esc(boss?c.next:e?.name||c.next))}${controls()}<div class="paper-panel"><div class="scene">${boss?townSVG(j.index+1):routeSVG(e?.name||c.next)}<span class="scene-label">${boss?'CHEFE À FRENTE':esc((e?.name||c.next).toUpperCase())}</span></div><div class="dialogue"><span class="avatar">${boss?'◆':'⌁'}</span><div><h3>${boss?esc(c.boss)+' está esperando.':'Seu próximo encontro está logo à frente.'}</h3><p>${boss?'O avanço automático para aqui. Você chegou à cidade: recupere e prepare a equipe antes do desafio.':esc(e?.name||'Fim do caminho')+' · Nível '+(e?.level||c.level)+'. Você pode voltar ao Centro Pokémon.'}</p></div></div><div class="action-area"><div><h3>${boss?'Desafio de chefe':'Encontro '+(j.pos+1)+' de '+all.length}</h3><p class="muted">${boss?'Equipe adversária: '+c.team.length+' Pokémon':'Apenas a ordem da equipe pode ser alterada durante a jornada.'}</p></div>${btn(boss?'Desafiar '+esc(c.boss)+' →':'Próximo encontro →',boss?'boss':'next','primary',game.healthy()<0)}</div></div>${boss?`<div class="city-services"><button class="service" data-action="heal"><span class="icon" style="color:var(--red)">✚</span><b>Centro Pokémon</b><p>Recupere sua equipe</p></button><button class="service" data-action="pc"><span class="icon">▣</span><b>PC de Pokémon</b><p>Prepare seu time</p></button><button class="service" data-action="shop"><span class="icon">▤</span><b>Poké Mart</b><p>Reabasteça</p></button></div>`:''}<div style="margin-top:20px">${roadView(j.index,j.pos)}</div><div class="subheading"><h3>Prepare a ordem da equipe</h3><span class="tiny muted">Primeiro saudável inicia</span></div><div class="mobile-party-grid">${s.party.map(partyCard).join('')}</div>`}
+function battleCard(p,side){let b=game.s.battle,next=b['next'+(side==='ally'?'A':'E')],progress=Math.max(0,Math.min(100,100-(next-b.clock)/cooldown(p)*100));return `<div class="battle-card ${side}"><div class="name-line"><span>${esc(cap(DEX[p.id].name))}</span><span>Nv. ${p.level}</span></div><div style="margin-top:3px">${types(p.id)}</div>${hpbar(p)}<div class="details"><span>HP</span><span>${Math.ceil(p.hp)} / ${stats(p)[0]}</span></div><div class="cd-track"><div class="cd-fill" style="width:${progress}%"></div></div></div>`}
 // This hint belongs to a voluntary return in this tab, never to the save.
 let returnedWild=null;
 function currentTip(){
@@ -191,97 +217,369 @@ function familyTip(){
  const source=PokeJourneyShell.sources(basic).routes.find(r=>r.index===place);
  const area=source?esc(source.areas.join(' ou ')):'';
  const action=training!==undefined?
-  `<p><b>Jornada ${training+1} · ${area}</b><br>Você pode repetir o treino.</p>`:
+  `<p><b>Jornada ${training+1} · ${area}</b><br>Você pode repetir este treino.</p>`:
   place===game.s.unlocked?`<p><b>${area}</b><br>Procure ${name(basic)} nesta jornada. Os encontros variam.</p>`:
   `<p>${name(basic)} aparece a partir da jornada ${first+1}. Aqui você pode tentar outro encontro.</p>`;
  showModal('Dica de treino',`<div class="help-text family-tip">
-  <h3>Capture ${name(basic)} primeiro</h3>
-  <p>Assim você pode treinar as duas formas. Se capturar ${name(encounter)} antes, ${name(basic)} contará na Pokédex e dará Candy, sem entrar na equipe ou no PC.</p>
+  <div class="pj-tip-partner">${sprite(basic)}<h3>Capture ${name(basic)} primeiro</h3></div>
   ${action}
   <div class="row">${training!==undefined?btn('Treinar agora','train:'+training,'pj-main-action'):''}${btn('Ver '+name(basic),'dex:'+basic,'small')}</div>
+  <p>Assim você pode treinar as duas formas. Se capturar ${name(encounter)} primeiro, ${name(basic)} dará Candy e contará na Pokédex, sem entrar na equipe ou no PC.</p>
  </div>`,'familyTip');
 }
 function journeyView(){
  const s=game.s;
  let content=PokeJourneyShell.mapView(game,btn,!!currentTip())+PokeJourneyShell.battleScene(game,btn,sprite,battleCard,types,moveName,manualPaused);
  if(s.phase==='capture'&&!s.captureNotice)game.resolveCapture();
- if(s.captureNotice){const n=s.captureNotice;content+=`<div class="pj-capture-overlay" role="dialog" aria-modal="true" aria-label="Captura"><div class="pj-capture-result"><b>${n.success?'Pokémon capturado!':'Pokémon escapou!'}</b>${sprite(n.id,'front','pj-captured-sprite')}<h2>${esc(cap(DEX[n.id].name))}</h2><p>Nv. ${n.level} · ${n.success?(n.duplicate?'Registro na Pokédex e +1 Candy. Nenhum novo exemplar.':s.party.some(p=>p.id===n.id)?'Entrou na equipe!':'Enviado ao PC.'):'Probabilidade: 50%.'}</p>${btn('Continuar','captureDismiss','pj-main-action')}</div></div>`;}
-
-
+ if(s.captureNotice){
+  const n=s.captureNotice;
+  const result=n.success?(n.duplicate?'duplicate':'caught'):'escaped';
+  const title=n.success?'Pokémon capturado!':'Pokémon escapou!';
+  const detail=!n.success?'A chance de captura era de 50%.':n.duplicate?
+   'Registro na Pokédex e +1 Candy. Nenhum novo exemplar.':
+   s.party.some(p=>p.id===n.id)?'Entrou na equipe!':'Enviado ao PC.';
+  content+=`<div class="pj-capture-overlay" role="dialog" aria-modal="true" aria-label="Captura" aria-describedby="pj-capture-detail">
+    <div class="pj-capture-result" data-result="${result}">
+     <b>${title}</b>
+     ${sprite(n.id,'front','pj-captured-sprite')}
+     <h2>${esc(cap(DEX[n.id].name))} <small>Nv. ${n.level}</small></h2>
+     <p id="pj-capture-detail">${detail}</p>
+     ${btn('Continuar','captureDismiss','pj-main-action')}
+    </div>
+   </div>`;
+ }
  return content;
 }
-function teamView(){return `${top('Seu time','Companheiros de jornada',`<span class="chip">${owned().length} Pokémon</span>`)}<div class="section-note">${['city','boss'].includes(game.s.phase)?'Abra a ficha para equipar golpes ou gastar Candies. Use o PC para trocar os integrantes.':'Durante a jornada, somente a ordem da equipe pode mudar. Durante a batalha, toque em Trocar.'}</div><div class="mobile-party-grid">${game.s.party.map(partyCard).join('')}</div><div class="subheading"><h3>PC de Pokémon</h3>${btn('Abrir PC','pc','small',!['city','boss'].includes(game.s.phase))}</div><div class="cards-grid">${game.s.pc.length?game.s.pc.map(p=>`<button class="pokemon-tile" data-action="profile:${p.uid}">${sprite(p.id)}<b>${esc(cap(DEX[p.id].name))}</b><p class="muted">Nv.${p.level} · PC</p>${types(p.id)}</button>`).join(''):'<p class="muted">O PC ainda está vazio.</p>'}</div>`}
+function teamView(){
+ const s=game.s,atBase=['city','boss'].includes(s.phase),battle=s.phase==='battle';
+ const hint=battle?'O combate aguarda na Jornada. Escolha quem entra em campo.':atBase?'Abra a ficha de um parceiro ou use as setas para mudar a ordem.':'As setas mudam a ordem. Volte ao Centro para preparar a equipe.';
+ return `${top('Formação · '+s.party.length+'/6','Equipe',btn(pjIcon('pc')+' Abrir PC','pc','small tm-service'+(s.pc.length?' tm-prime':''),!atBase))}
+ <section class="tm-surface tm-squad" aria-label="Formação da equipe">
+  <p class="tm-note">${hint}</p>
+  <div class="mobile-party-grid">${s.party.map(partyCard).join('')}</div>
+  <div class="tm-title"><h3>${pjIcon('pc')} Reserva no PC</h3><span>${s.pc.length} guardados</span></div>
+  ${teamRoster(s.pc,'profile')}
+ </section>`;
+}
+function teamSearchText(value){
+ value=String(value).trim();
+ if(/^#\d{1,3}$/.test(value))return value.slice(1).padStart(3,'0');
+ return value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+}
+
+function teamGrid(entries,mode,card){
+ const candies=mode==='candies',slots=mode==='pcswap',search=!slots&&entries.length>6;
+ const scope=candies?'.tm-bag':mode==='profile'?'.tm-squad':'.tm-pc';
+ const query=search?$(scope+' .tm-search input')?.value||'':'';
+ const term=teamSearchText(query);
+ let visible=0;
+ const cards=entries.map((entry,i)=>{
+  if(!search)return card(entry,i,'');
+  const ids=candies?[entry.id,...entry.family.map(member=>member.id)]:[entry.id];
+  const keys=ids.flatMap(id=>[String(id).padStart(3,'0'),DEX[id].name,...DEX[id].types.map(t=>TYPE_NAMES[t])]).map(teamSearchText).join(' ');
+  const match=keys.includes(term);
+  if(match)visible++;
+  return card(entry,i,`data-team-keys="${keys}" ${match?'':'hidden'}`);
+ }).join('');
+ return `<div class="tm-roster">
+  ${search?`<div class="tm-search">${pjIcon('search')}
+   <input type="search" ${candies?'data-candy-search':'data-pc-search'} placeholder="Nome, tipo ou nº" value="${esc(query)}" aria-label="Buscar ${candies?'família ou parceiro':'no PC'} por nome, tipo ou número" autocomplete="off" spellcheck="false">
+   <span role="status" aria-live="polite" aria-atomic="true">${visible}/${entries.length}</span>
+  </div><p class="tm-empty" ${visible?'hidden':''}>Nenhum resultado. Tente outro nome, tipo ou número.</p>`:''}
+  <div class="cards-grid ${slots?'tm-slots':''} ${candies?'tm-candies':''}">${cards}</div>
+ </div>`;
+}
+function teamRoster(list,mode,guest=''){
+ if(!list.length)return `<p class="tm-empty">${pjIcon('pc')} O PC está vazio. Quando sua equipe chegar a seis, novos parceiros vão para cá.</p>`;
+ const slots=mode==='pcswap';
+ return teamGrid(list,mode,(p,i,search)=>{
+  const name=teamName(p),numberId=String(p.id).padStart(3,'0');
+  const action=slots?'pcswap:'+guest+':'+i:mode+':'+p.uid;
+  const label=slots?'Trocar '+name+', vaga '+(i+1):mode==='profile'?'Ficha de '+name:'Escolher '+name;
+  const element=DEX[p.id].types.map(t=>TYPE_NAMES[t]).join(' · ');
+  return `<button type="button" class="pokemon-tile tm-tile" data-action="${action}" ${search} data-element="${DEX[p.id].types[0]}" aria-label="${label}, ${element}, nível ${p.level}, ${Math.ceil(p.hp)} de ${stats(p)[0]} HP">
+   <span class="tm-tile-number">${slots?'Vaga '+(i+1):'#'+numberId}</span>
+   ${sprite(p.id)}
+   <b>${name}</b><span class="tm-level">Nv. ${p.level}</span>
+   ${slots?teamMeter(p)+`<span class="tm-level">${Math.ceil(p.hp)}/${stats(p)[0]} HP</span>`:`<span class="tm-element">${element}</span>`}
+  </button>`;
+ });
+}
+// Filtrar a grade sem recriar o campo mantém o cursor e o teclado.
+document.addEventListener('input',event=>{
+ const input=event.target;
+ if(!input.matches?.('[data-pc-search],[data-candy-search]'))return;
+ const roster=input.closest('.tm-roster'),tiles=roster.querySelectorAll('[data-team-keys]');
+ const term=teamSearchText(input.value);
+ let visible=0;
+ for(const tile of tiles){
+  tile.hidden=!tile.dataset.teamKeys.includes(term);
+  if(!tile.hidden)visible++;
+ }
+ roster.querySelector('[role="status"]').textContent=visible+'/'+tiles.length;
+ roster.querySelector('.tm-empty').hidden=!!visible;
+});
+
 function trainingGuide(s,available){
  const routes=PokeJourneyShell.collectionRoutes(s);
  const finished=s.caught.length===151;
  const hint=finished?'Pokédex completa! Você registrou as 151 espécies.':
   !s.unlocked?'Vença Brock para liberar o primeiro treino.':
   !available?'Volte ao checkpoint para iniciar um treino.':
-  !routes.length?'Confira as evoluções da equipe e do PC ou avance para liberar novas rotas.':
-  '';
- const speciesLink=(id,label)=>`<button class="guide-species" data-action="dex:${id}" type="button">${sprite(id)}<span>${label||esc(cap(DEX[id].name))}</span></button>`;
- const cards=routes.map(({index,steps,ids,gift,repeatEevee})=>{
-  const c=CAMPAIGN[index];
+  !routes.length?'Confira as evoluções da equipe e do PC ou avance para liberar novas rotas.':'';
+ const speciesLink=(id,label)=>`<button class="guide-species" data-action="dex:${id}" type="button">
+  ${sprite(id)}<span>${label||esc(cap(DEX[id].name))}</span></button>`;
+ const cards=routes.map(({index,steps,ids,gift,repeatEevee},rank)=>{
+  const c=CAMPAIGN[index], count=ids.length+(gift?1:0);
   return `<article class="guide-route" data-journey="${index}">
-   <header><div><span class="eyebrow">Jornada ${String(index+1).padStart(2,'0')} · ${steps} pontos</span>
-   <h3>${esc(c.city)} → ${esc(c.next)}</h3></div>
-   ${btn('Treinar','train:'+index,'small',!available)}</header>
-   ${gift?'<p>Presente no Monte Lua</p>'+speciesLink(gift):''}
-   ${ids.length?'<p>Encontros possíveis</p><div class="guide-choices">'+ids.map(id=>speciesLink(id,repeatEevee&&id===133?'Outro Eevee':'')).join('')+'</div>':''}
+   <header><div><span class="atlas-kicker">${!rank?pjIcon('star')+' Sugestão · ':''}Jornada ${String(index+1).padStart(2,'0')}</span>
+   <h3>${esc(c.city)} → ${esc(c.next)}</h3>
+   <span class="atlas-caption">${steps} pontos · ${count} ${count===1?'espécie':'espécies'}</span></div>
+   ${btn('Treinar','train:'+index,'small'+(!rank?' atlas-primary':''),!available)}</header>
+   ${gift?`<div class="atlas-gift"><p>${pjIcon('gift')} Presente no Monte Lua</p>${speciesLink(gift)}</div>`:''}
+   ${ids.length?`<p>Encontros possíveis</p><div class="guide-choices">${ids.map(id=>speciesLink(id,repeatEevee&&id===133?'Outro Eevee':'')).join('')}</div>`:''}
   </article>`;
  });
- return `${hint?'<div class="section-note guide-note">'+hint+'</div>':''}
+ return `${hint?`<div class="section-note guide-note">${pjIcon(finished?'check':'info')}<span>${hint}</span></div>`:''}
   <div class="route-list guide-list">${cards.join('')}</div>`;
 }
+
+function atlasFocus(s,available){
+ const active=!available&&s.journey;
+ const index=active?s.journey.index:s.unlocked;
+ const route=CAMPAIGN[index], ready=s.phase==='boss';
+ const badges=CAMPAIGN.filter(c=>c.badge);
+ const medals=`<div class="atlas-medals" role="img" aria-label="${s.badges.length} de ${badges.length} insígnias">
+  ${badges.map((c,index)=>`<span title="${esc(c.badge)}" class="${s.badges.includes(c.badge)?'earned':''}">${sheetIcon('medals',index)}</span>`).join('')}
+  <b>${s.badges.length}/${badges.length}</b></div>`;
+ if(!route){
+  const complete=s.caught.length===151;
+  return `<section class="atlas-focus" data-biome="league" data-scene="hall">
+   <div><span class="atlas-kicker">${pjIcon('badge')} Lendas de Kanto</span>
+   <h3>Hall da Fama</h3><p>${s.caught.length} registros na Pokédex</p>${medals}</div>
+   ${btn(complete?'Ver Pokédex':'Ver faltantes',complete?'guideDex:all':'guideDex:missing','atlas-primary')}
+  </section>`;
+ }
+ const biome=['forest','cavern','shore','cavern','city','meadow','city','city','shore','meadow','league','league','league','league','league','ice','factory','volcano','cavern','shore'][index];
+ const title=active?(s.journey.training?'Treino livre':s.phase==='battle'?'Em batalha':'Em andamento'):ready?'Chefe liberado':'Próximo destino';
+ const action=active||ready?'tab:journey':'route:'+index;
+ const steps=journey(index).length;
+ const sub=active&&s.journey.training?'Treino · '+s.journey.pos+' de '+steps+' pontos':
+  esc(route.boss)+' · Nv. '+route.level+(steps&&!ready?' · '+steps+' pontos':'');
+ return `<section class="atlas-focus" data-biome="${biome}" data-journey="${index+1}">
+  <div><span class="atlas-kicker">${pjIcon('pin')} ${String(index+1).padStart(2,'0')} · ${title}</span>
+   <h3>${esc(route.next)}</h3><p>${sub}</p>${medals}</div>
+  ${btn(active?'Continuar':ready?'Ver chefe':'Partir',action,'atlas-primary')}
+ </section>`;
+}
+
 function mapView(){
  const s=game.s, available=['city','boss'].includes(s.phase);
- const heading=`${top('De Pallet à Liga','Mapa de Kanto',`<span class="chip">${s.unlocked} / ${CAMPAIGN.length} jornadas</span>`)}
+ const heading=`${top('Roteiro da aventura','Mapa de Kanto',`<span class="chip">${s.unlocked} / ${CAMPAIGN.length} jornadas</span>`)}
  <div class="map-toolbar"><div class="map-mode" role="group" aria-label="Exibir no mapa">
- <button type="button" aria-pressed="${!mapGuide}" data-action="mapMode:story">Jornadas</button>
- <button type="button" aria-pressed="${mapGuide}" data-action="mapMode:guide">Onde treinar</button></div>
+ <button type="button" aria-pressed="${!mapGuide}" data-action="mapMode:story">${pjIcon('map')} Jornadas</button>
+ <button type="button" aria-pressed="${mapGuide}" data-action="mapMode:guide">${pjIcon('power')} Onde treinar</button></div>
  ${mapGuide?`<div class="guide-links">${btn('Evoluções','guideDex:evolve','small')}${s.caught.length===151?'':btn('Faltantes','guideDex:missing','small')}${btn('Dicas','guideHelp','small')}</div>`:''}</div>`;
- if(mapGuide)return heading+trainingGuide(s,available);
- const rows=CAMPAIGN.map((c,i)=>{
-  const done=i<s.unlocked, current=i===s.unlocked, hasRoute=c.segments.length>0;
-  const checkpoint=current&&s.phase==='boss';
-  const action=done?(hasRoute?btn('Treinar','train:'+i,'small',!available):'✓'):
-   current?btn(checkpoint?'Chefe':'Partir',checkpoint?'tab:journey':'route:'+i,'small',!available):'';
-  return `<div class="route-entry ${i>s.unlocked?'locked':''}">
-   <span class="route-num">${String(i+1).padStart(2,'0')}</span>
-   <div class="route-info"><b>${esc(c.city)} → ${esc(c.next)}</b><p>${esc(c.boss)} · Nv. ${c.level} ${c.badge?'· Insígnia '+c.badge:''}</p>
-   <span class="tiny muted">${done?'✓ CONCLUÍDA':current?'◆ PRÓXIMO DESTINO':'BLOQUEADA'}</span></div>${action}</div>`;
+ if(mapGuide)return `<div class="atlas-map atlas-training">${heading}${trainingGuide(s,available)}</div>`;
+ const groups=[['Rumo à Liga',0,10],['Liga Pokémon',10,15],['Expedições',15,CAMPAIGN.length]];
+ const chapters=groups.map(([title,start,end])=>{
+  const rows=CAMPAIGN.slice(start,end).map((c,j)=>{
+   const i=start+j, done=i<s.unlocked, current=i===s.unlocked, hasRoute=c.segments.length>0;
+   const status=done?(s.journey?.training&&s.journey.index===i?'Treinando':'Concluída'):current?'Atual':'Bloqueada';
+   const badge=c.badge?' · Insígnia '+esc(c.badge):'';
+   const action=done&&hasRoute?btn('Treinar','train:'+i,'small',!available):'';
+   return `<div class="route-entry ${done?'done':current?'current':'locked'}"${current?' aria-current="step"':''}>
+    <span class="route-num">${String(i+1).padStart(2,'0')}</span>
+    <div class="route-info"><b>${esc(c.city)} → ${esc(c.next)}</b><p>${esc(c.boss)} · Nv. ${c.level}${badge}</p>
+    <span class="atlas-state">${pjIcon(done?'check':current?'pin':'lock')}${status}</span></div>
+    ${action}</div>`;
+  }).join('');
+  const achieved=Math.min(end-start,Math.max(0,s.unlocked-start));
+  return `<section class="atlas-chapter"><h3>${title}<span>${achieved} / ${end-start}</span></h3>${rows}</section>`;
  }).join('');
- return heading+` <div class="section-note">${available?'Treine nas rotas concluídas para encontrar novas espécies e ganhar experiência. Ao terminar, você volta ao seu checkpoint.':'Volte ao checkpoint para treinar ou mudar de rota.'}</div><div class="route-list">${rows}</div>`;
+ const note=available?s.unlocked?'Treine nas jornadas concluídas e volte ao seu checkpoint.':'Vença Brock para liberar o primeiro treino.':'Volte ao checkpoint para treinar ou mudar de rota.';
+ return `<div class="atlas-map">${heading}${atlasFocus(s,available)}
+  <p class="atlas-note">${pjIcon('info')}${note}</p>
+  <div class="route-list">${chapters}</div></div>`;
 }
-function dexView(){
- const s=game.s, query=dexSearch.trim().toLowerCase();
- const team=owned(), present=new Set(team.map(p=>p.id)), targets=new Set();
- for(const p of team){
-  const evo=EVOLUTIONS[p.id];
-  if(evo)for(const id of [].concat(evo[1]))if(!present.has(id))targets.add(id);
+function dexGroups(){
+ const s=game.s, present=new Set(owned().map(p=>p.id)), targets=new Set();
+ for(const id of present){
+  const evo=EVOLUTIONS[id];
+  if(evo)for(const next of [].concat(evo[1]))if(!present.has(next))targets.add(next);
  }
- const filters=[
-  ['all','Todos',()=>true],['caught','Registrados',id=>s.caught.includes(id)],
-  ['missing','Faltantes',id=>!s.caught.includes(id)],['evolve','Evoluções',id=>targets.has(id)]
+ const all=Object.keys(DEX).map(Number), caught=new Set(s.caught);
+ return [
+  ['all','Todos',all],
+  ['caught','Registrados',all.filter(id=>caught.has(id))],
+  ['missing','Faltantes',all.filter(id=>!caught.has(id))],
+  ['evolve','Evoluções',all.filter(id=>targets.has(id))]
  ];
- const selected=filters.find(([key])=>key===dexFilter);
- const ids=Object.keys(DEX).map(Number).filter(id=>selected[2](id)&&(
-  !query||cap(DEX[id].name).toLowerCase().includes(query)||String(id)===query.replace(/^#?0*/,'')
- ));
+}
+
+function dexResults(ids){
+ const s=game.s;
+ const normalize=value=>value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[.\s'-]/g,'').replace(/♀/g,'f').replace(/♂/g,'m');
+ const query=normalize(dexSearch), byNumber=query.replace(/^#?0*/,'');
+ const matches=ids.filter(id=>!query||normalize(DEX[id].name).includes(query)||String(id)===byNumber);
+ const party=new Set(s.party.map(p=>p.id)), pc=new Set(s.pc.map(p=>p.id));
+ const seen=new Set(s.seen), caught=new Set(s.caught);
+ const tiles=matches.map(id=>{
+  const registered=caught.has(id), known=registered||seen.has(id);
+  const state=party.has(id)?'Na equipe':pc.has(id)?'No PC':registered?'Registrado':known?'Visto':'Não visto';
+  const symbol=party.has(id)?'team':pc.has(id)?'pc':registered?'check':known?'search':'lock';
+  const name=esc(cap(DEX[id].name)), n=String(id).padStart(3,'0');
+  return `<button type="button" class="pokemon-tile atlas-type-${DEX[id].types[0]} ${registered?'registered':known?'seen':'locked'}" data-action="dex:${id}" aria-label="#${n} ${name} · ${state} · ${DEX[id].types.map(t=>TYPE_NAMES[t]).join(' e ')}">
+    <span class="atlas-no">#${n}${pjIcon(symbol)}</span>
+    <span class="atlas-specimen">${sprite(id)}</span>
+    <b>${name}</b><span class="atlas-types">${types(id)}</span>
+    <span class="atlas-place">${state}</span></button>`;
+ });
  const complete=s.caught.length===151&&dexFilter==='missing';
  const empty=complete?'Pokédex completa! Todas as 151 espécies foram registradas.':
   dexFilter==='evolve'&&!query?'Sua equipe e o PC não têm novas evoluções disponíveis.':'Nenhuma espécie encontrada.';
- const cards=ids.map(id=>`<button class="pokemon-tile ${s.seen.includes(id)||s.caught.includes(id)?'':'locked'}" data-action="dex:${id}">
-  <span class="tiny muted">#${String(id).padStart(3,'0')} ${s.caught.includes(id)?'●':''}</span>
-  ${sprite(id)}<b>${esc(cap(DEX[id].name))}</b><div style="margin-top:5px">${types(id)}</div></button>`);
- return `${top('Enciclopédia de Kanto','Pokédex',`<span class="chip">${s.caught.length} / 151</span>`)}
-  <div class="dex-controls"><input aria-label="Buscar Pokémon" id="dex-search" placeholder="Nome ou número…" value="${esc(dexSearch)}">
-  ${filters.map(([key,label])=>`<button type="button" aria-pressed="${dexFilter===key}" class="small ${dexFilter===key?'active':''}" data-action="filter:${key}">${label}</button>`).join('')}</div>
-  ${dexFilter==='evolve'?'<p class="section-note">Veja quem pode evoluir a partir da equipe ou do PC. Uma espécie já registrada por Candy também pode aparecer aqui.</p>':''}
-  <div class="cards-grid">${cards.join('')||'<p>'+empty+'</p>'}</div>`;
+ const summary=matches.length===1?'1 espécie':matches.length+' espécies';
+ return {summary,html:tiles.join('')||`<p class="atlas-empty">${pjIcon(complete?'badge':'search')}${empty}</p>`};
 }
-function bagView(){let s=game.s;return `${top('Suprimentos','Mochila',btn('Visitar Poké Mart','shop','small',!['city','boss'].includes(s.phase)))}<div class="shop-grid">${Object.entries(ITEMS).map(([k,v])=>`<div class="shop-item"><span class="eyebrow">${['ball','great','ultra'].includes(k)?'Captura':k==='potion'?'Recuperação':'Evolução'}</span><h3 style="margin-top:7px">${v.name}</h3><p>Na mochila: <b>${s.bag[k]||0}</b></p></div>`).join('')}</div><div class="subheading"><h3>Candies por linha evolutiva</h3></div><div class="cards-grid">${Object.entries(s.candies).filter(([id,n])=>n>0).map(([id,n])=>`<div class="pokemon-tile">${sprite(id)}<b>${esc(cap(DEX[id].name))}</b><span class="muted">${n} Candies</span></div>`).join('')||'<p class="muted">Capture repetidos para ganhar Candies.</p>'}</div>`}
-function starterView(){return `<div class="starter-screen"><header><div class="brand"><span class="pokeball"></span>POKEJOURNEY</div><span class="tiny muted">AUTO BATTLER · v${PokeJourneyShell.BUILD_VERSION}</span></header><section class="starter-content"><span class="eyebrow">Professor Oak tem um presente para você</span><h1>Toda grande jornada<br>começa com uma escolha.</h1><p>Escolha seu primeiro parceiro, vença a Liga de Kanto e complete a Pokédex.</p><div class="starter-choices">${[1,4,7].map((id,i)=>`<button class="starter-choice ${starter===id?'chosen':''}" aria-pressed="${starter===id}" data-action="starter:${id}"><span class="number">Nº ${String(id).padStart(3,'0')}</span>${sprite(id)}<h3>${cap(DEX[id].name)}</h3>${types(id)}<p>${['Equilibrado e resistente.','Ataque e evolução explosivos.','Defesa para seguir em frente.'][i]}</p></button>`).join('')}</div>${btn(protectedSave!==null?'Recuperar progresso':'Escolher '+cap(DEX[starter].name)+' →','confirmStarter','primary')}<div class="starter-foot"><span>◒ Captura automática</span><span>◆ 8 insígnias e a Liga</span><span>▣ 151 Pokémon</span></div><p class="footer-note" style="margin-top:25px">Fan game gratuito · Sprites e dados da PokéAPI · Salvamento automático local</p><div class="starter-links">${btn('Como jogar','help','small ghost')}${btn('Opções e backup','settings','small ghost')}</div></section></div>`}
+
+function updateDexResults(input){
+ dexSearch=input.value;
+ const el=$('#dex-results');
+ if(!el)return;
+ const selected=dexGroups().find(([key])=>key===dexFilter);
+ const result=dexResults(selected[2]);
+ // Keep the focused input, selection, live region and scroll container mounted.
+ el.innerHTML=result.html;
+ $('#dex-count').textContent=result.summary;
+}
+
+function dexView(){
+ const s=game.s, groups=dexGroups(), selected=groups.find(([key])=>key===dexFilter);
+ const count=s.caught.length, result=dexResults(selected[2]);
+ return `<div class="atlas-dex">
+  ${top('Coleção de Kanto','Pokédex',`<span class="chip">${count} / 151</span>`)}
+  <div class="atlas-progress" role="progressbar" aria-label="Espécies registradas" aria-valuenow="${count}" aria-valuemin="0" aria-valuemax="151"><span style="width:${count/151*100}%"></span></div>
+  <div class="dex-controls"><label class="atlas-search" for="dex-search">${pjIcon('search')}<input type="search" aria-label="Buscar Pokémon" aria-controls="dex-results" autocapitalize="none" autocomplete="off" spellcheck="false" id="dex-search" placeholder="Nome ou número" value="${esc(dexSearch)}"></label>
+   <div class="atlas-filters" role="group" aria-label="Filtrar Pokédex">${groups.map(([key,label,ids])=>`<button type="button" aria-pressed="${dexFilter===key}" class="small ${dexFilter===key?'active':''}" data-action="filter:${key}">${label}<span>${ids.length}</span></button>`).join('')}</div>
+  </div>
+  ${dexFilter==='evolve'?'<p class="section-note">Evoluções de parceiros da equipe e do PC. Inclui espécies que renderam Candy e ainda estão sem exemplar.</p>':''}
+  <span id="dex-count" class="atlas-result-count" role="status">${result.summary}</span>
+  <div id="dex-results" class="cards-grid">${result.html}</div>
+ </div>`;
+}
+function bagView(){
+ const s=game.s,atBase=['city','boss'].includes(s.phase),members=owned();
+ const candies=Object.entries(s.candies).filter(([,n])=>n>0).map(([id,n])=>({
+  id:+id,n,family:members.filter(p=>root(p.id)===+id)
+ }));
+ const open=$('.tm-bag [data-pocket="candy"]')?.checked;
+ const cards=teamGrid(candies,'candies',({id,n,family},i,search)=>{
+  const name=esc(cap(DEX[id].name));
+  const units=n===1?'Candy':'Candies';
+  const stock=`<span class="tm-stock">${itemIcon('candy')}${number(n)}</span>`;
+  if(family.length===1){
+   const p=family[0];
+   return `<button type="button" class="tm-tile tm-candy" ${search} data-action="profile:${p.uid}" data-element="${DEX[p.id].types[0]}" aria-label="Ficha de ${teamName(p)}, ${n} ${units} de ${name}">
+    ${stock}${sprite(p.id)}<b>${teamName(p)}</b><span class="tm-element">${p.id===id?(s.party.includes(p)?'Na equipe':'No PC'):'De '+name}</span>
+   </button>`;
+  }
+  return `<div class="tm-family" ${search}>
+   <b>${stock} Família de ${name}</b>
+   ${family.map(p=>btn(sprite(p.id)+teamName(p)+pjIcon('next'),'profile:'+p.uid,'tm-key')).join('')||'<span>Sem parceiro desta família.</span>'}
+  </div>`;
+ });
+ return `${top('Suprimentos','Mochila',btn(pjIcon('shop')+' Loja','shop','small tm-service tm-prime',!atBase))}
+ <section class="tm-surface tm-bag" aria-label="Itens e Candies">
+  <div class="tm-pockets" role="group" aria-label="Bolsos da mochila">
+   <label><input type="radio" name="tm-pocket" data-pocket="items" ${open?'':'checked'}>${pjIcon('potion')} Itens</label>
+   <label><input type="radio" name="tm-pocket" data-pocket="candy" ${open?'checked':''}>${itemIcon('candy')} Candies</label>
+  </div>
+  ${atBase?'':'<p class="tm-note">Use itens e Candies na cidade ou antes de enfrentar o chefe.</p>'}
+  ${teamItems(false)}
+  <div class="tm-candy-box">
+   ${candies.length?`<p class="tm-note">Cada família compartilha um saldo. Abra a ficha de quem vai receber a melhoria.</p>${cards}`:'<p class="tm-empty">Capture um membro de uma família que já tem para ganhar Candy.</p>'}
+  </div>
+ </section>`;
+}
+function teamBranches(p){
+ const evo=EVOLUTIONS[p.id];
+ if(!evo||typeof evo[0]==='number')return [];
+ const branch=evo[0]==='branch';
+ return (branch?evo[1]:[evo[1]]).map(id=>({
+  id,item:branch?{134:'water',135:'thunder',136:'fire'}[id]:evo[0],
+  taken:branch&&owned().some(x=>x.id===id)
+ }));
+}
+function teamItems(buying){
+ const s=game.s,members=owned(),canUse=['city','boss'].includes(s.phase);
+ const sections=[
+  ['Recuperação',['potion'],''],
+  ['Evolução',['water','fire','thunder','leaf','moon','link'],'Use na ficha em qualquer nível. O cabo permite evoluir sem uma troca.'],
+  ['Poké Bolas',['ball','great','ultra'],'A captura automática não consome bolas.']
+ ];
+ function row(key){
+  const item=ITEMS[key],count=s.bag[key]||0;
+  const balls=['ball','great','ultra'].includes(key),potion=key==='potion';
+  const targets=balls?[]:members.filter(p=>potion?p.hp<stats(p)[0]:teamBranches(p).some(e=>e.item===key&&!e.taken));
+  const amount=`<span class="tm-stock" aria-label="Quantidade na mochila ${count}">×${number(count)}</span>`;
+  const description=potion?'Recupera até 60 HP.':targets.length&&!balls?`Para ${targets.map(teamName).join(', ')}`:'';
+  const buy=n=>`<button type="button" class="tm-key tm-price" data-action="buy:${key}:${n}" aria-label="Comprar ${n} × ${esc(item.name)} por ${number(item.cost*n)} Pokédólares" ${s.money<item.cost*n?'disabled':''}>
+    <span>${n===1?'Comprar':'×5'}</span><b>₽ ${number(item.cost*n)}</b>
+   </button>`;
+  return `<div class="shop-item tm-item" data-item="${key}">
+   <div class="tm-item-top"><span class="tm-item-icon">${itemIcon(key)}</span>
+    <div><b>${esc(item.name)}</b>${description&&(!count||!canUse||buying||potion)?`<small>${description}</small>`:''}</div>${amount}
+   </div>
+   ${buying?`<div class="tm-buy">${buy(1)}${balls||potion?buy(5):''}</div>`:
+     canUse&&count&&targets.length?`<div class="tm-targets">${targets.map(p=>btn(teamName(p)+pjIcon('next'),'profile:'+p.uid,'tm-key')).join('')}</div>`:''}
+  </div>`;
+ }
+ return `<div class="shop-grid tm-inventory">${sections.map(([label,keys,note])=>`<section class="${keys[0]==='water'?'tm-stones':''}">
+  <div class="tm-title"><h3>${label}</h3></div>
+  ${note?`<p class="tm-note">${note}</p>`:''}
+  <div class="tm-items">${keys.map(row).join('')}</div>
+ </section>`).join('')}</div>`;
+}
+
+function starterDetail(){
+ const [hp,atk,def,,,speed]=stats({id:starter,level:5});
+ const tips={1:'Boa defesa especial e dois tipos para começar.',4:'Mais velocidade para atacar com frequência.',7:'Defesa alta para resistir aos golpes físicos.'};
+ return `<div class="partner-line"><span>${types(starter)}</span><b>Nv. 5</b></div>
+  <p>${tips[starter]}</p>
+  <div class="partner-stats">${[['heart','HP',hp],['swords','Ataque',atk],['shield','Defesa',def],['speed','Veloc.',speed]].map(
+   ([icon,label,value])=>`<span>${pjIcon(icon)}${label} <b>${value}</b></span>`).join('')}</div>`;
+}
+function starterConfirm(){
+ return (protectedSave!==null?'Recuperar progresso':'Escolher '+cap(DEX[starter].name))+' '+pjIcon('arrow');
+}
+function starterView(){
+ return `<main class="starter-screen pj-intro">
+  <div class="entry-tools">
+   <span class="entry-region"><span class="pokeball" aria-hidden="true"></span>Kanto <small>v${PokeJourneyShell.BUILD_VERSION}</small></span>
+   <button type="button" data-action="settings">${pjIcon('settings')} Opções <span>e backup</span></button>
+  </div>
+  <div class="entry-sky">
+   <h1>Poke<span>Journey</span></h1>
+   <p>De Pallet à Liga de Kanto</p>
+  </div>
+  <section class="entry-select" aria-labelledby="partner-title">
+   <div class="entry-title"><h2 id="partner-title">Escolha seu parceiro</h2></div>
+   <div class="starter-choices" role="group" aria-labelledby="partner-title">
+   ${[1,4,7].map(id=>`<button type="button" class="starter-choice${starter===id?' chosen':''}" data-type="${DEX[id].types[0]}" aria-pressed="${starter===id}" data-action="starter:${id}" aria-label="${cap(DEX[id].name)}, ${DEX[id].types.map(t=>TYPE_NAMES[t]).join(' e ')}">
+    <span class="entry-id">#${String(id).padStart(3,'0')}</span><span class="entry-mark">${pjIcon('check')}</span>
+    <span class="entry-sprite">${sprite(id)}</span>
+    <span class="entry-name">${cap(DEX[id].name)}</span>
+   </button>`).join('')}
+   </div>
+   <div id="partner-info" aria-live="polite" aria-atomic="true">${starterDetail()}</div>
+   ${btn(starterConfirm(),'confirmStarter','primary')}
+   <div class="entry-notes">
+    ${btn(pjIcon('help')+' Como jogar','help','entry-help')}
+    <span>${pjIcon('save')} ${temporary?'Sessão temporária':protectedSave!==null?'Save protegido':'Save local automático'}</span>
+   </div>
+  </section>
+ </main>`;
+}
 // A command may already have rendered the new phase while the game was paused.
 // Acknowledge it now so the next animation frame keeps the buttons under the pointer.
 function phaseChanged(){
@@ -299,17 +597,40 @@ function render(){
   if(rootEl.querySelector('.starter-choices')){
    rootEl.querySelectorAll('.starter-choice').forEach(button=>{const chosen=button.dataset.action==='starter:'+starter;button.classList.toggle('chosen',chosen);button.setAttribute('aria-pressed',String(chosen))});
    const confirm=rootEl.querySelector('[data-action="confirmStarter"]');
-   if(confirm)confirm.textContent=protectedSave!==null?'Recuperar progresso':'Escolher '+cap(DEX[starter].name)+' →';
+if(confirm)confirm.innerHTML=starterConfirm();
+   const info=rootEl.querySelector('#partner-info');
+   if(info)info.innerHTML=starterDetail();
   }else rootEl.innerHTML=starterView();
   game.dirty=false;
   return;
  }
- let views={journey:journeyView,team:teamView,map:mapView,dex:dexView,bag:bagView};
+const restore=rootEl.contains(document.activeElement)?document.activeElement:null;
+ const byKeyboard=restore?.matches(':focus-visible');
+ const sameTab=rootEl.dataset.tab===tab;
+ const mainY=sameTab?($('.pj-main')?.scrollTop||0):0;
+ const leftY=$('.pj-left')?.scrollTop||0;
+ rootEl.dataset.tab=tab;
+ const views={journey:journeyView,team:teamView,map:mapView,dex:dexView,bag:bagView};
  rootEl.innerHTML=header()+`<div class="pj-layout ${tab==='journey'?'pj-journey-layout pj-phase-'+game.s.phase:'pj-other-layout'}">${sidebar()}<main class="pj-main">${views[tab]()}</main></div><nav class="pj-mobile-nav" aria-label="Navegação principal">${PokeJourneyShell.navHtml(tab)}</nav>`;
  if(writeFailed)showWriteStatus();
+ if(mainY)$('.pj-main').scrollTop=mainY;
+ if(leftY)$('.pj-left').scrollTop=leftY;
  if(game.s.captureNotice&&tab==='journey'){
   rootEl.querySelectorAll('.pj-header,.pj-left,.pj-route,.pj-arena,.pj-mobile-nav').forEach(el=>{el.inert=true});
   if(!modal)rootEl.querySelector('[data-action="captureDismiss"]')?.focus({preventScroll:true});
+ }else if(!modal&&restore){
+  const action=restore.dataset.action;
+  if(action?.startsWith('order:')){
+   // Follow the moved partner. At the ends, leave the reverse operation in reach.
+   const [,from,to]=action.split(':').map(Number);
+   const next=to+Math.sign(to-from);
+   const target=$(`[data-action="order:${to}:${next}"]:enabled`)||$(`[data-action="order:${to}:${from}"]`);
+   target?.focus({preventScroll:true});
+   if(target&&byKeyboard)target.scrollIntoView({block:'nearest'});
+  }else if(!focusMatch(rootEl,restore)&&action){
+   const replacement=focusable(rootEl).find(item=>item.matches('.pj-main-action,.pj-tab.active'));
+   replacement?.focus({preventScroll:true});
+  }
  }
  game.dirty=false;
 }
@@ -325,7 +646,7 @@ function refreshBattleUI(){
   const expected='assets/'+p.id+'-'+(side==='ally'?'back':'front')+'.png';
   if(img.getAttribute('src')!==expected){img.setAttribute('src',expected);img.alt=cap(DEX[p.id].name)}
   const name=card.querySelectorAll('.name-line span');
-  name[0].textContent=cap(DEX[p.id].name);name[1].textContent='Lv.'+p.level;
+  name[0].textContent=cap(DEX[p.id].name);name[1].textContent='Nv. '+p.level;
   const typed=card.querySelector('.name-line + div');
   if(typed.dataset.pokemonId!==String(p.id)){typed.innerHTML=types(p.id);typed.dataset.pokemonId=String(p.id)}
   const maxHP=stats(p)[0],percent=Math.max(0,Math.min(100,p.hp/maxHP*100));
@@ -338,86 +659,210 @@ function refreshBattleUI(){
  }
  if(!updateCard('ally',ally)||!updateCard('foe',foe))return false;
  const count=$('.pj-arena .pj-live');
- if(count)count.textContent=manualPaused?'Ⅱ PAUSA':b.enemies.length>1?(b.foe+1)+' / '+b.enemies.length:'● EM COMBATE';
+ if(count){
+  count.classList.toggle('paused',manualPaused);
+  const status=manualPaused?'Pausa':b.enemies.length>1?(b.foe+1)+' / '+b.enemies.length:'Em combate';
+  if(count.textContent!==status)count.textContent=status;
+ }
  const dialogue=$('.battle-dialog > p');if(dialogue)dialogue.textContent=s.log[0]||'Preparando o combate…';
  const retreat=$('.battle-dialog [data-action="retreat"]');
- if(retreat){retreat.disabled=b.lock>b.clock||!!b.returning;retreat.textContent=b.returning?'Retorno em andamento':'↩ Voltar ao Centro'}
+ if(retreat){retreat.disabled=b.lock>b.clock||!!b.returning;retreat.querySelector('span').textContent=b.returning?'Retorno em andamento':'Voltar ao Centro'}
  const moves=$('.moves-row');
  if(moves){
-  ['basic',...ally.moves].forEach((n,i)=>{
-   const pill=moves.children[i];if(!pill)return;
+  // A troca pode levar a uma ficha com mais ou menos golpes.
+  const knownMoves=['basic',...ally.moves];
+  while(moves.children.length>knownMoves.length)moves.lastElementChild.remove();
+  knownMoves.forEach((n,i)=>{
+   const pill=moves.children[i]||moves.appendChild(moves.firstElementChild.cloneNode(true));
    const m=n==='basic'?{type:'normal',power:35}:MOVES[n];
    const remaining=Math.max(0,(b.cdA[n]||0)-b.clock);
    const progress=n==='basic'?100:Math.max(0,100-remaining/moveCD(n)*100);
-   pill.querySelector('b').textContent=n==='basic'?'Investida':moveName(n);
+   pill.title=pill.querySelector('b').textContent=n==='basic'?'Investida':moveName(n);
    pill.querySelector('div:nth-child(2)').firstChild.textContent=TYPE_NAMES[m.type]+' · '+(m.power||'Efeito')+' ';
    pill.querySelector('.muted').textContent=remaining?remaining.toFixed(1)+'s':'Pronto';
    pill.querySelector('.progress > div').style.width=progress+'%';
   });
  }
- const swapHint=$('.subheading .tiny.muted');
- if(swapHint)swapHint.textContent=b.swapLock?'Aguarde o primeiro ataque':b.lock>b.clock?'Ataque em andamento':'Troca disponível';
- $$('.party-card[data-party-index]').forEach(card=>{
-  const i=+card.dataset.partyIndex,p=s.party[i];if(!p)return;
-  const active=b.active===i,maxHP=stats(p)[0],percent=Math.max(0,Math.min(100,p.hp/maxHP*100));
-  card.classList.toggle('selected',active);
-  const fill=card.querySelector('.hp-fill');
-  fill.style.width=percent+'%';fill.classList.toggle('low',percent<25);fill.classList.toggle('mid',percent>=25&&percent<50);
-  const meta=card.querySelectorAll('.party-info .meta');
-  meta[0].querySelector('span').textContent='Lv.'+p.level;
-  meta[1].children[0].textContent=Math.ceil(p.hp)+' / '+maxHP+' HP';
-  meta[1].children[1].textContent=active?'EM CAMPO':'';
-  const swap=card.querySelector('[data-action^="swap:"]');
-  if(swap){swap.textContent=active?'Em campo':p.hp?'Trocar':'Sem forças';swap.disabled=active||!p.hp||b.swapLock||b.lock>b.clock}
- });
  $$('.pj-party-member').forEach((card,i)=>{
   const p=s.party[i];if(!p)return;
   const percent=Math.max(0,Math.min(100,p.hp/stats(p)[0]*100));
   const bar=card.querySelector('.pj-party-life i');if(bar)bar.style.width=percent+'%';
   const hp=card.querySelector('.pj-party-hp');if(hp)hp.textContent='HP '+Math.ceil(p.hp)+'/'+stats(p)[0];
   card.classList.toggle('active',b.active===i);
+  const label=b.active===i?'Em campo':p.hp?'Trocar para':'Sem forças';
+  card.setAttribute('aria-label',label+' '+cap(DEX[p.id].name)+', nível '+p.level+', '+Math.ceil(p.hp)+' de '+stats(p)[0]+' HP');
  });
  $$('.pj-quick-swap button').forEach((button,i)=>{
   const p=s.party[i],active=b.active===i;
   button.disabled=active||!p.hp||b.swapLock||b.lock>b.clock;
   button.classList.toggle('active',active);
+  button.classList.toggle('exhausted',!p.hp);
   button.querySelector('span').textContent=Math.ceil(p.hp)+' HP';
-  button.setAttribute('aria-label',(active?'Em campo':'Trocar para')+' '+cap(DEX[p.id].name)+', '+p.hp+' HP');
+  button.setAttribute('aria-label',(active?'Em campo':p.hp?'Trocar para':'Sem forças')+' '+cap(DEX[p.id].name)+', '+Math.ceil(p.hp)+' HP');
   const img=button.querySelector('img'),src='assets/'+p.id+'-front.png';
   if(img.getAttribute('src')!==src){img.src=src;img.alt=cap(DEX[p.id].name)}
  });
- const log=s.log.slice(0,4);
- function updateLog(parent){
-  if(!parent)return;
-  const entries=parent.querySelectorAll('p');
-  entries.forEach((p,i)=>{if(log[i]!==undefined)p.textContent=log[i]});
-  for(let i=entries.length;i<log.length;i++){
-   const row=document.createElement('p');row.textContent=log[i];
-   if(parent.classList.contains('road')){row.style.fontSize='10px';row.style.margin='5px 0'}
-   parent.appendChild(row);
-  }
-  for(let i=log.length;i<entries.length;i++)entries[i].remove();
- }
- updateLog($('.rightbar .journal'));
- updateLog($('main .road'));
  game.dirty=false;
  return true;
 }
 function refreshBattleControls(){
+ function setToggle(button,active){
+  button.classList.toggle('active',active);
+  button.setAttribute('aria-pressed',String(active));
+ }
  const pause=$('.journey-controls [data-action="pause"]');
- if(pause){pause.textContent=manualPaused?'▶ Retomar':'Ⅱ Pausar';pause.classList.toggle('active',manualPaused)}
- $$('.journey-controls [data-action^="speed:"]').forEach(button=>button.classList.toggle('active',button.dataset.action==='speed:'+game.s.speed));
+ if(pause){
+  pause.querySelector('span').textContent=manualPaused?'Retomar':'Pausar';
+  pause.classList.toggle('active',manualPaused);
+ }
+ $$('.journey-controls [data-action^="speed:"]').forEach(button=>setToggle(button,button.dataset.action==='speed:'+game.s.speed));
  const auto=$('.journey-controls [data-action="auto"]');
- if(auto){auto.textContent='Auto: '+(game.s.auto?'ON':'OFF');auto.classList.toggle('active',game.s.auto)}
- const returning=$('.journey-controls [data-action="return"]');
- if(returning)returning.disabled=game.s.phase!=='ready';
+ if(auto){
+  auto.querySelector('span').textContent='Auto: '+(game.s.auto?'ON':'OFF');
+  setToggle(auto,!!game.s.auto);
+ }
 }
-function showModal(title,body,key){modal=key;$('#app').inert=true;$('#modal-root').innerHTML=`<div class="modal-backdrop"><section class="modal" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="modal-head"><h3>${title}</h3>${key==='other-tab'?'':btn('✕','close','small ghost')}</div><div class="modal-body">${body}</div></section></div>`;$('#modal-root button')?.focus()}
-function closeModal(){if(!ownsSession)return;window.pendingImport=null;modal=null;$('#modal-root').innerHTML='';$('#app').inert=false}
-function profile(uid){let p=owned().find(x=>x.uid===uid);if(!p)return;let s=game.s,city=['city','boss'].includes(s.phase),r=root(p.id),candy=s.candies[r]||0,evo=EVOLUTIONS[p.id];const suggested=Kanto.autoMoves(p);let costs=t=>t==='special'?3:1+Math.floor(p.up[t]/3);showModal(cap(DEX[p.id].name),`<div class="profile-head">${sprite(p.id)}<div><span class="eyebrow">#${String(p.id).padStart(3,'0')} · Nível ${p.level}</span><h2>${cap(DEX[p.id].name)}</h2><div style="margin:7px 0">${types(p.id)}</div><span class="muted">EXP ${p.xp} / ${game.xpNeed(p)}</span></div></div><div class="stat-grid">${stats(p).map((n,i)=>`<div class="stat-box">${['HP','Ataque','Defesa','Atq. Esp.','Def. Esp.','Velocidade'][i]}<strong>${n}</strong></div>`).join('')}</div><div class="section-note">${candy} Candy de ${cap(DEX[r].name)} disponível. ${r===133?'As melhorias valem apenas para este ramo.':'Melhorias acompanham este Pokémon ao evoluir.'}</div>${['stats','power','special'].map((t,i)=>`<div class="upgrade-row"><div><b>${['Vitalidade e stats','Domínio de ataques','Técnica especial'][i]} · ${p.up[t]}${t==='special'?'/1':'/12'}</b><p>${['+4,5% de stats base por melhoria.','+7% de dano de todos os ataques.','Libera '+moveName(SPECIAL[DEX[p.id].types[0]])+' no leque de golpes.'][i]}</p></div>${btn(costs(t)+' Candy','upgrade:'+uid+':'+t,'small',!city||candy<costs(t)||p.up[t]>=(t==='special'?1:12))}</div>`).join('')}<h3 style="margin-top:20px">Movimentos equipados</h3><p class="muted" style="font-size:10px">Investida é permanente. Rosnar e Endurecer preenchem vagas iniciais. Escolha outros dois golpes. Cada um tem seu próprio tempo de recarga.</p>${suggested.some(n=>!p.moves.includes(n))?`<p class="pj-move-guide">★ Sugestões por potência, tipo e precisão<br><b>${suggested.map(n=>esc(moveName(n))).join(' · ')}</b></p>`:''}${[0,1].map(slot=>`<div class="move-select"><span>${slot+1}.</span><select aria-label="Movimento ${slot+1}" data-uid="${uid}" data-slot="${slot}" ${city?'':'disabled'}><option value="">Escolher golpe</option>${known(p).map(n=>`<option value="${n}" ${p.moves[slot]===n?'selected':''} ${p.moves[1-slot]===n?'disabled':''}>${suggested.includes(n)?'★ ':''}${esc(moveName(n))} · ${TYPE_NAMES[MOVES[n].type]} · ${MOVES[n].power||'Efeito'} · ${moveCD(n).toFixed(1)}s</option>`).join('')}</select></div>`).join('')}${evo&&typeof evo[0]!=='number'?`<h3 style="margin-top:20px">Evolução</h3><div class="row" style="margin-top:10px">${(evo[0]==='branch'?evo[1]:[evo[1]]).map(id=>{let item=evo[0]==='branch'?{134:'water',135:'thunder',136:'fire'}[id]:evo[0];return btn(cap(DEX[id].name)+' · '+ITEMS[item].name,'evolve:'+uid+':'+id,'small',!city||!s.bag[item]||(r===133&&owned().some(x=>x.id===id)))}).join('')}</div>`:evo?`<p class="muted" style="font-size:10px;margin-top:15px">Evolui para ${cap(DEX[evo[1]].name)} no nível ${evo[0]}.</p>`:''}<div class="row" style="margin-top:20px">${btn('Usar poção (60 HP)','potion:'+uid,'small',!city||!s.bag.potion||p.hp>=stats(p)[0])}${s.party.includes(p)?btn('Guardar no PC','deposit:'+uid,'small',!city||s.party.length<=1):btn('Colocar na equipe','pcpick:'+uid,'small',!city)}</div>${!city?'<p class="muted" style="font-size:10px;margin-top:12px">Alterações disponíveis somente na cidade.</p>':''}`,'profile:'+uid)}
-function pc(){if(!['city','boss'].includes(game.s.phase)){toast('O PC só está disponível nas cidades.');return}showModal('PC de Pokémon',`<div class="section-note">Equipe: ${game.s.party.length}/6. Escolha um Pokémon guardado para adicioná-lo ou trocar uma vaga.</div><div class="cards-grid">${game.s.pc.map(p=>`<button class="pokemon-tile" data-action="pcpick:${p.uid}">${sprite(p.id)}<b>${cap(DEX[p.id].name)}</b><p class="muted">Nv.${p.level}</p></button>`).join('')||'<p class="muted">Nenhum Pokémon guardado. Novas capturas vão ao PC quando sua equipe estiver completa.</p>'}</div>`,'pc')}
-function pcPick(uid){if(!['city','boss'].includes(game.s.phase))return;let p=game.s.pc.find(x=>x.uid===uid);if(!p)return;if(game.s.party.length<6){game.pcSwap(uid,game.s.party.length);closeModal();render();save();return}showModal('Escolher uma vaga',`<p>Quem vai dar lugar a ${cap(DEX[p.id].name)}?</p><div class="cards-grid">${game.s.party.map((x,i)=>`<button class="pokemon-tile" data-action="pcswap:${uid}:${i}">${sprite(x.id)}<b>${cap(DEX[x.id].name)}</b><p class="muted">Nv.${x.level}</p></button>`).join('')}</div>`,'pcpick:'+uid)}
-function shop(){if(!['city','boss'].includes(game.s.phase)){toast('O Poké Mart só está disponível nas cidades.');return}showModal('Poké Mart · ₽ '+number(game.s.money),`<p class="muted" style="font-size:11px">Itens de evolução funcionam em qualquer nível. Use o Cabo de Troca para evoluir sem outro jogador. A captura automática não gasta bolas.</p><div class="shop-grid">${Object.entries(ITEMS).map(([k,v])=>`<div class="shop-item"><h3>${v.name}</h3><p>₽ ${number(v.cost)} · Você tem ${game.s.bag[k]||0}</p><div class="row">${btn('Comprar','buy:'+k+':1','small',game.s.money<v.cost)}${['ball','great','ultra','potion'].includes(k)?btn('×5','buy:'+k+':5','small',game.s.money<v.cost*5):''}</div></div>`).join('')}</div>`,'shop')}
+let modalOrigin=null,trigger=null;
+function focusable(parent){
+ return [...parent.querySelectorAll('button,select,input,summary,a[href],[tabindex="0"]')]
+  .filter(el=>!el.disabled&&!el.closest('[inert]')&&el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden');
+}
+function focusMatch(parent,old){
+ if(!old)return false;
+ const elements=focusable(parent);
+ const found=elements.includes(old)?old:elements.find(el=>{
+  if(old.id)return el.id===old.id;
+  if(old.dataset.uid)return el.dataset.uid===old.dataset.uid&&el.dataset.slot===old.dataset.slot;
+  if(!old.dataset.action||old.dataset.action!==el.dataset.action)return false;
+  return el.classList.contains('pj-tab')===old.classList.contains('pj-tab');
+ });
+ if(found)found.focus({preventScroll:true});
+ return !!found;
+}
+function showModal(title,body,key){
+ const root=$('#modal-root');
+ const same=modal===key;
+ const previous=same?(trigger||document.activeElement):null;
+ const from=$('.modal-body');
+ if(!modal)modalOrigin=trigger||document.activeElement;
+ const y=same&&from?from.scrollTop:0;
+ modal=key;
+ $('#app').inert=true;
+ const kind=key.split(':')[0];
+ root.innerHTML=`<div class="modal-backdrop">
+ <section class="modal" data-dialog="${esc(kind)}" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+  <div class="modal-head"><h2 id="dialog-title">${esc(title)}</h2>
+   ${key==='other-tab'?'':`<button type="button" class="dialog-close" data-action="close" aria-label="Fechar">${pjIcon('close')}</button>`}
+  </div>
+  <div class="modal-body">${body}</div>
+ </section></div>`;
+ const panel=root.querySelector('.modal-body');
+ panel.scrollTop=y;
+ if(!focusMatch(root,previous))focusable(root)[0]?.focus({preventScroll:true});
+}
+function closeModal(){
+ if(!ownsSession)return;
+ window.pendingImport=null;
+ modal=null;
+ $('#modal-root').replaceChildren();
+ $('#app').inert=false;
+ if(modalOrigin&&!focusMatch($('#app'),modalOrigin))focusable($('#app')).find(el=>el.matches('.pj-tab.active'))?.focus({preventScroll:true});
+ modalOrigin=null;
+}
+function profile(uid){
+ const p=owned().find(x=>x.uid===uid);
+ if(!p)return;
+ const s=game.s,city=['city','boss'].includes(s.phase),inTeam=s.party.includes(p);
+ const r=root(p.id),candy=s.candies[r]||0,values=stats(p),xpGoal=game.xpNeed(p);
+ const name=teamName(p),species=DEX[p.id],evo=EVOLUTIONS[p.id];
+ const learned=known(p),suggested=Kanto.autoMoves(p);
+ const special=esc(moveName(SPECIAL[species.types[0]]));
+ const potion=s.bag.potion||0,canHeal=city&&potion&&p.hp<values[0];
+ const upgrade=(key,label,text)=>{
+  const value=p.up[key],max=key==='special'?1:12;
+  const cost=key==='special'?3:1+Math.floor(value/3);
+  const price=value>=max?'Máximo':cost+(cost===1?' Candy':' Candies');
+  return `<div class="upgrade-row tm-upgrade"><div><b>${label}</b> <small>${value}/${max}</small><p>${text}</p></div>
+   <button type="button" class="tm-key" aria-label="${label}, ${price}" data-action="upgrade:${uid}:${key}" ${!city||candy<cost||value>=max?'disabled':''}>${price}</button>
+  </div>`;
+ };
+ const steps=teamBranches(p).map(({id,item,taken})=>{
+  const count=s.bag[item]||0;
+  return `<button type="button" class="tm-key tm-evolve" data-action="evolve:${uid}:${id}" ${!city||!count||taken?'disabled':''}>
+   ${sprite(id)}
+   <span><b>Evoluir para ${esc(cap(DEX[id].name))}</b><small>${taken?'Já está com você':esc(ITEMS[item].name)+' · '+(count?number(count)+' na mochila':'Falta o item')}</small></span>
+   ${pjIcon(taken?'check':!city||!count?'lock':'next')}
+  </button>`;
+ }).join('');
+ const slot=n=>{
+  const current=MOVES[p.moves[n]];
+  const options=learned.map(m=>{
+   const move=MOVES[m],equipped=p.moves[n]===m;
+   const detail=equipped?'':` · ${TYPE_NAMES[move.type]} · ${move.power||'Efeito'} · ${moveCD(m).toFixed(1).replace('.',',')} s`;
+   return `<option value="${esc(m)}" ${equipped?'selected':''} ${p.moves[1-n]===m?'disabled':''}>${suggested.includes(m)?'★ ':''}${esc(moveName(m))}${detail}</option>`;
+  }).join('');
+  return `<div class="move-select tm-move">
+   <span class="tm-level">Golpe ${n+1}</span>
+   <select aria-label="Movimento ${n+1}" data-uid="${uid}" data-slot="${n}" ${city?'':'disabled'}><option value="">Escolher golpe</option>${options}</select>
+   ${current?`<small>${TYPE_NAMES[current.type]} · ${current.power?'Potência '+current.power:'Efeito'} · Recarga ${moveCD(p.moves[n]).toFixed(1).replace('.',',')} s</small>`:''}
+  </div>`;
+ };
+ showModal(name,`<section class="tm-surface tm-sheet" data-element="${species.types[0]}">
+  <div class="profile-head tm-hero">
+   <div class="tm-portrait">${sprite(p.id)}<span class="tm-number">#${String(p.id).padStart(3,'0')}</span></div>
+   <div class="tm-identity">
+    <span class="tm-level">${inTeam?'Equipe · '+(s.party.indexOf(p)+1)+'/6':'No PC'} · Nv. ${p.level}</span>
+    <div class="tm-types">${types(p.id)}</div>
+    <div class="tm-health"><b>HP</b><span>${Math.ceil(p.hp)} / ${values[0]}</span></div>
+    ${teamMeter(p)}
+    <div class="tm-health"><b>EXP</b><span>${p.level>=100?'Nível máximo':number(p.xp)+' / '+number(xpGoal)}</span></div>
+    <span class="tm-life tm-exp" aria-hidden="true"><span style="width:${p.level>=100?100:Math.min(100,p.xp/xpGoal*100)}%"></span></span>
+   </div>
+  </div>
+  ${!city?'<p class="tm-note">Volte ao Centro ou chegue ao chefe para editar a ficha.</p>':''}
+  <div class="tm-actions">
+   ${btn(pjIcon('potion')+`<span>Usar poção<small>${p.hp>=values[0]?'HP completo':!potion?'Sem poções':'Até 60 HP · ×'+number(potion)}</small></span>`,'potion:'+uid,'tm-key'+(canHeal?' tm-go':''),!canHeal)}
+   ${inTeam?btn(pjIcon('pc')+`<span>Guardar no PC${s.party.length===1?'<small>Último da equipe</small>':''}</span>`,'deposit:'+uid,'tm-key',!city||s.party.length<=1):btn(pjIcon('team')+' Colocar na equipe','pcpick:'+uid,'tm-key',!city)}
+  </div>
+  ${steps?`<div class="tm-title"><h3>Evolução</h3></div><div class="tm-branches">${steps}</div>`:evo?`<p class="tm-evo-note">${pjIcon('next')} Evolui para ${esc(cap(DEX[evo[1]].name))} ${p.level>=evo[0]?'ao subir de nível':'no nível '+evo[0]}.</p>`:''}
+  <div class="tm-title"><h3>Atributos</h3></div>
+  <div class="stat-grid tm-stats">${values.map((n,i)=>`<div class="stat-box"><span>${['HP máx.','Ataque','Defesa','Atq. esp.','Def. esp.','Velocidade'][i]}</span><strong>${n}</strong></div>`).join('')}</div>
+  <div class="tm-title"><h3>Movimentos equipados</h3></div>
+  <p class="tm-note">Investida é fixa. Cada um dos dois golpes abaixo tem sua própria recarga.</p>
+  ${suggested.some(n=>!p.moves.includes(n))?`<p class="pj-move-guide tm-recommend">${pjIcon('star')}<span>Sugestão por potência, tipo e precisão<b>${suggested.map(n=>esc(moveName(n))).join(' · ')}</b></span></p>`:''}
+  <div class="tm-loadout">${slot(0)}${slot(1)}</div>
+  <div class="tm-title"><h3>Melhorias</h3><span>${itemIcon('candy')}${number(candy)} ${candy===1?'Candy':'Candies'}</span></div>
+  <p class="tm-note">Família de ${esc(cap(DEX[r].name))}. ${r===133?'A melhoria vale apenas para este ramo.':'As melhorias acompanham o parceiro ao evoluir.'}</p>
+  ${upgrade('stats','Vitalidade','+4,5% nos atributos base.')}
+  ${upgrade('power','Domínio de ataques','+7% no dano dos ataques.')}
+  ${upgrade('special','Técnica especial',p.up.special?special+' disponível.':'Libera '+special+' para equipar.')}
+ </section>`,'profile:'+uid);
+}
+function pc(){
+ const s=game.s;
+ if(!['city','boss'].includes(s.phase)){toast('Use o PC no Centro ou antes de enfrentar o chefe.');return}
+ showModal('PC de Pokémon',`<section class="tm-surface tm-pc">
+  <div class="tm-pc-summary">${pjIcon('team')} Equipe ${s.party.length}/6 <span>${s.pc.length} no PC</span></div>
+  ${s.pc.length?`<p class="tm-note">${s.party.length<6?'Escolha um parceiro para preencher a próxima vaga.':'Escolha um parceiro do PC e depois quem vai sair da equipe.'}</p>`:''}
+  ${teamRoster(s.pc,'pcpick')}
+ </section>`,'pc');
+}
+function pcPick(uid){
+ if(!['city','boss'].includes(game.s.phase))return;
+ const p=game.s.pc.find(x=>x.uid===uid);
+ if(!p)return;
+ if(game.s.party.length<6){game.pcSwap(uid,game.s.party.length);closeModal();render();save();return}
+ showModal('Escolher uma vaga',`<section class="tm-surface tm-pc">
+  <div class="tm-swap-in" data-element="${DEX[p.id].types[0]}">${sprite(p.id)}<div><span class="tm-level">Entra na equipe · Nv. ${p.level}</span><b>${teamName(p)}</b>${types(p.id)}</div></div>
+  <p class="tm-note">Quem vai para o PC no lugar de ${teamName(p)}?</p>
+  ${teamRoster(game.s.party,'pcswap',uid)}
+ </section>`,'pcpick:'+uid);
+}
+function shop(){
+ if(!['city','boss'].includes(game.s.phase)){toast('Visite a loja no Centro ou antes de enfrentar o chefe.');return}
+ showModal('Poké Mart · ₽ '+number(game.s.money),`<section class="tm-surface tm-mart">${teamItems(true)}</section>`,'shop');
+}
+
 function dexInfo(id){
  const s=game.s, all=owned(), member=all.find(p=>p.id===id);
  const {routes,evolution,gift,starter,legend}=PokeJourneyShell.sources(id);
@@ -456,37 +901,52 @@ function dexInfo(id){
   source('Para treinar as duas formas','Capture '+name(evolution.from)+' primeiro. Se começar por '+name(id)+', uma captura posterior de '+name(evolution.from)+' registra a espécie e rende Candy, sem outro exemplar.',btn('Ver '+name(evolution.from),'dex:'+evolution.from,'small'));
  if(!member&&family&&root(id)!==133&&routes.length)
   source('Família na coleção · '+name(family.id),'Uma nova captura registra a espécie e rende Candy. Não entra outro exemplar na equipe ou no PC. A evolução não pode ser desfeita.');
+ const base=root(id), familyIds=Object.keys(DEX).map(Number).filter(n=>root(n)===base);
+ const relatives=familyIds.map(n=>{
+  const method=PokeJourneyShell.sources(n).evolution?.method;
+  const label=!method?'Base':typeof method==='number'?'Nv. '+method:esc(ITEMS[method].name);
+  const body=`${sprite(n)}<b>${name(n)}</b><span>${label}</span>`;
+  return n===id?`<div aria-current="true">${body}</div>`:btn(body,'dex:'+n);
+ }).join('');
+ const statsList=DEX[id].stats.map((v,i)=>`<div>
+   <dt>${['HP base','Ataque','Defesa','Atq. Esp.','Def. Esp.','Velocidade'][i]}</dt>
+   <dd><span><i style="width:${Math.min(v/255*100,100)}%"></i></span>${v}</dd>
+  </div>`).join('');
  showModal('#'+String(id).padStart(3,'0')+' '+name(id),`
-  <div class="profile-head">${sprite(id)}<div><h2>${name(id)}</h2>${types(id)}
-   <p class="muted">${place}</p>${member?btn('Ver ficha','profile:'+member.uid,'small'):''}</div></div>
-  <h3>Como obter</h3><div class="dex-sources">${lines.join('')}</div>
-  <div class="stat-grid">${DEX[id].stats.map((v,i)=>`<div class="stat-box">${['HP base','Ataque','Defesa','Atq. Esp.','Def. Esp.','Velocidade'][i]}<strong>${v}</strong></div>`).join('')}</div>`,'dex:'+id);
+  <div class="atlas-detail atlas-type-${DEX[id].types[0]}">
+   <div class="atlas-portrait"><span class="atlas-specimen">${sprite(id)}</span>
+    <div><div class="atlas-types">${types(id)}</div><p>${place}</p>
+    ${member?btn('Ver ficha','profile:'+member.uid,'small'):''}</div></div>
+   <h3>Como obter</h3><div class="dex-sources">${lines.join('')}</div>
+   ${familyIds.length>1?`<h3>Família evolutiva</h3><div class="atlas-line" data-count="${familyIds.length}">${relatives}</div>`:''}
+   <h3>Atributos base</h3><dl class="atlas-stats">${statsList}</dl>
+  </div>`,'dex:'+id);
 }
 function help(){
- showModal('Manual do treinador',`<div class="help-text">
- <h3>De Pallet ao Hall da Fama</h3>
- <p>Escolha seu inicial, inicie a jornada e avance pelos encontros. Conquiste oito insígnias, vença a Liga e explore cinco expedições lendárias. O mapa mostra seu progresso nas 20 jornadas. Em Onde treinar, veja quais formas básicas faltam nas rotas concluídas. Toque na espécie para conferir o local e o método.</p>
- <h3>Combate e trocas</h3>
- <p>Seu Pokémon ataca sozinho. Velocidade e recargas determinam quando cada golpe fica pronto. Ele prioriza o dano esperado, levando em conta tipos, precisão, ataque e defesa. Investida está sempre equipada. Na ficha você escolhe outros dois golpes, incluindo Rosnar e Endurecer.</p>
- <p>Toque em um colega da equipe para trocar. Espere terminar o ataque em andamento. O novo parceiro espera metade do intervalo e precisa atacar antes da próxima troca. Toda a equipe recebe experiência, com uma parcela menor para quem ficou sem forças.</p>
- <h3>Captura automática</h3>
- <p>Após vencer um selvagem, você tem uma única chance de 50%, sem gastar bolas. Toque em Continuar para fechar o resultado. Com Auto ligado, a jornada prossegue até o próximo aviso ou chefe.</p>
- <h3>Equipe, PC e Candy</h3>
- <p>Até seis Pokémon viajam com você. Os demais vão para o PC. Na mesma família, a recaptura registra a espécie e rende Candy, sem outro exemplar. Para treinar todas as formas, comece pela primeira. A evolução é permanente. Eevee pode voltar a entrar enquanto faltar um dos três ramos. Na ficha, use Candies para aumentar atributos e dano ou liberar um golpe especial para equipar.</p>
- <p>As evoluções por nível são automáticas. Compre pedras e o Cabo de Troca na loja. Após evoluir Eevee, capture outro para obter um ramo diferente.</p>
- <p>Quando vir uma indicação de novos golpes, abra a ficha. A estrela marca sugestões gerais por potência, afinidade com o tipo do Pokémon e precisão. Leve em conta as resistências do adversário antes de escolher.</p>
- <h3>Retorno e treino</h3>
- <p>Voltar ao checkpoint recupera a equipe sem custo. Ao sair de um combate você abre mão da vitória. Uma derrota custa 10% do dinheiro. PC, loja e melhorias ficam disponíveis na cidade e antes do chefe.</p>
- <p>Use o mapa ou a Pokédex para treinar em rotas concluídas. Os encontros variam e o chefe não se repete. No Monte Lua, volte depois de obter Omanyte para receber Kabuto. O filtro Faltantes mostra quais espécies procurar. Em Evoluções, veja o que ainda pode obter com seus parceiros da equipe e do PC.</p>
- <h3>Salvar e jogar no celular</h3>
- <p>O progresso fica neste navegador e dispositivo. Faça um backup em Opções antes de mudar de aparelho ou limpar dados do navegador. Ao voltar ao combate, toque em Retomar. Consultar outra aba do jogo também pausa o combate.</p>
+ const section=(icon,title,body,open=false)=>`<details ${open?'open':''}><summary>${pjIcon(icon)}${title}</summary>${body}</details>`;
+ showModal('Manual do treinador',`<div class="help-text field-guide">
+ <div class="guide-cover"><span>Guia de campo</span><b>De Pallet ao Hall da Fama</b></div>
+ ${section('journey','Primeiros passos',`<p>Escolha seu parceiro e toque em <strong>Iniciar jornada</strong>. Avance para o próximo encontro. Os círculos mostram o caminho e o marcador dourado indica sua posição.</p>
+  <p>Conquiste oito insígnias, vença a Liga e explore cinco expedições lendárias. O Mapa mostra as 20 jornadas. Em <strong>Onde treinar</strong>, veja as formas básicas que faltam nas rotas concluídas.</p>`,true)}
+ ${section('swords','Combate e trocas',`<p>Seu Pokémon ataca sozinho. Velocidade e recargas determinam quando os golpes ficam prontos. O combate considera tipos, precisão, ataque e defesa para escolher o golpe de maior dano esperado.</p>
+ <p>Investida está sempre equipada. Na ficha você escolhe mais dois golpes. A estrela indica sugestões gerais por potência, afinidade de tipo e precisão. Confira as resistências do adversário.</p>
+ <p>Toque em um colega para trocar depois do ataque em andamento. O novo parceiro espera metade do intervalo e precisa atacar antes da próxima troca. Toda a equipe recebe experiência, com uma parcela menor para quem ficou sem forças.</p>`)}
+ ${section('ball','Captura automática',`<p>Ao vencer um selvagem, você tem uma chance de <strong>50%</strong>, sem gastar bolas. Toque em Continuar para fechar o resultado. Com Auto ligado, a jornada segue até o próximo aviso ou chefe.</p>
+ <p>Uma recaptura na mesma família registra a espécie e rende Candy, sem outro exemplar. Para treinar todas as formas, comece pela primeira. Eevee pode voltar a entrar enquanto faltar uma das três evoluções.</p>`)}
+ ${section('team','Equipe, PC e evolução',`<p>Até seis Pokémon viajam com você. Os outros ficam no PC. Na ficha, use Candies para melhorar atributos e dano ou liberar um golpe especial para equipar.</p>
+ <p>As evoluções por nível são automáticas e permanentes. Compre pedras e o Cabo de Troca na loja. Depois de evoluir Eevee, capture outro para obter um ramo diferente.</p>
+ <p>Na Pokédex, use <strong>Faltantes</strong> para ver o que procurar. Em <strong>Evoluções</strong>, veja o que ainda pode obter com os parceiros da equipe e do PC. Toque em uma espécie para conferir o método.</p>`)}
+ ${section('map','Retorno e treino',`<p>Voltar ao checkpoint recupera a equipe sem custo. Ao sair de um combate você abre mão da vitória. Uma derrota custa 10% do dinheiro. PC, loja e melhorias ficam disponíveis na cidade e antes do chefe.</p>
+ <p>Use o mapa ou a Pokédex para treinar em rotas concluídas. Os encontros variam e o chefe não se repete. No Monte Lua, volte depois de obter Omanyte para receber Kabuto.</p>`)}
+ ${section('phone','Jogar no celular e salvar',`<p>O progresso fica neste navegador e dispositivo. Faça um backup em Opções antes de mudar de aparelho ou limpar dados. Confira se Jogar sem internet mostra <strong>Pronto</strong> antes de sair da rede.</p>
+ <p>Ao voltar ao combate, toque em Retomar. Consultar outra aba do jogo também pausa o combate.</p>`)}
  </div>`,'help');
 }
 let installOffer=null, installed=window.matchMedia('(display-mode: standalone)').matches||!!navigator.standalone;
 function installOptions(){
  if(native?.native||installed)return '';
  return `<div class="settings-row" id="install-options"><div>
-  <b>Adicionar à tela inicial</b>
+  <b>${pjIcon('phone')} Adicionar à tela inicial</b>
   <p>Exporte o progresso antes de alternar entre o navegador e o app.</p>
   <p>No Safari do iPhone, use Compartilhar e Adicionar à Tela de Início. Ative Abrir como App da Web se aparecer.</p>
   <p>No Chrome para Android, abra o menu, procure Instalar e criar atalho e toque em Instalar.</p>
@@ -525,7 +985,7 @@ function updateOfflineStatus(status){
  offlineStatus=status;
  const [label,detail]=offlineInfo();
  const note=$('#offline-status');
- if(note){note.querySelector('p').textContent=detail;note.querySelector('.chip').textContent=label}
+ if(note){note.dataset.state=status;note.querySelector('p').textContent=detail;note.querySelector('.chip').textContent=label}
 }
 let checkOffline;
 function settings(){
@@ -536,18 +996,47 @@ function settings(){
  }
  checkOffline?.();
  const [label,detail]=offlineInfo();
+ const theme=PokeJourneyShell.theme();
+ const hasProgress=game.s.started;
  showModal('Opções',`
   ${temporary?'<div class="section-note" role="alert"><b>Sessão temporária</b><p>O progresso deste dispositivo não será alterado. Exporte um backup antes de sair.</p></div>':''}
   ${protectedSave!==null?'<div class="section-note" role="alert">O save local não pôde ser lido. A gravação automática está suspensa para proteger seus dados. Exporte o arquivo original antes de importar um backup ou recomeçar.</div>':''}
   <div id="write-warning" role="alert" ${writeFailed?'':'hidden'}><b>Progresso não salvo</b><p>Exporte uma cópia antes de sair ou trocar de aba.</p></div>
-  <div class="settings-row" id="offline-status"><div><b>Jogar sem internet</b><p>${detail}</p></div><span class="chip">${label}</span></div>
+  <div class="settings-tools">
+   ${hasProgress?btn(pjIcon('trainer')+' Treinador','trainerCard'):''}
+   ${btn(pjIcon('help')+' Como jogar','help')}
+  </div>
+  <div class="settings-row" id="offline-status" data-state="${offlineStatus}" role="status"><div><b>${pjIcon('offline')} Jogar sem internet</b><p>${detail}</p></div><span class="chip">${label}</span></div>
   ${installOptions()}
-  <div class="settings-row"><div><b>Áudio de combate</b><p>Efeitos sintetizados.</p></div>${btn(soundOn?'Ligado':'Desligado','sound','small')}</div>
-  <div class="settings-row"><div><b>Backup do progresso</b><p>Transfira seu save entre dispositivos.</p></div>${btn(protectedSave!==null?'Exportar original':'Exportar save','export','small',protectedSave===null&&!game.s.started)}</div>
-  <div class="settings-row"><div><b>Importar progresso</b><p>${temporary?'Importa somente nesta sessão.':'Substitui o progresso atual após confirmação.'}</p></div><label class="chip import-label">Escolher arquivo<input id="import-save" type="file" accept=".json,application/json"></label></div>
-  <div class="settings-row"><div><b>Guia de jogo</b><p>Regras de combate, capturas e evolução.</p></div>${btn('Como jogar','help','small')}</div>
-  <div class="settings-row"><div><b>Nova aventura</b><p>${temporary?'Recomeça apenas nesta sessão.':'Apaga o save atual neste dispositivo.'}</p></div>${btn('Recomeçar','reset','small',protectedSave===null&&!game.s.started)}</div>
-  <p class="footer-note">PokeJourney v${PokeJourneyShell.BUILD_VERSION} · Fan game gratuito. Pokémon e personagens pertencem aos seus respectivos titulares. Dados e sprites da PokéAPI. Interface e cenários originais inspirados nos RPGs de GBA.</p>`,'settings');
+  <div class="settings-row"><b>Aparência</b><div class="appearance" role="group" aria-label="Tema">
+   ${['light','dark'].map((id,i)=>`<button type="button" data-action="theme:${id}" aria-pressed="${theme===id}">${pjIcon(i?'moon':'sun')}${i?'Escuro':'Claro'}</button>`).join('')}
+  </div></div>
+  <div class="settings-row"><b>Áudio de combate</b><button type="button" data-action="sound" aria-pressed="${soundOn}">${pjIcon(soundOn?'sound':'mute')} ${soundOn?'Ligado':'Desligado'}</button></div>
+  <div class="settings-row"><div><b>Backup do progresso</b><p>Guarde uma cópia do seu save.</p></div>${btn(pjIcon('backup')+(protectedSave!==null?' Exportar original':' Exportar save'),'export','',protectedSave===null&&!hasProgress)}</div>
+  <div class="settings-row"><div><b>Importar progresso</b><p>${temporary?'Importa somente nesta sessão.':'Substitui o progresso atual após confirmação.'}</p></div>
+   <label class="import-label">${pjIcon('upload')} Escolher arquivo<input id="import-save" type="file" accept=".json,application/json"></label>
+  </div>
+  <details class="credits"><summary>Créditos e licenças</summary>
+   <p>PokeJourney v${PokeJourneyShell.BUILD_VERSION} · Fan game gratuito e não oficial. Pokémon, marcas e personagens pertencem aos respectivos titulares. Dados e sprites da PokéAPI.</p>
+   <p>Cenários, viajante, insígnias e itens criados para PokeJourney com Higgsfield. Ícones de interface Lucide e Feather (ISC e MIT). Jersey 10 e Nunito Sans via Fontsource (SIL OFL 1.1).</p>
+  </details>
+  <div class="settings-row settings-danger"><div><b>Nova aventura</b><p>${temporary?'Recomeça apenas nesta sessão.':'Apaga o save atual neste dispositivo.'}</p></div>${btn('Recomeçar','reset','',protectedSave===null&&!hasProgress)}</div>
+  <p class="footer-note">PokeJourney v${PokeJourneyShell.BUILD_VERSION} · Progresso ${temporary?'temporário':'neste dispositivo'}</p>`,'settings');
+}
+function trainerCard(){
+ const s=game.s;
+ const badges=CAMPAIGN.filter(c=>c.badge);
+ const title=s.unlocked>=20?'Lendas de Kanto':s.unlocked>=15?'Campeão de Kanto':'Treinador de Kanto';
+ const starter=DEX[s.starter]?`<div class="pass-partner">${sprite(s.starter)}<div><small>Primeiro parceiro</small><strong>${esc(cap(DEX[s.starter].name))}</strong></div></div>`:'';
+ showModal('Seu treinador',`<article class="trainer-pass">
+  <div class="pass-landscape"><img src="art/trainer.webp" alt=""><b>${title}</b></div>
+  ${starter}
+  <dl>${[[pjIcon('flag')+' Jornadas',s.unlocked+' / '+CAMPAIGN.length],[pjIcon('dex')+' Pokédex',s.caught.length+' / 151'],[pjIcon('badge')+' Insígnias',s.badges.length+' / 8']].map(([label,result])=>`<div><dt>${label}</dt><dd>${result}</dd></div>`).join('')}</dl>
+  <ul aria-label="Insígnias de Kanto">${badges.map((c,index)=>{
+   const has=s.badges.includes(c.badge);
+   return `<li class="${has?'earned':''}">${has?sheetIcon('medals',index):pjIcon('lock')}<span>${esc(c.badge.replace(/^Insígnia /i,''))}</span><small>${has?'Obtida':'Pendente'}</small></li>`;
+  }).join('')}</ul>
+ </article>`,'trainer');
 }
 function refreshModal(){if(modal?.startsWith('profile:'))profile(modal.slice(8));else if(modal==='shop')shop();else if(modal==='pc')pc()}
 async function exportSave(){
@@ -558,9 +1047,9 @@ async function exportSave(){
  }catch{toast('Exportação cancelada ou indisponível. Tente novamente antes de sair.')}
 }
 function handle(action){let [cmd,a,b]=action.split(':');let s=game.s;if(!ownsSession&&cmd!=='takeover'&&cmd!=='export')return;switch(cmd){case 'captureDismiss':{autoElapsed=0;const advance=s.auto&&!manualPaused&&s.phase==='ready';if(advance)game.next();delete s.captureNotice;game.touch();break;}case 'mode':break;
-case 'theme':PokeJourneyShell.setTheme(a);break;
+case 'theme':PokeJourneyShell.setTheme(a);if(modal==='settings')settings();break;
 case 'path':if(s.phase==='ready'){const j=PokeJourneyShell.ensureJourney(game);if(PokeJourneyShell.options(game,j.pos).some(o=>o.index===+a)){j.routeChoices[j.pos]=+a;game.touch()}}break;
-case 'trainerCard':showModal('Seu treinador',`<p>Você conquistou ${s.badges.length} insígnias e registrou ${s.caught.length} Pokémon.</p><p>Kanto · ${s.unlocked} de ${CAMPAIGN.length} jornadas concluídas.</p>${btn('Fechar','close','primary')}`,'trainer');return;
+case 'trainerCard':trainerCard();return;
 case 'starter':starter=+a;beep();break;case 'confirmStarter':if(protectedSave!==null){settings();return}game.start(starter);beep(750);break;case 'tab':tab=a;break;
 case 'mapMode':mapGuide=a==='guide';break;
 case 'guideHelp':showModal('Dicas de treino',`<div class="help-text">
@@ -576,15 +1065,41 @@ case 'guideDex':tab='dex';dexFilter=a;dexSearch='';break;case 'start':returnedWi
  break;
 }
 case 'familyTip':familyTip();return;
-case 'catch':{if(manualPaused){toast('Retome a captura antes de lançar.');return}let quality=Math.max(0,1-Math.abs(needle-.5)*2),r=game.capture(a,quality);if(r){beep(r.success?850:200,.2);toast(r.success?'Captura bem-sucedida!':`Escapou! Precisão ${Math.round(quality*100)}%. Tente outra vez.`)}break}case 'skip':game.skipCapture();break;case 'heal':game.heal();break;case 'pc':pc();return;case 'pcpick':pcPick(a);return;case 'pcswap':game.pcSwap(a,+b);closeModal();break;case 'deposit':game.deposit(a);closeModal();break;case 'profile':profile(a);return;case 'upgrade':if(!game.upgrade(a,b))toast('Candies insuficientes ou limite atingido.');refreshModal();break;case 'evolve':if(!game.stone(a,+b))toast('Item indisponível ou evolução já registrada.');refreshModal();break;case 'potion':game.potion(a);refreshModal();break;case 'shop':shop();return;case 'buy':game.buy(a,+b);shop();break;case 'dex':dexInfo(+a);return;case 'filter':dexFilter=a;break;case 'settings':settings();return;case 'install':installWebApp();return;case 'sound':soundOn=!soundOn;beep();settings();return;case 'help':help();return;case 'export':exportSave();return;case 'reset':showModal('Começar uma nova aventura?',`<p>${temporary?'Somente a sessão temporária será reiniciada.':'Exporte seu save antes de continuar. O progresso atual será apagado.'}</p><div class="row">${btn('Cancelar','close')}${btn('Apagar e recomeçar','resetConfirm','primary')}</div>`,'reset');return;case 'resetConfirm':returnedWild=null;protectedSave=null;game=new Game();window.game=game;game.changed=()=>{game.dirty=true};game.event=animateAttack;starter=1;tab='journey';manualPaused=false;closeModal();break;case 'takeover':resumeSession();return;case 'close':if(!ownsSession)return;closeModal();return;case 'importConfirm':if(window.pendingImport){returnedWild=null;game=new Game(window.pendingImport);protectedSave=null;window.game=game;game.s.auto=false;game.changed=()=>{game.dirty=true};game.event=animateAttack;window.pendingImport=null;tab='journey';manualPaused=game.s.phase==='battle';closeModal();toast('Progresso importado.')}break;}if(s.phase==='battle'&&tab==='journey'&&$('.battle-stage')&&['pause','speed','auto','swap','retreat'].includes(cmd)){refreshBattleControls();if(!refreshBattleUI())render()}else render();save()}
-document.addEventListener('click',e=>{let action=e.target.closest('[data-action]');if(action&&!action.disabled)handle(action.dataset.action);else if(e.target.classList.contains('modal-backdrop'))closeModal()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal();if(modal&&e.key==='Tab'){let els=$$('#modal-root button:not(:disabled),#modal-root select:not(:disabled),#modal-root input');let first=els[0],last=els.at(-1);if(e.shiftKey&&document.activeElement===first){last?.focus();e.preventDefault()}else if(!e.shiftKey&&document.activeElement===last){first?.focus();e.preventDefault()}}});
-document.addEventListener('input',e=>{if(e.target.id==='dex-search'){let pos=e.target.selectionStart;dexSearch=e.target.value;render();$('#dex-search').focus();$('#dex-search').setSelectionRange(pos,pos)}});
+case 'catch':{if(manualPaused){toast('Retome a captura antes de lançar.');return}let quality=Math.max(0,1-Math.abs(needle-.5)*2),r=game.capture(a,quality);if(r){beep(r.success?850:200,.2);toast(r.success?'Captura bem-sucedida!':`Escapou! Precisão ${Math.round(quality*100)}%. Tente outra vez.`)}break}case 'skip':game.skipCapture();break;case 'heal':game.heal();break;case 'pc':pc();return;case 'pcpick':pcPick(a);return;case 'pcswap':game.pcSwap(a,+b);closeModal();break;case 'deposit':game.deposit(a);closeModal();break;case 'profile':profile(a);return;case 'upgrade':if(!game.upgrade(a,b))toast('Candies insuficientes ou limite atingido.');refreshModal();break;case 'evolve':if(!game.stone(a,+b))toast('Item indisponível ou evolução já registrada.');refreshModal();break;case 'potion':game.potion(a);refreshModal();break;case 'shop':shop();return;case 'buy':game.buy(a,+b);shop();break;case 'dex':dexInfo(+a);return;case 'filter':dexFilter=a;break;case 'settings':settings();return;case 'install':installWebApp();return;case 'sound':soundOn=!soundOn;beep();settings();return;case 'help':help();return;case 'export':exportSave();return;case 'reset':showModal('Começar uma nova aventura?',`<p>${temporary?'Somente a sessão temporária será reiniciada.':'Exporte seu save antes de continuar. O progresso atual será apagado.'}</p><div class="row">${btn('Cancelar','close')}${btn('Apagar e recomeçar','resetConfirm','reset-action')}</div>`,'reset');return;case 'resetConfirm':returnedWild=null;protectedSave=null;game=new Game();window.game=game;game.changed=()=>{game.dirty=true};game.event=animateAttack;starter=1;tab='journey';manualPaused=false;closeModal();break;case 'takeover':resumeSession();return;case 'close':if(!ownsSession)return;closeModal();return;case 'importConfirm':if(window.pendingImport){returnedWild=null;game=new Game(window.pendingImport);protectedSave=null;window.game=game;game.s.auto=false;game.changed=()=>{game.dirty=true};game.event=animateAttack;window.pendingImport=null;tab='journey';manualPaused=game.s.phase==='battle';closeModal();toast('Progresso importado.')}break;}if(s.phase==='battle'&&tab==='journey'&&$('.battle-stage')&&['pause','speed','auto','swap','retreat'].includes(cmd)){refreshBattleControls();if(!refreshBattleUI())render()}else render();save()}
+document.addEventListener('click',event=>{
+ const button=event.target.closest('[data-action]');
+ if(button&&!button.disabled){
+  trigger=button;
+  try{handle(button.dataset.action)}finally{trigger=null}
+ }else if(event.target.classList.contains('modal-backdrop'))closeModal();
+});
+document.addEventListener('keydown',event=>{
+ if(event.key==='Escape'&&modal)closeModal();
+ if(event.key!=='Tab')return;
+ const dialog=modal?$('#modal-root'):$('.pj-capture-overlay[role="dialog"]');
+ if(!dialog)return;
+ const controls=focusable(dialog),first=controls[0],last=controls.at(-1);
+ if(!controls.includes(document.activeElement)||controls.length===1||
+    (event.shiftKey?document.activeElement===first:document.activeElement===last)){
+  event.preventDefault();
+  (event.shiftKey?last:first)?.focus();
+ }
+});
+document.addEventListener('input',e=>{if(e.target.id==='dex-search')updateDexResults(e.target)});
 document.addEventListener('change',async e=>{if(e.target.matches('select[data-uid]')){game.equip(e.target.dataset.uid,+e.target.dataset.slot,e.target.value);refreshModal();render();save()}if(ownsSession&&e.target.id==='import-save'&&e.target.files[0]){try{if(e.target.files[0].size>2000000)throw Error('Arquivo muito grande');let data=validSave(JSON.parse(await e.target.files[0].text()));if(!ownsSession||modal!=='settings')return;window.pendingImport=data;showModal('Importar este progresso?',`<p>${data.party.length} Pokémon na equipe · ${data.badges.length} insígnias · ${data.caught.length}/151 na Pokédex.</p><p>${temporary?'A importação vale somente para esta sessão temporária.':'O save atual será substituído. Exporte-o antes se quiser preservá-lo.'}</p><div class="row">${btn('Cancelar','close')}${btn('Importar','importConfirm','primary')}</div>`,'import')}catch{toast('Save inválido ou incompatível. Seu progresso foi preservado.')}}});
 game.changed=()=>{game.dirty=true};game.event=animateAttack;
 let phaseBefore=game.s.phase;
-function animateAttack(e){let actor=$('.combat-sprite.'+(e.side==='A'?'ally':'foe')),target=$('.combat-sprite.'+(e.side==='A'?'foe':'ally'));actor?.classList.add('lunge');if(e.hit)target?.classList.add('hit');beep(e.side==='A'?500:280,.04)}
-function frame(now){if(ownsSession&&game.s.phase==='capture'){game.resolveCapture();render();save()}let real=Math.min(.15,(now-lastFrame)/1000);lastFrame=now;if(!document.hidden&&!modal&&ownsSession&&!manualPaused&&native?.isActive!==false&&tab==='journey'){if(game.s.phase==='capture'){captureTime+=real;needle=(Math.sin(captureTime*2.7)+1)/2;let n=$('.capture-needle');if(n)n.style.left=Math.min(98,needle*98)+'%'}else if(game.s.phase==='battle'&&!game.s.captureNotice){game.tick(real*game.s.speed)}else if(game.s.phase==='ready'&&game.s.auto&&!game.s.captureNotice){autoElapsed+=real;if(autoElapsed>.7){autoElapsed=0;game.next()}}if(phaseChanged()){game.dirty=true;save()}if(game.dirty&&now-lastPaint>180){if(!(game.s.phase==='battle'&&tab==='journey'&&$('.battle-stage')&&refreshBattleUI())){let focus=document.activeElement?.dataset?.action;render();if(focus){let el=$$('[data-action]').find(x=>x.dataset.action===focus);el?.focus({preventScroll:true})}}lastPaint=now}if(now-lastSave>3000&&game.s.started)save()}requestAnimationFrame(frame)}
+function animateAttack(e){
+ // At high speed the log and HP bars give feedback without rapid movement.
+ if(game.s.speed<=2&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
+  const fromLeft=e.side==='A';
+  const actor=$('.combat-sprite.'+(fromLeft?'ally':'foe')),target=$('.combat-sprite.'+(fromLeft?'foe':'ally'));
+  actor?.animate?.([{translate:'0'},{translate:(fromLeft?10:-10)+'px -4px'},{translate:'0'}],{duration:210,easing:'ease-out'});
+  if(e.hit)target?.animate?.([{translate:'0'},{translate:(fromLeft?4:-4)+'px 0'},{translate:'0'}],{duration:115,delay:75});
+ }
+ beep(e.side==='A'?500:280,.04);
+}
+function frame(now){if(ownsSession&&game.s.phase==='capture'){game.resolveCapture();render();save()}let real=Math.min(.15,(now-lastFrame)/1000);lastFrame=now;if(!document.hidden&&!modal&&ownsSession&&!manualPaused&&native?.isActive!==false&&tab==='journey'){if(game.s.phase==='capture'){captureTime+=real;needle=(Math.sin(captureTime*2.7)+1)/2;let n=$('.capture-needle');if(n)n.style.left=Math.min(98,needle*98)+'%'}else if(game.s.phase==='battle'&&!game.s.captureNotice){game.tick(real*game.s.speed)}else if(game.s.phase==='ready'&&game.s.auto&&!game.s.captureNotice){autoElapsed+=real;if(autoElapsed>.7){autoElapsed=0;game.next()}}if(phaseChanged()){game.dirty=true;save()}if(game.dirty&&now-lastPaint>180){if(!(game.s.phase==='battle'&&tab==='journey'&&$('.battle-stage')&&refreshBattleUI())){render()}lastPaint=now}if(now-lastSave>3000&&game.s.started)save()}requestAnimationFrame(frame)}
 window.addEventListener('storage',e=>{
  if(!ownsSession||temporary||native?.native||![RUN_KEY,SAVE_KEY,null].includes(e.key))return;
  // A delayed event might refer to an older claim. Recheck the current owner.
@@ -617,6 +1132,7 @@ if(!native?.native&&'serviceWorker'in navigator&&location.protocol.startsWith('h
   }
  }
  registerOffline().then(reg=>{
+  if(!reg){updateOfflineStatus('unsupported');return}
   let check=0;
   const release=document.documentElement.dataset.pjRelease;
   function status(verifyCore=false){
