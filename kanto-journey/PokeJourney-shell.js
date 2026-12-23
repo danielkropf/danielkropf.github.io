@@ -63,7 +63,7 @@ function sources(id){
 }
 function options(g,pos){const j=ensureJourney(g);if(!j)return [];const entry=Kanto.journey(j.index)[pos];if(!entry)return [];return [{kind:eventKind(entry),index:0,label:entry.name,original:entry}]}
 function activateNext(g){
- if(g.s.phase!=='ready')return false;
+ if(g.s.phase!=='ready'||g.healthy()<0)return false;
  const j=ensureJourney(g),entry=Kanto.journey(j.index)[j.pos];
  if(!entry)return false;
  if(eventKind(entry)!=='gift')return false;
@@ -77,7 +77,7 @@ function activateNext(g){
 }
 function setupJourney(g){const j=ensureJourney(g);if(j){j.routeMode='vanilla';j.routeSeed=g.s.rng;j.routeChoices={}}return j}
 function navHtml(tab){return nav.map(([id,label])=>`<button type="button" data-action="tab:${id}" class="pj-tab ${tab===id?'active':''}" ${tab===id?'aria-current="page"':''}><span aria-hidden="true">${glyph[id]}</span>${label}</button>`).join('')}
-const BUILD_VERSION='1.4.0';
+const BUILD_VERSION='1.4.1';
 function header(g,tab,number){return `<header class="pj-header"><button class="pj-logo" type="button" data-action="tab:journey" aria-label="Ir para a jornada"><span class="pokeball" aria-hidden="true"></span></button><nav class="pj-tabs" aria-label="Menu principal">${navHtml(tab)}</nav><span class="pj-build-version" title="Versão do código carregado nesta aba" aria-label="Versão em execução">v${BUILD_VERSION}</span><div class="pj-head-right">${["city","boss"].includes(g.s.phase)?`<button type="button" class="pj-service-btn" data-action="pc">▣ PC</button><button type="button" class="pj-service-btn" data-action="shop">▤ Loja</button>`:""}<span class="pj-money" title="Pokédólares">🟡 <b>₽ ${number(g.s.money)}</b></span><button class="pj-profile" type="button" data-action="trainerCard" title="Perfil do treinador"><span class="pj-avatar">◉</span><span><b>Treinador</b><small>${g.s.badges.length} insígnias</small></span></button><button type="button" class="pj-icon-btn" data-action="settings" aria-label="Configurações">⚙</button><div class="pj-theme" role="group" aria-label="Aparência"><button type="button" data-action="theme:light" aria-label="Modo claro" aria-pressed="${theme==='light'}" class="${theme==='light'?'selected':''}">☀</button><button type="button" data-action="theme:dark" aria-label="Modo escuro" aria-pressed="${theme==='dark'}" class="${theme==='dark'?'selected':''}">☾</button></div><button type="button" class="pj-mobile-theme" data-action="theme:${theme==='dark'?'light':'dark'}" aria-label="Alternar tema">${theme==='dark'?'☀':'☾'}</button></div></header>`}
 function sidebar(g,sprite,hpbar,stats){const list=g.s.party.map((p,i)=>{const pct=clamp(p.hp/stats(p)[0]*100,0,100);return `<button type="button" class="pj-party-member ${g.s.phase==='battle'&&g.s.battle?.active===i?'active':''}" data-action="${g.s.phase==='battle'?'swap:'+i:'profile:'+p.uid}" title="${e(DEX[p.id].name)}: abrir ficha ou trocar"><span class="pj-party-sprite">${sprite(p.id)}</span><span class="pj-party-details"><span class="pj-party-name">${e(Kanto.cap(DEX[p.id].name))}<small> Nv. ${p.level}</small></span><span class="pj-party-life"><i style="width:${pct}%"></i></span><span class="pj-party-hp">HP ${Math.ceil(p.hp)}/${stats(p)[0]}</span></span></button>`}).join('');const empty=Array.from({length:6-g.s.party.length},()=>'<span class="pj-party-empty">+ Vaga disponível</span>').join('');return `<aside class="pj-left"><section class="pj-frame pj-team"><div class="pj-frame-title"><span>◓ Equipe</span><small>${g.s.party.length}/6</small></div><div class="pj-members">${list}${empty}</div></section><section class="pj-frame pj-collection" aria-label="Progresso de Kanto">
  <div class="pj-frame-title"><span>Pokédex</span><small>${g.s.caught.length} / 151</small></div>
@@ -93,6 +93,9 @@ const iconFor={wild:'✿',trainer:'♟',gift:'★',boss:'◆'};
 function mapView(g,btn){
  const s=g.s,j=s.journey,started=s.phase!=='city'&&s.phase!=='starter',idx=j?.index??s.unlocked;
  const info=CAMPAIGN[idx],events=info?Kanto.journey(idx):[],pos=j?.pos??0;
+ const exhausted=s.started&&g.healthy()<0;
+ const needsRecovery=exhausted&&['city','boss'].includes(s.phase);
+ const recover=needsRecovery?btn('Recuperar equipe','heal','pj-main-action'):'';
  if(!info){
   const count=s.caught.length;
   return `<section class="pj-frame pj-route"><div class="pj-map-head"><div class="pj-route-name"><span class="pj-tree">★</span><span><small>CAMPEÃO DE KANTO · ${s.badges.length} INSÍGNIAS</small><b>Hall da Fama</b></span></div></div>
@@ -101,7 +104,7 @@ function mapView(g,btn){
      <div>${s.party.map(p=>`<img src="assets/${p.id}-front.png" alt="${e(Kanto.cap(DEX[p.id].name))}">`).join('')}</div>
      <small>${s.totalWins} vitórias · ${s.badges.length} insígnias</small>
     </div></div>
-   <div class="pj-map-footer"><div class="pj-route-progress"><b>${count===151?'Pokédex completa!':'Pokédex de Kanto'}</b><span>${count} / 151 espécies registradas</span><div class="pj-progress"><i style="width:${count/151*100}%"></i></div></div><div class="pj-route-buttons">${btn('Ver Pokédex','tab:dex','pj-main-action')}${btn('Treinar','tab:map','pj-muted-action')}</div></div></section>`;
+   <div class="pj-map-footer"><div class="pj-route-progress"><b>${count===151?'Pokédex completa!':'Pokédex de Kanto'}</b><span>${count} / 151 espécies registradas</span><div class="pj-progress"><i style="width:${count/151*100}%"></i></div></div><div class="pj-route-buttons">${btn('Ver Pokédex','tab:dex','pj-main-action')}${needsRecovery?recover:btn('Treinar','tab:map','pj-muted-action')}</div></div></section>`;
  }
  const atBoss=s.phase==='boss', endOfRoute=started&&pos>=events.length;
  const title=started?(events[pos]?.name||info.next):info.city;
@@ -111,9 +114,17 @@ function mapView(g,btn){
  const slots=visible.length;
  const nodes=visible.map((event,k)=>({...event,x:slots<2?50:8+k*84/(slots-1),y:50+(k%3===1?-17:k%3===2?17:0)}));
  const paths=nodes.slice(0,-1).map((n,i)=>`<line x1="${n.x}" y1="${n.y}" x2="${nodes[i+1].x}" y2="${nodes[i+1].y}"/>`).join('');
- const canStart=!started&&!!info&&g.healthy()>=0;
- const next=atBoss?btn('◆ Desafiar '+e(info?.boss||'Chefe'),'boss','pj-main-action',g.healthy()<0):s.phase==='ready'?btn(endOfRoute?(j.training?'Concluir treino':'Ir ao checkpoint'):'▶ Avançar','next','pj-main-action',g.healthy()<0):canStart?btn('▶ Iniciar jornada','start','pj-main-action'):'';
- return `<section class="pj-frame pj-route"><div class="pj-map-head"><div class="pj-route-name"><span class="pj-tree">♣</span><span><small>${j?.training?'TREINO':started?'CAMINHO EM ANDAMENTO':'PRÓXIMA JORNADA'} · ${e(info?.next||'KANTO')}</small><b>${e(title)}</b></span></div><div class="pj-map-right"><span class="pj-next-boss">${j?.training?'Treino sem chefe':'Chefe · Nv. '+info.level} <strong>${j?.training?e(info.next):e(info.boss)}</strong></span></div></div><div class="pj-map-image">${landscape((idx+1)*9+2,'map')}<div class="pj-path-board"><svg class="pj-path-links" viewBox="0 0 100 100" preserveAspectRatio="none">${paths}</svg>${nodes.map((n,k)=>`<div class="pj-map-node ${n.step===pos&&started?'current':n.step<pos&&started?'completed':''} pj-node-${n.kind}" style="left:${n.x}%;top:${n.y}%" title="${e(n.name)}" aria-label="${e(n.name)} — ${n.kind==='wild'?'Encontro selvagem':n.kind==='trainer'?'Treinador':n.kind==='gift'?'Presente':'Líder'}"><span>${iconFor[n.kind]}</span></div>`).join('')}</div><div class="pj-map-legend"><span>✿ Selvagem</span><span>♟ Treinador</span><span>★ Presente</span><span>◆ Chefe</span></div></div><div class="pj-map-footer"><div class="pj-route-progress"><b>${atBoss?'Prepare a equipe · Nv. '+info.level:started?(j?.training?'Treino livre':'A caminho de '+e(info.next)):'Preparação em '+e(info.city)}</b><span>${started?(events.length?`${Math.min(pos,events.length)} / ${events.length} pontos`:'Desafio da Liga'):`${events.length?events.length+' pontos até ':''}${e(info.boss)} · Nv. ${info.level}`}</span><div class="pj-progress"><i style="width:${events.length?clamp(pos/events.length*100,0,100):0}%"></i></div></div><div class="pj-route-buttons">${next}${started&&s.phase==='ready'&&pos<events.length&&s.checkpoint!==j?.index?btn('↩ Checkpoint','return','pj-muted-action'):''}</div></div></section>`;
+ let next=recover;
+ if(!needsRecovery){
+  if(atBoss)next=btn('◆ Desafiar '+e(info.boss),'boss','pj-main-action');
+  else if(s.phase==='ready'){
+   if(endOfRoute)next=btn(j.training?'Concluir treino':'Ir ao checkpoint','next','pj-main-action');
+   else if(exhausted)next=btn('↩ Voltar ao checkpoint','return','pj-main-action');
+   else next=btn('▶ Avançar','next','pj-main-action');
+  }else if(s.phase==='city')next=btn('▶ Iniciar jornada','start','pj-main-action');
+ }
+ const canReturn=s.phase==='ready'&&!exhausted&&!endOfRoute&&s.checkpoint!==j.index;
+ return `<section class="pj-frame pj-route"><div class="pj-map-head"><div class="pj-route-name"><span class="pj-tree">♣</span><span><small>${j?.training?'TREINO':started?'CAMINHO EM ANDAMENTO':'PRÓXIMA JORNADA'} · ${e(info?.next||'KANTO')}</small><b>${e(title)}</b></span></div><div class="pj-map-right"><span class="pj-next-boss">${j?.training?'Treino sem chefe':'Chefe · Nv. '+info.level} <strong>${j?.training?e(info.next):e(info.boss)}</strong></span></div></div><div class="pj-map-image">${landscape((idx+1)*9+2,'map')}<div class="pj-path-board"><svg class="pj-path-links" viewBox="0 0 100 100" preserveAspectRatio="none">${paths}</svg>${nodes.map((n,k)=>`<div class="pj-map-node ${n.step===pos&&started?'current':n.step<pos&&started?'completed':''} pj-node-${n.kind}" style="left:${n.x}%;top:${n.y}%" title="${e(n.name)}" aria-label="${e(n.name)} — ${n.kind==='wild'?'Encontro selvagem':n.kind==='trainer'?'Treinador':n.kind==='gift'?'Presente':'Líder'}"><span>${iconFor[n.kind]}</span></div>`).join('')}</div><div class="pj-map-legend"><span>✿ Selvagem</span><span>♟ Treinador</span><span>★ Presente</span><span>◆ Chefe</span></div></div><div class="pj-map-footer"><div class="pj-route-progress"><b>${atBoss?'Prepare a equipe · Nv. '+info.level:started?(j?.training?'Treino livre':'A caminho de '+e(info.next)):'Preparação em '+e(info.city)}</b><span>${started?(events.length?`${Math.min(pos,events.length)} / ${events.length} pontos`:'Desafio da Liga'):`${events.length?events.length+' pontos até ':''}${e(info.boss)} · Nv. ${info.level}`}</span><div class="pj-progress"><i style="width:${events.length?clamp(pos/events.length*100,0,100):0}%"></i></div></div><div class="pj-route-buttons">${next}${canReturn?btn('↩ Checkpoint','return','pj-muted-action'):''}</div></div></section>`;
 }
 function trainer(){return `<svg viewBox="0 0 64 104" class="pj-trainer" shape-rendering="crispEdges" aria-label="Treinador olhando para a direita"><ellipse cx="32" cy="99" rx="28" ry="5" fill="#183b3e70"/><path d="M16 10H43V16H54V23H33V28H17Z" fill="#d94c4d" stroke="#222d48" stroke-width="3"/><path d="M20 24H42V41H20Z" fill="#edbf91" stroke="#25324b" stroke-width="3"/><rect x="34" y="29" width="5" height="4" fill="#202636"/><path d="M16 42H48V70H19Z" fill="#d9504b" stroke="#1b3352" stroke-width="4"/><rect x="22" y="41" width="20" height="10" fill="#f5efdb"/><rect x="12" y="45" width="9" height="26" fill="#d3a36b" stroke="#1d3352" stroke-width="2"/><path d="M24 70H40V96H26Z" fill="#357fa7" stroke="#25324a" stroke-width="3"/><path d="M34 70H50V94H35Z" fill="#4382ae" stroke="#25324a" stroke-width="3"/><path d="M25 94h18v7H18v-7m24 0h14v7H39" fill="#d4dce5" stroke="#283248" stroke-width="2"/></svg>`}
 function quickSwap(g,sprite){
