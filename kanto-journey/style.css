@@ -601,6 +601,9 @@ html[data-poke-theme] body{height:100dvh;overflow:hidden}
  .pj-journey-layout .pj-battle-actions{flex-wrap:nowrap}
  .pj-journey-layout .pj-battle-actions .journey-controls{width:auto}
  .pj-journey-layout .pj-stage .pj-trainer-wrap{transform:none}
+ /* Leave room for both lines of the idle status in short desktop arenas. */
+ .pj-journey-layout:not(.pj-phase-battle) .pj-stage .pj-trainer{display:block;height:min(164px,100cqh - 82px)}
+ .pj-journey-layout:not(.pj-phase-battle) .pj-stage .combat-sprite.ally{height:min(119px,100cqh - 48px)}
  .pj-stage .combat-sprite.foe{right:19%}
  .pj-stage .combat-sprite.ally{left:25%}
  .pj-layout .pj-left{background:transparent}
