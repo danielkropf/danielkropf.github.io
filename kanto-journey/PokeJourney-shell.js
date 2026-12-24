@@ -209,7 +209,7 @@ function navHtml(tab){
    ${pjIcon(id)}<span>${label}</span>
  </button>`).join('');
 }
-const BUILD_VERSION='1.4.5';
+const BUILD_VERSION='1.5.0';
 function header(g,tab,number){
  const services=['city','boss'].includes(g.s.phase);
  const badges=g.s.badges.length;
@@ -261,35 +261,16 @@ function sidebar(g,sprite,hpbar,stats){
   </section>
  </aside>`;
 }
-function landscape(seed,kind='map'){
- const w=1200,h=330;let trees='',bushes='';for(let i=0;i<47;i++){const x=(i*137+seed*19)%1220-20,y=(i*73+seed*7)%390-50,r=24+(i%5)*8;const b=(i%3);trees+=`<g transform="translate(${x} ${y})"><rect x="-7" y="-4" width="14" height="${r+27}" fill="#544c43"/><path d="M ${-r} ${r*.55} L 0 ${-r*.8} L ${r} ${r*.55} Z" fill="${['#1e6c58','#237b60','#328765'][b]}"/><path d="M ${-r*.7} ${r*.05} L 0 ${-r*.9} L ${r*.7} ${r*.05} Z" fill="${['#438e68','#55a778','#397f65'][b]}"/></g>`}
- for(let i=0;i<35;i++){const x=(i*197+seed*13)%1210, y=200+(i*29)%155; bushes+=`<ellipse cx="${x}" cy="${y}" rx="${12+i%4*3}" ry="9" fill="${i%3?'#2c7358':'#3b9166'}"/>`}
- return `<svg class="pj-landscape" viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="pj-sky-${kind}" x2="0" y2="1"><stop stop-color="#548f9b"/><stop offset="1" stop-color="#9dcab0"/></linearGradient><pattern id="pj-pixels-${kind}" width="38" height="38" patternUnits="userSpaceOnUse"><path d="M4 26l8-5m12-11l6 7" stroke="#e1d9a455" stroke-width="2"/></pattern></defs><rect width="1200" height="330" fill="url(#pj-sky-${kind})"/><path d="M0 140 L210 43 370 139 535 33 775 165 925 74 1200 142V330H0" fill="#668e87"/><path d="M0 170Q170 135 320 195Q510 152 630 178T1200 155V330H0" fill="#729d74"/><rect y="187" width="1200" height="143" fill="#78a675"/><path d="M-40 323 C190 280 260 240 422 220S680 270 845 224 1110 220 1240 200" fill="none" stroke="#e7d7a3" stroke-width="89"/><path d="M-40 323 C190 280 260 240 422 220S680 270 845 224 1110 220 1240 200" fill="none" stroke="#efdfaf" stroke-width="75"/><path d="M760 -10 Q710 80 810 135 T875 375" fill="none" stroke="#75b6c5" stroke-width="43"/><path d="M760 -10 Q710 80 810 135 T875 375" fill="none" stroke="#b7e1db" stroke-width="15" stroke-dasharray="13 25"/><g opacity=".90">${trees}</g>${bushes}<rect width="1200" height="330" fill="url(#pj-pixels-${kind})" opacity=".3"/></svg>`}
 // A route is a window on the events actually played by Game.next().
 const eventLabels={wild:'Selvagem',trainer:'Treinador',gift:'Presente',boss:'Chefe'};
-function journeyBiome(idx,scene,place){
- if(scene==='hall'||(idx>=11&&idx<=14))return 'league';
- if(idx>=15){
-  // Na cidade, mostrar o lugar de onde o treinador partirá.
-  const expedition=idx-15-(scene==='city'?1:0);
-  return ['ice','factory','volcano','cavern','shore'][expedition]||'league';
- }
- if(scene==='city')return idx===0?'town':'city';
- if(scene==='boss'||scene==='challenge')return idx>=10?'league':'city';
- if(/gelado|Espuma|Brasa|vulcânica|Montanhista/i.test(place))return 'alpine';
- if(/Monte Lua|Caverna|Túnel|Victory Road/i.test(place))return 'cavern';
- if(/Floresta|Caçador|Safari|Jardins/i.test(place))return 'forest';
- if(/Mar\b|Nadador|Ilha|S\.S\.|Rota 21/i.test(place))return 'shore';
- if(/Silph|Rocket|Torre|Dojo|Mansão|Usina|Cassino|Lavender/i.test(place))return 'city';
- if(/Pallet/i.test(place))return 'town';
- return 'meadow';
+// The route, field and atlas always read the same geographical position.
+function journeyData(place){
+ const {index,scene,key,image,map,x,y}=place;
+ return `data-journey="${Math.min(index+1,CAMPAIGN.length)}" data-scene="${e(scene)}" data-place="${key}"
+  style="--mx:${x};--my:${y};--pj-battle-art:url('${image}');--pj-map-art:url('${map}')"`;
 }
-function journeyData(s,idx,event){
- const info=CAMPAIGN[idx];
- const scene=info?s.phase:'hall';
- const place=s.battle?.name||event?.name||info?.next||'';
- const biome=journeyBiome(idx,s.battle?.boss?'challenge':scene,place);
- return `data-journey="${Math.min(idx+1,CAMPAIGN.length)}" data-scene="${scene}" data-biome="${biome}"`;
+function viewLabel(place){
+ return `<div class="pj-view-label">${pjIcon('map')}<span>${e(place.hint)}</span></div>`;
 }
 function routePath(events,pos,info,training,started){
  const list=events.map((event,step)=>({kind:eventKind(event),name:event.name,step}));
@@ -298,7 +279,7 @@ function routePath(events,pos,info,training,started){
  const visible=list.slice(first,first+7);
  const spacing=Math.min(22,84/Math.max(1,visible.length-1));
  const nodes=visible.map((event,i)=>({...event,
-  x:50+(i-(visible.length-1)/2)*spacing,y:visible.length===1?50:[53,33,43,65,55,32,49][i]}));
+  x:50+(i-(visible.length-1)/2)*spacing,y:50}));
  const paths=nodes.slice(0,-1).map((n,i)=>`<line class="${n.step<pos?'done':''}" x1="${n.x}" y1="${n.y}" x2="${nodes[i+1].x}" y2="${nodes[i+1].y}" vector-effect="non-scaling-stroke"/>`).join('');
  const markers=nodes.map(n=>{
   const current=n.step===pos, done=n.step<pos;
@@ -330,7 +311,7 @@ function mapView(g,btn,tip=false){
  const exhausted=s.started&&g.healthy()<0;
  const needsRecovery=exhausted&&['city','boss'].includes(s.phase);
  const recover=needsRecovery?btn(pjIcon('heal')+'Recuperar equipe','heal','pj-main-action'):'';
- const scene=journeyData(s,idx,events[pos]);
+ const place=PJAtlas.locate(s),scene=journeyData(place);
  if(!info){
   const count=s.caught.length;
   return `<section class="pj-frame pj-route" ${scene}>
@@ -338,7 +319,7 @@ function mapView(g,btn,tip=false){
     <span><small>Kanto · ${s.badges.length} insígnias</small><b>Hall da Fama</b></span></div>
     <span class="pj-hall-wins">${s.totalWins.toLocaleString('pt-BR')} vitórias</span>
    </div>
-   <div class="pj-map-image">${landscape(11,'map')}<div class="pj-map-art" aria-hidden="true"></div>
+   <div class="pj-map-image"><div class="pj-map-art" aria-hidden="true"></div>
     <div class="pj-hall"><span>Expedições concluídas</span><b>${count===151?'Pokédex completa':'Campeão de Kanto'}</b>
      <div>${s.party.map(p=>`<img src="assets/${p.id}-front.png" alt="${e(Kanto.cap(DEX[p.id].name))}">`).join('')}</div>
     </div>
@@ -375,8 +356,10 @@ function mapView(g,btn,tip=false){
     <span>${training?'Treino sem chefe':'Chefe · Nv. '+info.level}</span><strong>${e(training?info.next:info.boss)}</strong>
    </div></div>
   </div>
-  <div class="pj-map-image">${landscape((idx+1)*9+2,'map')}<div class="pj-map-art" aria-hidden="true"></div>
-   ${routePartner(g)}${routePath(events,pos,info,training,started)}
+  <div class="pj-map-image"><div class="pj-map-art" aria-hidden="true">
+    <div class="pj-map-region"><i class="pj-marker"></i></div>
+   </div>
+   ${viewLabel(place)}${routePartner(g)}${routePath(events,pos,info,training,started)}
   </div>
   <div class="pj-map-footer">
    <div class="pj-route-progress"><b>${stepName}</b><span>${count}</span>
@@ -437,20 +420,21 @@ function battleScene(g,btn,sprite,battleCard,types,moveName,manualPaused){
  const rightInfo=opp?battleCard(opp,'foe'):`<div class="pj-idle-status right">
   <span>${pending?'Captura':info?nextLabel:'Kanto'}</span><b>${pending?name(pending):next?e(next):'Hall da Fama'}</b>
  </div>`;
- const label=b?eventLabels[kind]:'Kanto';
- const title=b?e(b.name):pending?'Tentativa de captura':phase==='boss'?'Chefe à frente':phase==='city'?'Área segura':'Campo de batalha';
+ const label=b?eventLabels[kind]:phase==='city'?'Área segura':phase==='boss'?'Desafio':'Local';
+ const place=PJAtlas.locate(s);
+ const title=b?e(b.name):pending?'Tentativa de captura':e(place.name);
  const live=b?(manualPaused?'Pausa':b.enemies.length>1?(b.foe+1)+' / '+b.enemies.length:'Em combate'):phase==='city'?'Descanso':'Aguardando';
  const canPrepare=phase==='city'||phase==='boss';
  const candy=canPrepare&&s.party.some(p=>s.candies[Kanto.root(p.id)]>0);
  const teamLink=canPrepare?btn(pjIcon('team')+(candy?'Equipe · Candy':'Ver equipe'),'tab:team','pj-muted-action'):'';
  const retreat=b?btn(pjIcon('back')+`<span>${b.returning?'Retorno em andamento':'Voltar ao Centro'}</span>`,'retreat','pj-muted-action',b.lock>b.clock||b.returning):'';
- const scene=journeyData(s,idx,event);
+ const scene=journeyData(place);
  return `<section class="pj-frame pj-arena" ${scene}>
   <div class="pj-arena-head">
    <div>${pjIcon(kind)}<span class="pj-eyebrow">${label}</span><b>${title}</b></div>
    <span role="status" class="pj-live ${b?(manualPaused?'paused':''):'quiet'}">${live}</span>
   </div>
-  <div class="battle-stage pj-stage pj-scene" ${scene}>${landscape(15+idx,'battle')}<div class="pj-scene-art" aria-hidden="true"></div>
+  <div class="battle-stage pj-stage pj-scene" ${scene}><div class="pj-scene-art" aria-hidden="true"></div>
    ${leftInfo}${rightInfo}
    <div class="pj-trainer-wrap">${trainer()}</div>
    ${ally?sprite(ally.id,b?'back':'front','combat-sprite ally'):''}
@@ -467,5 +451,5 @@ function battleScene(g,btn,sprite,battleCard,types,moveName,manualPaused){
  </section>`;
 }
 function starterModeLine(){return ''}
-G.PokeJourneyShell={BUILD_VERSION,pjIcon,sources,collectionRoutes,familyAdvice,navHtml,header,sidebar,mapView,battleScene,setTheme,mode,setupJourney,ensureJourney,options,activateNext,starterModeLine,theme:()=>theme,modeName:()=>preference};
+G.PokeJourneyShell={BUILD_VERSION,pjIcon,journeyData,sources,collectionRoutes,familyAdvice,navHtml,header,sidebar,mapView,battleScene,setTheme,mode,setupJourney,ensureJourney,options,activateNext,starterModeLine,theme:()=>theme,modeName:()=>preference};
 })(window);

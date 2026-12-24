@@ -348,29 +348,67 @@ function atlasFocus(s,available){
  const active=!available&&s.journey;
  const index=active?s.journey.index:s.unlocked;
  const route=CAMPAIGN[index], ready=s.phase==='boss';
+ const here=PJAtlas.locate(s);
+ const focus=active?here:{...here,...PJAtlas.destination(index)};
+ const location=PokeJourneyShell.journeyData(focus);
  const badges=CAMPAIGN.filter(c=>c.badge);
  const medals=`<div class="atlas-medals" role="img" aria-label="${s.badges.length} de ${badges.length} insígnias">
   ${badges.map((c,index)=>`<span title="${esc(c.badge)}" class="${s.badges.includes(c.badge)?'earned':''}">${sheetIcon('medals',index)}</span>`).join('')}
   <b>${s.badges.length}/${badges.length}</b></div>`;
  if(!route){
   const complete=s.caught.length===151;
-  return `<section class="atlas-focus" data-biome="league" data-scene="hall">
+  return `<section class="atlas-focus" ${location}>
    <div><span class="atlas-kicker">${pjIcon('badge')} Lendas de Kanto</span>
    <h3>Hall da Fama</h3><p>${s.caught.length} registros na Pokédex</p>${medals}</div>
    ${btn(complete?'Ver Pokédex':'Ver faltantes',complete?'guideDex:all':'guideDex:missing','atlas-primary')}
   </section>`;
  }
- const biome=['forest','cavern','shore','cavern','city','meadow','city','city','shore','meadow','league','league','league','league','league','ice','factory','volcano','cavern','shore'][index];
  const title=active?(s.journey.training?'Treino livre':s.phase==='battle'?'Em batalha':'Em andamento'):ready?'Chefe liberado':'Próximo destino';
  const action=active||ready?'tab:journey':'route:'+index;
  const steps=journey(index).length;
- const sub=active&&s.journey.training?'Treino · '+s.journey.pos+' de '+steps+' pontos':
+ const sub=active?'Destino · '+esc(route.next)+(steps?' · '+s.journey.pos+'/'+steps:''):
   esc(route.boss)+' · Nv. '+route.level+(steps&&!ready?' · '+steps+' pontos':'');
- return `<section class="atlas-focus" data-biome="${biome}" data-journey="${index+1}">
+ return `<section class="atlas-focus" ${location}>
   <div><span class="atlas-kicker">${pjIcon('pin')} ${String(index+1).padStart(2,'0')} · ${title}</span>
-   <h3>${esc(route.next)}</h3><p>${sub}</p>${medals}</div>
+   <h3>${esc(active?here.name:route.next)}</h3><p>${sub}</p>${medals}</div>
   ${btn(active?'Continuar':ready?'Ver chefe':'Partir',action,'atlas-primary')}
  </section>`;
+}
+
+function showItinerary(index){
+ const trip=PJAtlas.itinerary(index);
+ if(!trip)return;
+ const s=game.s, route=CAMPAIGN[index], j=s.journey;
+ const place=PJAtlas.locate(s);
+ const same=index===place.index;
+ const atCheckpoint=s.phase==='boss'||s.battle?.boss||s.pending?.boss;
+ const active=stop=>same&&(s.phase==='city'?stop.type==='Partida':
+  atCheckpoint?stop.type==='Desafio':
+  j&&stop.start<=j.pos+1&&j.pos+1<=stop.end);
+ const rows=trip.stops.map(stop=>{
+  const key=stop.start?(stop.end===stop.start?'Ponto '+stop.start:'Pontos '+stop.start+'–'+stop.end):stop.type;
+  const here=active(stop);
+  return `<li class="atlas-stop${stop.type==='Ligação'?' connection':''}"${here?' aria-current="step"':''}>
+   <details>
+    <summary>
+     <img src="${stop.image}" alt="" decoding="async">
+     <span class="atlas-description"><small>${key}${here?' · Agora':''}</small>
+      <b>${esc(stop.name)}</b><span>${esc(stop.detail)}</span></span>
+     ${pjIcon('next')}
+    </summary>
+    <div class="atlas-views" style="--mx:${stop.x};--my:${stop.y};--region-map:url('${stop.map}');--view:url('${stop.image}')">
+     <div class="atlas-location" role="img" aria-label="Área de ${esc(stop.name)} com o norte para cima">
+      <i class="pj-marker"></i><span aria-hidden="true">↑ N</span>
+     </div>
+     <div class="atlas-scenery" role="img" aria-label="Paisagem de ${esc(stop.name)}"></div>
+    </div>
+   </details>
+  </li>`;
+ }).join('');
+ showModal('Percurso '+String(index+1).padStart(2,'0'),`<div class="atlas-itinerary">
+  <header><b>${esc(route.city)} → ${esc(route.next)}</b><p>${esc(trip.description)}</p>
+   <span>${pjIcon('map')} Abra uma etapa para ver a área e a paisagem.</span></header>
+  <ol>${rows}</ol></div>`,'itinerary:'+index);
 }
 
 function mapView(){
@@ -390,8 +428,11 @@ function mapView(){
    const action=done&&hasRoute?btn('Treinar','train:'+i,'small',!available):'';
    return `<div class="route-entry ${done?'done':current?'current':'locked'}"${current?' aria-current="step"':''}>
     <span class="route-num">${String(i+1).padStart(2,'0')}</span>
-    <div class="route-info"><b>${esc(c.city)} → ${esc(c.next)}</b><p>${esc(c.boss)} · Nv. ${c.level}${badge}</p>
-    <span class="atlas-state">${pjIcon(done?'check':current?'pin':'lock')}${status}</span></div>
+    <button type="button" class="route-info" data-action="itinerary:${i}" aria-haspopup="dialog"
+     aria-label="Ver percurso ${i+1} de ${esc(c.city)} a ${esc(c.next)}. ${esc(c.boss)}, nível ${c.level}${badge}. ${status}.">
+     <b>${esc(c.city)} → ${esc(c.next)}</b><span class="route-boss">${esc(c.boss)} · Nv. ${c.level}${badge}</span>
+    <span class="atlas-state">${pjIcon(done?'check':current?'pin':'lock')}${status}</span>
+     <span class="route-read">Percurso ${pjIcon('next')}</span></button>
     ${action}</div>`;
   }).join('');
   const achieved=Math.min(end-start,Math.max(0,s.unlocked-start));
@@ -926,8 +967,9 @@ function help(){
  const section=(icon,title,body,open=false)=>`<details ${open?'open':''}><summary>${pjIcon(icon)}${title}</summary>${body}</details>`;
  showModal('Manual do treinador',`<div class="help-text field-guide">
  <div class="guide-cover"><span>Guia de campo</span><b>De Pallet ao Hall da Fama</b></div>
- ${section('journey','Primeiros passos',`<p>Escolha seu parceiro e toque em <strong>Iniciar jornada</strong>. Avance para o próximo encontro. Os círculos mostram o caminho e o marcador dourado indica sua posição.</p>
-  <p>Conquiste oito insígnias, vença a Liga e explore cinco expedições lendárias. O Mapa mostra as 20 jornadas. Em <strong>Onde treinar</strong>, veja as formas básicas que faltam nas rotas concluídas.</p>`,true)}
+ ${section('journey','Primeiros passos',`<p>Escolha seu parceiro e toque em <strong>Iniciar jornada</strong>. Avance para o próximo encontro. Os círculos na base da paisagem mostram a ordem dos encontros. O dourado indica o próximo ponto.</p>
+  <p>Conquiste oito insígnias, vença a Liga e explore cinco expedições lendárias. No <strong>Mapa</strong>, abra o <strong>Percurso</strong> de uma das 20 jornadas. Selecione uma etapa para ver sua posição na área e a paisagem. As ligações mostram os deslocamentos entre trechos.</p>
+  <p>Em <strong>Onde treinar</strong>, veja as formas básicas que faltam nas rotas concluídas.</p>`,true)}
  ${section('swords','Combate e trocas',`<p>Seu Pokémon ataca sozinho. Velocidade e recargas determinam quando os golpes ficam prontos. O combate considera tipos, precisão, ataque e defesa para escolher o golpe de maior dano esperado.</p>
  <p>Investida está sempre equipada. Na ficha você escolhe mais dois golpes. A estrela indica sugestões gerais por potência, afinidade de tipo e precisão. Confira as resistências do adversário.</p>
  <p>Toque em um colega para trocar depois do ataque em andamento. O novo parceiro espera metade do intervalo e precisa atacar antes da próxima troca. Toda a equipe recebe experiência, com uma parcela menor para quem ficou sem forças.</p>`)}
@@ -938,7 +980,7 @@ function help(){
  <p>Na Pokédex, use <strong>Faltantes</strong> para ver o que procurar. Em <strong>Evoluções</strong>, veja o que ainda pode obter com os parceiros da equipe e do PC. Toque em uma espécie para conferir o método.</p>`)}
  ${section('map','Retorno e treino',`<p>Voltar ao checkpoint recupera a equipe sem custo. Ao sair de um combate você abre mão da vitória. Uma derrota custa 10% do dinheiro. PC, loja e melhorias ficam disponíveis na cidade e antes do chefe.</p>
  <p>Use o mapa ou a Pokédex para treinar em rotas concluídas. Os encontros variam e o chefe não se repete. No Monte Lua, volte depois de obter Omanyte para receber Kabuto.</p>`)}
- ${section('phone','Jogar no celular e salvar',`<p>O progresso fica neste navegador e dispositivo. Faça um backup em Opções antes de mudar de aparelho ou limpar dados. Confira se Jogar sem internet mostra <strong>Pronto</strong> antes de sair da rede.</p>
+ ${section('phone','Salvar e jogar sem internet',`<p>O progresso fica neste navegador e dispositivo. Faça um backup em Opções antes de mudar de aparelho ou limpar dados. Confira se Jogar sem internet mostra <strong>Pronto</strong> antes de sair da rede.</p>
  <p>Ao voltar ao combate, toque em Retomar. Consultar outra aba do jogo também pausa o combate.</p>`)}
  </div>`,'help');
 }
@@ -976,26 +1018,42 @@ function offlineInfo(){
  if(offlineStatus==='checking')return ['Verificando','Conferindo os arquivos salvos neste dispositivo.'];
  if(offlineStatus==='pending-error')return ['Atualização incompleta','Exporte o save e reabra o jogo com internet antes de jogar offline.'];
  if(offlineStatus==='transition')return ['Atualizando','O cache anterior ainda está ativo. Aguarde a atualização e reabra o jogo com internet.'];
+ if(offlineStatus==='repairing')return ['Reparando','Verificando a cópia e baixando apenas os arquivos necessários. O progresso não será alterado.'];
+ if(offlineStatus==='failed'&&repairOffline)return ['Incompleto','Conecte-se à internet e confira o espaço livre. Repare a cópia sem fechar a partida.'];
  if(offlineStatus==='failed'&&retryOffline)return ['Incompleto','Confira a conexão e o espaço livre. Tente novamente sem fechar a partida.'];
  if(offlineStatus==='failed')return ['Incompleto','Verifique a conexão e o espaço disponível. Reabra o jogo para preparar o modo offline.'];
  if(offlineStatus==='unsupported')return ['Online','O modo offline requer um navegador compatível e acesso por HTTPS.'];
  if(offlineReady)return ['Pronto','Arquivos do jogo disponíveis neste dispositivo.'];
- return ['Preparando','Aguarde o carregamento completo dos arquivos.'];
+ return ['Preparando','Você já pode jogar. Mantenha o jogo aberto para baixar a cópia offline (cerca de 30 MB).'];
+}
+let offlineProgress;
+function showOfflineProgress(){
+ const meter=$('#offline-progress');
+ if(!meter)return;
+ meter.hidden=!['preparing','repairing'].includes(offlineStatus)||!offlineProgress;
+ if(meter.hidden)return;
+ const {done,total}=offlineProgress;
+ meter.querySelector('progress').max=total;
+ meter.querySelector('progress').value=done;
+ meter.querySelector('span').textContent=done===total?'Conferindo os arquivos…':done+' de '+total+' arquivos';
 }
 function updateOfflineStatus(status){
  offlineStatus=status;
- if(status!=='failed')retryOffline=null;
+ if(!['preparing','repairing'].includes(status))offlineProgress=null;
+ showOfflineProgress();
+ if(status!=='failed')retryOffline=repairOffline=null;
  const [label,detail]=offlineInfo();
  const note=$('#offline-status');
  if(note){note.dataset.state=status;note.querySelector('p').textContent=detail;note.querySelector('.chip').textContent=label}
- const row=$('#retry-offline');
- if(row){
+ for(const [id,action] of [['#retry-offline',retryOffline],['#repair-offline',repairOffline]]){
+  const row=$(id);
+  if(!row)continue;
   const focused=row.contains(document.activeElement);
-  row.hidden=!retryOffline;
+  row.hidden=!action;
   if(row.hidden&&focused)note?.focus({preventScroll:true});
  }
 }
-let checkOffline,retryOffline;
+let checkOffline,retryOffline,repairOffline;
 function settings(){
  // A paused session does not run the periodic save. Retry before showing its status.
  if(writeFailed){
@@ -1015,8 +1073,12 @@ function settings(){
    ${btn(pjIcon('help')+' Como jogar','help')}
   </div>
   <div class="settings-row" id="offline-status" tabindex="-1" data-state="${offlineStatus}" role="status"><div><b>${pjIcon('offline')} Jogar sem internet</b><p>${detail}</p></div><span class="chip">${label}</span></div>
+  <div id="offline-progress" hidden><progress aria-label="Arquivos preparados para jogar sem internet"></progress><span></span></div>
   <div id="retry-offline" class="settings-tools" ${retryOffline?'':'hidden'}>
    <button type="button" data-action="retryOffline" aria-describedby="offline-status">Tentar novamente</button>
+  </div>
+  <div id="repair-offline" class="settings-tools" ${repairOffline?'':'hidden'}>
+   <button type="button" data-action="repairOffline" aria-describedby="offline-status">Reparar cópia offline</button>
   </div>
   ${installOptions()}
   <div class="settings-row"><b>Aparência</b><div class="appearance" role="group" aria-label="Tema">
@@ -1029,10 +1091,11 @@ function settings(){
   </div>
   <details class="credits"><summary>Créditos e licenças</summary>
    <p>PokeJourney v${PokeJourneyShell.BUILD_VERSION} · Fan game gratuito e não oficial. Pokémon, marcas e personagens pertencem aos respectivos titulares. Dados e sprites da PokéAPI.</p>
-   <p>Cenários, viajante, insígnias e itens criados para PokeJourney com Higgsfield. Ícones de interface Lucide e Feather (ISC e MIT). Jersey 10 e Nunito Sans via Fontsource (SIL OFL 1.1).</p>
+   <p>Cenários, vistas regionais, viajante, insígnias e itens criados para PokeJourney com Higgsfield. Ícones de interface Lucide e Feather (ISC e MIT). Jersey 10 e Nunito Sans via Fontsource (SIL OFL 1.1).</p>
   </details>
   <div class="settings-row settings-danger"><div><b>Nova aventura</b><p>${temporary?'Recomeça apenas nesta sessão.':'Apaga o save atual neste dispositivo.'}</p></div>${btn('Recomeçar','reset','',protectedSave===null&&!hasProgress)}</div>
   <p class="footer-note">PokeJourney v${PokeJourneyShell.BUILD_VERSION} · Progresso ${temporary?'temporário':'neste dispositivo'}</p>`,'settings');
+ showOfflineProgress();
 }
 function trainerCard(){
  const s=game.s;
@@ -1063,6 +1126,7 @@ case 'path':if(s.phase==='ready'){const j=PokeJourneyShell.ensureJourney(game);i
 case 'trainerCard':trainerCard();return;
 case 'starter':starter=+a;beep();break;case 'confirmStarter':if(protectedSave!==null){settings();return}game.start(starter);beep(750);break;case 'tab':tab=a;break;
 case 'mapMode':mapGuide=a==='guide';break;
+case 'itinerary':showItinerary(+a);return;
 case 'guideHelp':showModal('Dicas de treino',`<div class="help-text">
  <h3>Por onde começar</h3><p>O mapa prioriza o fóssil que falta no Monte Lua. Depois vêm as rotas com mais chances de registrar formas básicas por ponto. Toque numa espécie para ver a área onde ela aparece.</p>
  <h3>Quem levar</h3><p>Mantenha dois parceiros experientes e traga os outros do PC para a equipe. Todos ganham experiência em combate. Confira em Evoluções quais deles precisam de um item.</p>
@@ -1076,7 +1140,7 @@ case 'guideDex':tab='dex';dexFilter=a;dexSearch='';break;case 'start':returnedWi
  break;
 }
 case 'familyTip':familyTip();return;
-case 'catch':{if(manualPaused){toast('Retome a captura antes de lançar.');return}let quality=Math.max(0,1-Math.abs(needle-.5)*2),r=game.capture(a,quality);if(r){beep(r.success?850:200,.2);toast(r.success?'Captura bem-sucedida!':`Escapou! Precisão ${Math.round(quality*100)}%. Tente outra vez.`)}break}case 'skip':game.skipCapture();break;case 'heal':game.heal();break;case 'pc':pc();return;case 'pcpick':pcPick(a);return;case 'pcswap':game.pcSwap(a,+b);closeModal();break;case 'deposit':game.deposit(a);closeModal();break;case 'profile':profile(a);return;case 'upgrade':if(!game.upgrade(a,b))toast('Candies insuficientes ou limite atingido.');refreshModal();break;case 'evolve':if(!game.stone(a,+b))toast('Item indisponível ou evolução já registrada.');refreshModal();break;case 'potion':game.potion(a);refreshModal();break;case 'shop':shop();return;case 'buy':game.buy(a,+b);shop();break;case 'dex':dexInfo(+a);return;case 'filter':dexFilter=a;break;case 'settings':settings();return;case 'install':installWebApp();return;case 'retryOffline':retryOffline?.();return;case 'sound':soundOn=!soundOn;beep();settings();return;case 'help':help();return;case 'export':exportSave();return;case 'reset':showModal('Começar uma nova aventura?',`<p>${temporary?'Somente a sessão temporária será reiniciada.':'Exporte seu save antes de continuar. O progresso atual será apagado.'}</p><div class="row">${btn('Cancelar','close')}${btn('Apagar e recomeçar','resetConfirm','reset-action')}</div>`,'reset');return;case 'resetConfirm':returnedWild=null;protectedSave=null;game=new Game();window.game=game;game.changed=()=>{game.dirty=true};game.event=animateAttack;starter=1;tab='journey';manualPaused=false;closeModal();break;case 'takeover':resumeSession();return;case 'close':if(!ownsSession)return;closeModal();return;case 'importConfirm':if(window.pendingImport){returnedWild=null;game=new Game(window.pendingImport);protectedSave=null;window.game=game;game.s.auto=false;game.changed=()=>{game.dirty=true};game.event=animateAttack;window.pendingImport=null;tab='journey';manualPaused=game.s.phase==='battle';closeModal();toast('Progresso importado.')}break;}if(s.phase==='battle'&&tab==='journey'&&$('.battle-stage')&&['pause','speed','auto','swap','retreat'].includes(cmd)){refreshBattleControls();if(!refreshBattleUI())render()}else render();save()}
+case 'catch':{if(manualPaused){toast('Retome a captura antes de lançar.');return}let quality=Math.max(0,1-Math.abs(needle-.5)*2),r=game.capture(a,quality);if(r){beep(r.success?850:200,.2);toast(r.success?'Captura bem-sucedida!':`Escapou! Precisão ${Math.round(quality*100)}%. Tente outra vez.`)}break}case 'skip':game.skipCapture();break;case 'heal':game.heal();break;case 'pc':pc();return;case 'pcpick':pcPick(a);return;case 'pcswap':game.pcSwap(a,+b);closeModal();break;case 'deposit':game.deposit(a);closeModal();break;case 'profile':profile(a);return;case 'upgrade':if(!game.upgrade(a,b))toast('Candies insuficientes ou limite atingido.');refreshModal();break;case 'evolve':if(!game.stone(a,+b))toast('Item indisponível ou evolução já registrada.');refreshModal();break;case 'potion':game.potion(a);refreshModal();break;case 'shop':shop();return;case 'buy':game.buy(a,+b);shop();break;case 'dex':dexInfo(+a);return;case 'filter':dexFilter=a;break;case 'settings':settings();return;case 'install':installWebApp();return;case 'retryOffline':retryOffline?.();return;case 'repairOffline':repairOffline?.();return;case 'sound':soundOn=!soundOn;beep();settings();return;case 'help':help();return;case 'export':exportSave();return;case 'reset':showModal('Começar uma nova aventura?',`<p>${temporary?'Somente a sessão temporária será reiniciada.':'Exporte seu save antes de continuar. O progresso atual será apagado.'}</p><div class="row">${btn('Cancelar','close')}${btn('Apagar e recomeçar','resetConfirm','reset-action')}</div>`,'reset');return;case 'resetConfirm':returnedWild=null;protectedSave=null;game=new Game();window.game=game;game.changed=()=>{game.dirty=true};game.event=animateAttack;starter=1;tab='journey';manualPaused=false;closeModal();break;case 'takeover':resumeSession();return;case 'close':if(!ownsSession)return;closeModal();return;case 'importConfirm':if(window.pendingImport){returnedWild=null;game=new Game(window.pendingImport);protectedSave=null;window.game=game;game.s.auto=false;game.changed=()=>{game.dirty=true};game.event=animateAttack;window.pendingImport=null;tab='journey';manualPaused=game.s.phase==='battle';closeModal();toast('Progresso importado.')}break;}if(s.phase==='battle'&&tab==='journey'&&$('.battle-stage')&&['pause','speed','auto','swap','retreat'].includes(cmd)){refreshBattleControls();if(!refreshBattleUI())render()}else render();save()}
 document.addEventListener('click',event=>{
  const button=event.target.closest('[data-action]');
  if(button&&!button.disabled){
@@ -1133,17 +1197,60 @@ if(!native?.native&&'serviceWorker'in navigator&&location.protocol.startsWith('h
  const workers=navigator.serviceWorker;
  const scope=new URL('./',location.href).href;
  const script=new URL('sw.js',scope).href;
- let registration,observedWorker,check=0;
+ let registration,observedWorker,needsCore,inRepair,check=0;
  const local=reg=>reg?.scope===scope&&[reg.active,reg.installing,reg.waiting].every(w=>!w||w.scriptURL===script);
  const occupied=reg=>reg?.active||reg?.installing||reg?.waiting;
  function failed(reg){
   // A new registration cannot repair an evicted active cache or a staged build.
+  inRepair=repairOffline=null;
   retryOffline=!workers.controller&&!occupied(reg)?()=>prepareOffline(true):null;
   updateOfflineStatus('failed');
+ }
+ function repair(reg,worker,release){
+  if(reg!==registration||worker!==workers.controller||worker!==reg.active||
+     reg.installing||reg.waiting||worker.state!=='activated'){
+   repairOffline=null;
+   status(true);
+   return;
+  }
+  const ticket=++check;
+  inRepair=worker;
+  updateOfflineStatus('repairing');
+  $('#offline-status')?.focus({preventScroll:true});
+  const {port1,port2}=new MessageChannel();
+  let timer;
+  function finish(){
+   clearTimeout(timer);
+   port1.close();
+   if(ticket!==check)return;
+   inRepair=null;
+   // Completion includes failed or interrupted attempts. Trust only a fresh
+   // verification of the active release and never a progress message.
+   status(true);
+  }
+  const arm=()=>{clearTimeout(timer);timer=setTimeout(finish,90000)};
+  port1.onmessage=({data})=>{
+   if(ticket!==check||data?.release!==release||data.type==='repair-finished')return finish();
+   if(data.type!=='repair-progress'||!Number.isSafeInteger(data.done)||!Number.isSafeInteger(data.total)||
+      data.done<1||data.done>data.total)return;
+   offlineProgress={done:data.done,total:data.total};
+   showOfflineProgress();
+   arm();
+  };
+  arm();
+  try{worker.postMessage({type:'offline-repair',release},[port2])}catch{finish()}
  }
  function status(verifyCore=false){
   const reg=registration;
   if(!reg)return;
+  const pending=reg.waiting;
+  const worker=pending||reg.active;
+  if(inRepair&&!pending&&!reg.installing&&worker===inRepair&&worker===workers.controller)return;
+  const verify=verifyCore===true||!!$('#offline-status')||!!inRepair;
+  inRepair=null;
+  // A key-only check must never supersede a running or failed integrity check.
+  // Recheck the bytes on opening Options or returning with the dialog visible.
+  if(!verify&&(pending||worker&&worker===needsCore))return;
   const ticket=++check;
   if(!reg.active){
    if(!occupied(reg))failed(reg);
@@ -1153,9 +1260,10 @@ if(!native?.native&&'serviceWorker'in navigator&&location.protocol.startsWith('h
   const release=document.documentElement.dataset.pjRelease;
   if(retryOffline)updateOfflineStatus('checking');
   if(reg.active.state!=='activated')return;
-  const pending=reg.waiting;
-  const worker=pending||reg.active;
-  if(pending||verifyCore===true)updateOfflineStatus('checking');
+  if(verify){
+   if(!pending)needsCore=worker;
+   updateOfflineStatus('checking');
+  }
   const {port1,port2}=new MessageChannel();
   function finish(result){
    port1.close();
@@ -1165,14 +1273,17 @@ if(!native?.native&&'serviceWorker'in navigator&&location.protocol.startsWith('h
     updateOfflineStatus(result?.complete&&result.release?'waiting':'pending-error');
     return;
    }
+   if(verify&&result?.release===release&&result.complete)needsCore=null;
    offlineReady=!!release&&result?.release===release&&result.complete&&navigator.serviceWorker.controller===reg.active;
+   repairOffline=verify&&result?.complete===false&&release&&result.release===release&&
+    workers.controller===worker&&!reg.installing?()=>repair(reg,worker,release):null;
    updateOfflineStatus(offlineReady?'ready':result&&!result.complete?'failed':'transition');
   }
-  const timeout=setTimeout(()=>finish(null),4000);
+  const timeout=setTimeout(()=>finish(null),verify?10000:4000);
   port1.onmessage=event=>{clearTimeout(timeout);finish(event.data)};
   try{
    worker.postMessage({type:'offline-status',release,
-    claim:!pending&&!navigator.serviceWorker.controller,verifyCore:!!pending||verifyCore===true},[port2]);
+    claim:!pending&&!navigator.serviceWorker.controller,verifyCore:verify},[port2]);
   }catch{clearTimeout(timeout);finish(null)}
  }
  function observe(){
@@ -1196,6 +1307,7 @@ if(!native?.native&&'serviceWorker'in navigator&&location.protocol.startsWith('h
  async function prepareOffline(retry=false){
   // Clear the retry action synchronously, before a second tap can start a download.
   if(retry){
+   offlineProgress=null;
    updateOfflineStatus('preparing');
    watch(null);
   }
@@ -1217,6 +1329,14 @@ if(!native?.native&&'serviceWorker'in navigator&&location.protocol.startsWith('h
    else failed(known);
   }
  }
+ workers.addEventListener('message',event=>{
+  const data=event.data;
+  if(offlineStatus!=='preparing'||data?.type!=='offline-progress'||!registration?.installing||
+     event.source!==registration.installing||data.release!==document.documentElement.dataset.pjRelease||
+     !Number.isSafeInteger(data.done)||!Number.isSafeInteger(data.total)||data.done<1||data.done>data.total)return;
+  offlineProgress={done:data.done,total:data.total};
+  showOfflineProgress();
+ });
  workers.addEventListener('controllerchange',status);
  window.addEventListener('pageshow',status);
  window.addEventListener('focus',status);

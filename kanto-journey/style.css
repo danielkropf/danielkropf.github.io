@@ -43,8 +43,6 @@ button img{user-select:none;-webkit-user-drag:none}
 .pj-journey-layout .pj-main{overflow:hidden;padding:1px 1px 4px}
 .pj-frame{position:relative;background:var(--ui-panel);overflow:hidden;min-width:0}
 .pj-arena,.pj-route{display:flex;flex-direction:column;min-height:0}
-.pj-route{flex:0 0 clamp(212px,37dvh,450px)}
-.pj-arena{flex:1 1 auto}
 .pj-map-head,.pj-route-name,.pj-map-right,.pj-arena-head,.pj-arena-head>div,.pj-route-buttons,
 .battle-dialog,.journey-controls,.pj-battle-actions{display:flex;align-items:center;min-width:0}
 .pj-map-head,.pj-arena-head,.battle-dialog{justify-content:space-between;flex:none}
@@ -53,7 +51,7 @@ button img{user-select:none;-webkit-user-drag:none}
 .pj-map-image,.pj-stage{
  position:relative;flex:1 1 0;overflow:hidden;min-width:0;min-height:0;background:#377c65;
 }
-.pj-landscape,.pj-path-links,.pj-map-image::after,.pj-hall{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.pj-path-links,.pj-map-image::after,.pj-hall{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .pj-map-image::after{content:''}
 .pj-path-links{fill:none;stroke-linecap:round}
 .pj-path-links *{vector-effect:non-scaling-stroke}
@@ -96,12 +94,6 @@ button img{user-select:none;-webkit-user-drag:none}
 .pj-capture-result h2 small{display:block;margin-top:5px}
 @media(min-width:901px) and (max-height:730px){
  .pj-layout{padding-block:6px max(8px,env(safe-area-inset-bottom));gap:8px}
- .pj-journey-layout .pj-main{gap:7px}
- .pj-route{flex-basis:35dvh}
-}
-@media(min-width:901px) and (max-height:610px){
- .pj-route{flex-basis:clamp(134px,32dvh,180px)}
- .pj-journey-layout:not(.pj-phase-battle) .pj-arena .pj-arena-head{display:none}
 }
 @media(max-width:900px),(max-width:1024px) and (max-height:500px) and (orientation:landscape) and (pointer:coarse){
  .pj-layout{
@@ -113,37 +105,6 @@ button img{user-select:none;-webkit-user-drag:none}
  .pj-main .page-top{gap:6px;margin:0 0 9px}
  .pj-main .page-top h2{font-size:32px}
  .pj-main .page-top .chip{font-size:12px;padding-inline:7px}
- .pj-route{flex:1 1 auto}
- .pj-route-buttons button{flex:1;min-width:0}
- .pj-journey-layout:not(.pj-phase-battle) .pj-main .pj-arena{display:flex;flex:0 0 auto;overflow:hidden}
- .pj-journey-layout:not(.pj-phase-battle) .pj-arena :is(.pj-arena-head,.pj-stage){display:none}
- .pj-journey-layout.pj-phase-battle .pj-route,.pj-arena-head .pj-eyebrow{display:none}
- .pj-journey-layout.pj-phase-battle .pj-arena .pj-arena-head{height:auto}
- .pj-battle-actions{flex-direction:column}
- .pj-battle-actions>*{width:100%}
- .pj-battle-actions .journey-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
- .pj-battle-actions .speed-group{grid-row:2;grid-column:1/-1}
- .pj-battle-actions .speed-group button{flex:1}
- .pj-quick-swap{display:flex}
- .pj-quick-swap button{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
- .pj-quick-swap span{white-space:nowrap}
- .pj-quick-swap .active{opacity:1}
- .pj-journey-layout .pj-main .pj-battle-actions .moves-row{flex:none;grid-auto-flow:row}
-}
-@media(max-width:900px) and (orientation:landscape) and (max-height:500px),(max-width:1024px) and (max-height:500px) and (orientation:landscape) and (pointer:coarse){
- .pj-journey-layout:not(.pj-phase-battle) .pj-main{
-  display:grid;grid-template-columns:minmax(0,1fr) minmax(173px,32%);grid-template-rows:minmax(0,1fr);align-items:stretch;
- }
- .pj-journey-layout:not(.pj-phase-battle) .pj-main .pj-arena{align-self:center;max-height:100%;overflow:auto}
- .pj-journey-layout:not(.pj-phase-battle) .battle-dialog{flex-direction:column}
- .pj-journey-layout.pj-phase-battle .pj-arena{
-  display:grid;grid-template-columns:minmax(0,1fr) minmax(230px,36%);
-  grid-template-rows:auto minmax(0,1fr) auto;
- }
- .pj-journey-layout.pj-phase-battle .pj-arena-head{grid-area:1/1}
- .pj-journey-layout.pj-phase-battle .pj-stage{grid-area:2/1}
- .pj-journey-layout.pj-phase-battle .pj-arena-foot{grid-area:3/1}
- .pj-journey-layout.pj-phase-battle .pj-battle-actions{grid-area:1/2/4/3;justify-content:safe center;overflow-y:auto}
 }
 
 /* Tático Retrô • textos e ícones funcionais distribuídos com o jogo. */
@@ -170,14 +131,6 @@ html[data-poke-theme="light"]{
  --ui-line:#80969c; --ui-deep:#dbe9e9; --ui-shadow:#9bb1be; --ui-gold-text:#835000;
  --ui-mint-text:#086142; --ui-coral-text:#af341e; --ui-key:#14459c;
 }
-[data-biome="town"]{--pj-battle-art:url('art/town.webp')}
-[data-biome="meadow"]{--pj-battle-art:url('art/meadow.webp')}
-[data-biome="forest"]{--pj-battle-art:url('art/forest.webp')}
-[data-biome="cavern"]{--pj-battle-art:url('art/cavern.webp')}
-[data-biome="shore"]{--pj-battle-art:url('art/shore.webp')}
-[data-biome="city"]{--pj-battle-art:url('art/city.webp')}
-[data-biome="alpine"]{--pj-battle-art:url('art/alpine.webp')}
-[data-biome="league"]{--pj-battle-art:url('art/league.webp')}
 html[data-poke-theme] body{
  color:var(--ui-ink);background:var(--ui-deep);
  font:600 15px/1.4 var(--ui-font);font-variant-numeric:tabular-nums;
@@ -209,13 +162,6 @@ html[data-poke-theme] .type{
  html[data-poke-theme]{--ui-bar:48px;--ui-nav:54px}
 }
 
-[data-biome="ice"]{--pj-battle-art:url('art/ice.webp')}
-[data-biome="factory"]{--pj-battle-art:url('art/factory.webp')}
-[data-biome="volcano"]{--pj-battle-art:url('art/volcano.webp')}
-[data-journey="2"],[data-journey="4"],[data-journey="11"],[data-journey="19"]{--pj-map-art:url('art/map-ridge.webp')}
-[data-journey="5"],[data-journey="6"],[data-journey="7"],[data-journey="8"],[data-journey="17"]{--pj-map-art:url('art/map-city.webp')}
-[data-journey="9"],[data-journey="10"],[data-journey="16"],[data-journey="18"],[data-journey="20"]{--pj-map-art:url('art/map-isles.webp')}
-[data-journey="12"],[data-journey="13"],[data-journey="14"],[data-journey="15"]{--pj-map-art:url('art/map-league.webp')}
 
 /* Navegação global. Uma barra superior ou a barra de polegar com cinco destinos. */
 html[data-poke-theme] .pj-header{
@@ -580,9 +526,9 @@ html[data-poke-theme] .pj-intro [data-action="confirmStarter"]{
  .pj-intro .entry-region,.pj-intro .entry-tools button{font-size:13px;padding-inline:7px!important}
  .pj-intro .entry-name{font-size:11px}
 }
-@media(min-width:520px) and (max-height:510px){
+@media(min-width:470px) and (max-height:510px){
  html[data-poke-theme] .starter-screen.pj-intro{
-  grid-template-columns:minmax(160px,1fr) minmax(310px,1.8fr);grid-template-rows:1fr 1fr;
+  grid-template-columns:minmax(0,1.1fr) minmax(min(296px,63vw),1fr);grid-template-rows:1fr 1fr;
   gap:0 14px;padding-block:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-bottom))!important;
  }
  .pj-intro .entry-tools{grid-row:2;align-self:end;justify-content:center;flex-wrap:wrap}
@@ -593,7 +539,7 @@ html[data-poke-theme] .pj-intro [data-action="confirmStarter"]{
  .pj-intro .entry-select{grid-row:1/3;grid-column:2;align-self:center;padding-inline:8px}
  .pj-intro .entry-title h2{font-size:26px}
  html[data-poke-theme] .pj-intro .starter-choice{height:clamp(82px,27dvh,130px)}
- .pj-intro .entry-name{font-size:13px}
+ .pj-intro .entry-name{font-size:clamp(11px,1.88vw,13px)}
  .pj-intro .entry-mark{width:16px;height:16px;right:3px;top:3px}
  .pj-intro .entry-id{font-size:10px;left:4px;top:5px}
  #partner-info{margin:8px 0;gap:3px;grid-template-columns:1fr}
@@ -603,9 +549,77 @@ html[data-poke-theme] .pj-intro [data-action="confirmStarter"]{
  html[data-poke-theme] .pj-intro [data-action="confirmStarter"]{min-height:44px;font-size:15px}
 }
 
-@media(max-aspect-ratio:4/5){
+/* A abertura acompanha o espaço para a paisagem e para os controles. */
+@media(max-aspect-ratio:6/5) and (min-height:511px),(max-width:799px) and (min-height:511px),(max-width:469px) {
  html[data-poke-theme] .starter-screen.pj-intro{
-  background:linear-gradient(0deg,#0d2135 0%,#0d2135 28%,transparent 60%),url('art/intro.webp') 82% 0 / auto 73% no-repeat #0d2135!important;
+  background:linear-gradient(0deg,#0d2135 0%,#0d2135 27%,transparent 47%),url('art/intro-portrait.webp') 50% 0 / max(100%,56dvh) auto no-repeat #0d2135!important;
+ }
+}
+@media(min-width:800px) and (min-aspect-ratio:6/5) and (min-height:511px) {
+ html[data-poke-theme] .starter-screen.pj-intro{
+  grid-template-columns:minmax(0,1fr) clamp(416px,45vw,710px);
+  grid-template-rows:auto 1fr;gap:6px clamp(16px,2vw,42px);
+  padding-inline:max(clamp(16px,4vw,130px),env(safe-area-inset-left)) max(clamp(16px,4vw,130px),env(safe-area-inset-right))!important;
+  background:linear-gradient(0deg,#061628dc,#06162815 42%,#20386010 62%,#17457954),url('art/intro.webp') 44% 52% / cover no-repeat #2573a0!important
+ }
+ .pj-intro .entry-tools{grid-column:1/-1;max-width:none}
+ .pj-intro .entry-sky{align-self:start;padding-top:clamp(12px,9dvh,128px)}
+ html[data-poke-theme] .pj-intro h1{font-size:clamp(60px,min(9.5vw,15dvh),176px)}
+ .pj-intro .entry-select{align-self:center;width:100%;max-width:710px;padding-inline:clamp(12px,1.45vw,25px)}
+ html[data-poke-theme] .pj-intro .starter-choice{height:clamp(125px,min(15vw,24dvh),232px)}
+}
+@media(min-width:800px) and (max-width:1130px) and (min-aspect-ratio:6/5) and (min-height:511px) {
+ html[data-poke-theme] .starter-screen.pj-intro{padding-inline:max(14px,env(safe-area-inset-left)) max(14px,env(safe-area-inset-right))!important}
+ .pj-intro .entry-sky p{font-size:11px}
+ .pj-intro .entry-name{font-size:14px}
+ .pj-intro .entry-mark{width:19px;height:19px;top:6px;right:6px;font-size:12px}
+ .pj-intro .entry-id{top:7px;left:7px;font-size:11px}
+ #partner-info{grid-template-columns:1fr;gap:4px}
+ #partner-info p{text-align:center;font-size:13px}
+ .partner-stats span{font-size:12px;gap:3px}
+}
+@media(min-width:800px) and (min-height:511px) and (max-height:570px){
+ .pj-intro .entry-sky{padding-top:2dvh}
+ html[data-poke-theme] .pj-intro .starter-choice{height:106px}
+}
+@media(min-width:470px) and (max-height:510px) {
+ .pj-intro .entry-sky{align-self:start;padding-top:clamp(7px,6dvh,28px)}
+ html[data-poke-theme] .starter-screen.pj-intro{background-position:50% 50%,45% 48%!important}
+}
+@media(min-width:470px) and (max-width:619px) and (max-height:510px) {
+ html[data-poke-theme] .starter-screen.pj-intro{
+  padding-inline:max(7px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-right))!important;
+  gap:0 9px;
+  background:
+   linear-gradient(90deg,transparent 57%,#10263d 79%),
+   linear-gradient(0deg,#061628dc,#06162815 42%,#20386010 62%,#17457954),
+   url('art/intro.webp') calc(34% + 16vw - 152px) 48% / cover no-repeat #10263d!important;
+ }
+ html[data-poke-theme] .pj-intro h1{font-size:clamp(30px,calc(18vw - 54px),47px)}
+ .pj-intro .entry-sky p{padding:3px;font-size:9px}
+ .pj-intro .entry-select{padding-inline:6px}
+ .pj-intro .entry-notes>span,.pj-intro .entry-notes .entry-help{font-size:11px}
+}
+@media(min-aspect-ratio:3/1) and (min-width:620px){
+ html[data-poke-theme] .starter-screen.pj-intro{background-position:center,44% 64%!important}
+}
+@media(min-width:470px) and (max-height:306px) {
+ .pj-intro .entry-title h2{font-size:22px}
+ .pj-intro .entry-title,.pj-intro .entry-notes{margin-block:0}
+ html[data-poke-theme] .pj-intro .starter-choice{height:72px}
+ #partner-info{margin-block:6px}
+}
+
+@media (max-width:799px) and (min-height:511px), (max-aspect-ratio:119/100) and (min-width:800px){
+ html[data-poke-theme] .starter-screen.pj-intro {
+  background-position:center,50% clamp(-385px,calc(61dvh - 73vw - 145px),0px)!important
+ }
+}
+@media (max-width:469px) and (max-height:620px), (min-width:470px) and (max-width:519px) and (min-height:511px) and (max-height:620px) {
+ .pj-intro .entry-sky p {display:none}
+ html[data-poke-theme] .pj-intro h1 {font-size:min(17vw,60px)}
+ html[data-poke-theme] .starter-screen.pj-intro{
+  background-position:center,50% calc(39dvh - 84vw)!important
  }
 }
 
@@ -622,7 +636,9 @@ html[data-poke-theme] .pj-intro [data-action="confirmStarter"]{
  color:var(--ui-ink);background:var(--ui-panel);font:650 15px/1.42 var(--ui-font);
  border:2px solid var(--ui-line);border-radius:14px;box-shadow:0 4px 0 #081426,0 12px 35px #07132175;
 }
-#modal-root :is([data-dialog="pc"],[data-dialog="profile"],[data-dialog="shop"],[data-dialog="pcpick"]){width:min(730px,100%)}
+#modal-root [data-dialog="pcpick"]{width:min(730px,100%)}
+#modal-root :is([data-dialog="profile"],[data-dialog="shop"],[data-dialog="dex"]){width:min(100%,clamp(768px,68vw,960px))}
+#modal-root [data-dialog="pc"]{width:min(100%,clamp(730px,74vw,1080px))}
 #modal-root .modal-head{
  display:flex;flex:0 0 auto;align-items:center;justify-content:space-between;gap:8px;
  background:var(--ui-raised);border-bottom:1px solid var(--ui-line);margin:0;padding:5px 8px 5px 18px;
@@ -676,6 +692,11 @@ html[data-poke-theme] .storage-recovery button.primary{
 #modal-root .settings-row .appearance button{padding-inline:9px!important}
 #modal-root .settings-danger{border:0}
 #modal-root .settings-danger b,#modal-root .settings-danger button{color:var(--ui-coral-text)!important}
+#offline-progress:not([hidden]){
+ display:flex;gap:10px;align-items:center;padding:6px 0;
+ font-size:12px;font-weight:800;color:var(--ui-muted)
+}
+#offline-progress progress{min-width:40px;flex:1;height:12px;accent-color:var(--ui-mint)}
 #offline-status .chip{
  display:block;max-width:48%;white-space:normal;flex-shrink:0;text-align:center;
  background:var(--ui-deep);color:var(--ui-ink);font-weight:900;
@@ -684,25 +705,25 @@ html[data-poke-theme] .storage-recovery button.primary{
 #offline-status[data-state="ready"] .chip{color:var(--ui-mint-text)}
 #offline-status:is([data-state="failed"],[data-state="pending-error"]) .chip{color:var(--ui-coral-text)}
 #offline-status[data-state="waiting"] .chip{color:var(--ui-gold-text)}
-#modal-root .import-label{position:relative;overflow:hidden;text-align:center}
+#modal-root .settings-row .import-label{position:relative;overflow:hidden;text-align:center;min-height:46px}
 #import-save{
  display:block!important;position:absolute;inset:0;width:100%;height:100%;opacity:0;
  cursor:pointer;padding:0;border:none;clip-path:none;
 }
 #modal-root .footer-note{margin:4px 0 0;text-align:center;color:var(--ui-muted);font:700 12px/1.4 var(--ui-font)}
-#modal-root details{padding-block:3px;border-bottom:1px solid var(--ui-line)}
-#modal-root summary{
+#modal-root :is(.help-text details,details.credits){padding-block:3px;border-bottom:1px solid var(--ui-line)}
+#modal-root :is(.help-text,.credits) summary{
  display:flex;align-items:center;gap:10px;min-height:46px;cursor:pointer;list-style:none;
  padding:5px 3px;color:var(--ui-ink);font-size:15px;font-weight:900;
 }
-#modal-root summary::-webkit-details-marker{display:none}
-#modal-root summary:after{
+#modal-root :is(.help-text,.credits) summary::-webkit-details-marker{display:none}
+#modal-root :is(.help-text,.credits) summary:after{
  content:'';display:inline-block;width:8px;height:8px;flex:none;margin:0 6px 3px auto;
  border-right:2px solid var(--ui-mint-text);border-bottom:2px solid var(--ui-mint-text);transform:rotate(45deg);
 }
-#modal-root details[open] summary:after{transform:rotate(-135deg)}
-#modal-root details[open] summary{color:var(--ui-mint-text)}
-#modal-root details p,.modal-body .help-text p{font-size:15px;line-height:1.5;margin:0 3px 12px;color:var(--ui-muted)}
+#modal-root :is(.help-text details,details.credits)[open] summary:after{transform:rotate(-135deg)}
+#modal-root :is(.help-text details,details.credits)[open] summary{color:var(--ui-mint-text)}
+#modal-root :is(.help-text details,details.credits) p,.modal-body .help-text p{font-size:15px;line-height:1.5;margin:0 3px 12px;color:var(--ui-muted)}
 #modal-root .guide-cover,.trainer-pass .pass-landscape{
  position:relative;display:flex;flex-direction:column;justify-content:center;gap:6px;overflow:hidden;
  border:1px solid var(--ui-line);border-radius:8px;padding:16px;min-height:115px;
@@ -801,10 +822,25 @@ html[data-poke-theme] #toast{
  position:absolute;inset:0;pointer-events:none;background-position:center;background-repeat:no-repeat;
  background-size:cover;image-rendering:pixelated
 }
-.pj-map-art {background-image:var(--pj-map-art,none)}
+.pj-map-art {background-image:var(--pj-route-solo-art,none);background-position:50% 46%;overflow:hidden}
+.pj-route[data-scene="hall"] .pj-map-art {background-image:var(--pj-battle-art)}
+/* Anchor the marker to the illustration, then pan it into the usable space.
+   The image scales uniformly. The panel itself can have any aspect ratio. */
+.pj-map-region {
+ --map-w:max(100cqw,79.91cqh);--map-h:max(100cqh,125.14cqw);
+ display:var(--pj-region,block);position:absolute;width:var(--map-w);height:var(--map-h);
+ left:clamp(calc(100cqw - var(--map-w)),calc(50cqw - var(--map-w) * var(--mx) / 100),0px);
+ top:clamp(calc(100cqh - var(--map-h)),calc(41cqh - var(--map-h) * var(--my) / 100),0px);
+ background:var(--pj-map-art) center / cover no-repeat
+}
+.pj-marker {
+ display:block;position:absolute;left:calc(1% * var(--mx));top:calc(1% * var(--my));
+ width:16px;height:16px;transform:translate(-50%,-50%);border-radius:50%;
+ background:#ffdd5a;border:3px solid #14263a;
+ box-shadow:0 0 0 2px #fff7d4,0 0 0 5px #14263ab8,0 0 0 9px #ffdf654f
+}
 .pj-scene-art {background-image:var(--pj-battle-art,none)}
-.pj-route .pj-map-image::after {background:linear-gradient(180deg,#0a19282b,transparent 38%,#0a19284a)}
-.pj-route .pj-path-board {inset:0 0 18px}
+.pj-route .pj-map-image::after {background:linear-gradient(180deg,#0a192824,transparent 27%,transparent max(48%,100% - 135px),#06162873 max(72%,100% - 84px),#07182db3)}
 .pj-route .pj-path-links {stroke:#fff4cf;stroke-width:4;stroke-dasharray:5 8;filter:drop-shadow(0 2px #071321b8)}
 .pj-route .pj-path-links .done {stroke:#96f8cc;stroke-dasharray:none}
 .pj-route .pj-map-node {
@@ -845,14 +881,12 @@ html[data-poke-theme] #toast{
 .pj-route .pj-hall>div {max-width:100%}
 .pj-route .pj-hall img {width:min(16cqw,60cqh,96px)}
 @container journey-map (max-height:150px) {
- .pj-route .pj-path-board {inset:0}
- .pj-route .pj-map-node {width:clamp(27px,38cqh,39px);font-size:16px}
  .pj-route .pj-hall img {width:min(16cqw,53cqh,84px)}
  .pj-route .pj-hall b {font-size:20px}
  .pj-route .pj-hall span,.pj-journey-layout .pj-route .pj-map-legend {display:none}
 }
 @container journey-map (max-height:112px) {
- .pj-route .pj-map-node.current::after,.pj-route .pj-hall span {display:none}
+ .pj-route .pj-hall span {display:none}
 }
 @container journey-map (max-width:465px) {
  .pj-journey-layout .pj-route .pj-map-legend {gap:8px;padding:6px 7px;font-size:11px}
@@ -861,8 +895,6 @@ html[data-poke-theme] #toast{
  .pj-route .pj-path-links {stroke-width:3;stroke-dasharray:4 6}
 }
 @container journey-map (min-height:245px) and (max-width:900px) {
- .pj-route .pj-field-partner {display:flex}
- .pj-route .pj-path-board {inset:58px 0 26px}
  .pj-route .pj-hall img {width:min(28cqw,30cqh,110px)}
  .pj-route .pj-hall>div {max-width:92%}
 }
@@ -929,64 +961,65 @@ html[data-poke-theme] #toast{
 .pj-stage.pj-scene .battle-card .hp-fill.low {background:var(--j-coral)}
 .pj-stage.pj-scene .battle-card .cd-track {height:4px}
 .pj-stage.pj-scene .battle-card .cd-fill {background:var(--j-gold)}
-.pj-journey-layout .pj-main .pj-stage.pj-scene .pj-trainer-wrap {
- left:5%!important;bottom:5%!important;transform:none;width:min(16cqw,128px)!important
+/* O piso fica na faixa inferior. O espaço do HUD sempre vem da altura do campo. */
+.pj-scene :is(.pj-trainer-wrap,.combat-sprite) {
+ --hud:66px;
+ --ground:min(6cqh,36px);
+ --room:calc(100cqh - var(--hud) - var(--ground));
+ bottom:var(--ground);pointer-events:none
 }
-.pj-journey-layout .pj-main .pj-stage.pj-scene .pj-trainer {
- display:block;object-fit:contain;object-position:center bottom;height:min(158px,24cqw,100cqh - 72px)!important;
+.pj-phase-battle .pj-scene :is(.pj-trainer-wrap,.combat-sprite) {--hud:106px}
+.pj-scene .pj-trainer-wrap {
+ left:3%;width:min(16cqw,30cqh);height:min(26cqw,44cqh,var(--room))
+}
+.pj-scene .pj-trainer {
+ display:block;height:100%;object-fit:contain;object-position:center bottom;
  filter:drop-shadow(0 3px #0a1c3459);image-rendering:pixelated
 }
-.pj-journey-layout .pj-main .pj-stage.pj-scene .combat-sprite:is(.ally,.foe) {
- top:auto;transform:none;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 4px #07132166);
- height:min(42cqw,215px,100cqh - 72px)!important;width:min(42cqw,215px)!important;bottom:3%!important
+.pj-scene .combat-sprite {
+ --ground:2cqh;--size:min(30cqw,56cqh,var(--room));
+ width:var(--size);height:var(--size);object-fit:contain;image-rendering:pixelated;
+ filter:drop-shadow(0 4px #07132166)
 }
-.pj-journey-layout .pj-main .pj-stage.pj-scene .combat-sprite.ally {left:25%!important}
-.pj-journey-layout .pj-main .pj-stage.pj-scene .combat-sprite.foe {right:12%!important}
-.pj-journey-layout.pj-phase-battle .pj-main .pj-stage.pj-scene :is(.pj-trainer,.combat-sprite.ally,.combat-sprite.foe) {
- height:min(var(--j-size),100cqh - 130px)!important
-}
-.pj-scene .pj-trainer {--j-size:min(27cqw,140px)}
-@container journey-field (min-width:620px) and (min-height:210px) {
- .pj-journey-layout:not(.pj-phase-battle) .pj-main .pj-stage.pj-scene .combat-sprite.ally {
-  left:19%!important;object-position:bottom;height:min(100cqh - 78px,165px)!important;width:min(100cqh - 78px,165px)!important
- }
-}
-.pj-scene .combat-sprite {--j-size:min(42cqw,230px)}
+.pj-scene .combat-sprite.ally {left:calc(31% - var(--size)/2)}
+.pj-phase-battle .pj-scene .combat-sprite {--size:min(40cqw,61cqh,var(--room))}
+.pj-phase-battle .pj-scene .combat-sprite.ally {left:calc(35% - var(--size)/2)}
+.pj-scene .combat-sprite.foe {right:calc(22% - var(--size)/2);--ground:10cqh}
 .pj-scene .pj-party-line {
- display:flex;position:absolute;bottom:4%;right:6%;width:49%;justify-content:flex-end
+ position:absolute;right:2%;bottom:6%;display:flex;align-items:end;justify-content:flex-end;width:54%
 }
-.pj-scene .pj-party-line img {image-rendering:pixelated;width:min(9.8cqw,120px,100cqh - 72px);filter:drop-shadow(0 4px #07132166)}
+.pj-scene .pj-party-line img {
+ width:min(10.8cqw,29cqh,100cqh - 74px);height:auto;image-rendering:pixelated;filter:drop-shadow(0 4px #07132166)
+}
 @container journey-field (max-width:600px) {
  .pj-journey-layout.pj-phase-battle .pj-stage.pj-scene .battle-card {padding:7px!important}
  .pj-stage.pj-scene .battle-card .name-line {font-size:clamp(12px,3.8cqw,15px)}
  .pj-stage.pj-scene .battle-card .name-line span:last-child {font-size:11px}
- .pj-journey-layout .pj-main .pj-stage.pj-scene .combat-sprite.ally {left:14%!important}
- .pj-journey-layout .pj-main .pj-stage.pj-scene .combat-sprite.foe {right:1%!important;bottom:12%!important}
- .pj-journey-layout .pj-main .pj-stage.pj-scene .pj-trainer-wrap {left:2%!important;bottom:5%!important}
+ .pj-arena .pj-scene .pj-idle-status {padding:5px 7px;font-size:13px}
 }
-@container journey-field (max-height:235px) {
+@container journey-field (max-height:240px) {
+ .pj-phase-battle .pj-scene :is(.pj-trainer-wrap,.combat-sprite) {--hud:82px}
  .pj-journey-layout.pj-phase-battle .pj-stage.pj-scene .battle-card {top:5px!important;padding:5px 7px!important;gap:3px 5px}
  .pj-stage.pj-scene .battle-card .name-line {font-size:13px}
  .pj-stage.pj-scene .battle-card .type {font-size:9px;padding:2px 4px}
  .pj-stage.pj-scene .battle-card .details {font-size:11px}
- .pj-journey-layout.pj-phase-battle .pj-main .pj-stage.pj-scene :is(.pj-trainer,.combat-sprite.ally,.combat-sprite.foe) {
-  height:min(var(--j-size),100cqh - 92px)!important;bottom:4px!important
- }
+ .pj-arena .pj-scene .pj-idle-status {top:5px;padding:4px 6px;font-size:12px}
 }
-@container journey-field (min-height:124px) and (max-height:154px) {
+@container journey-field (max-height:155px) {
+ .pj-phase-battle .pj-scene :is(.pj-trainer-wrap,.combat-sprite) {--hud:69px;--ground:4px}
  .pj-journey-layout.pj-phase-battle .pj-stage.pj-scene .battle-card {top:4px!important;padding:3px 5px!important;gap:2px 4px}
  .pj-stage.pj-scene .battle-card .name-line {font-size:12px}
  .pj-stage.pj-scene .battle-card .type {padding:1px 4px}
  .pj-stage.pj-scene .battle-card .details {font-size:10px}
- .pj-journey-layout.pj-phase-battle .pj-main .pj-stage.pj-scene :is(.pj-trainer,.combat-sprite.ally,.combat-sprite.foe) {
-  height:min(var(--j-size),100cqh - 76px)!important
- }
 }
-@container journey-field (max-height:123.99px) {
+@container journey-field (max-width:323px) {
+ .pj-stage.pj-scene .battle-card .name-line {font-size:11px}
+ .pj-stage.pj-scene .battle-card .name-line span:last-child {font-size:10px}
+ .pj-stage.pj-scene .battle-card .type {font-size:9px;padding:1px 3px}
+}
+@container journey-field (max-height:117px) or (max-width:250px) {
  .pj-stage.pj-scene .battle-card .name-line+div {display:none}
- .pj-journey-layout.pj-phase-battle .pj-main .pj-stage.pj-scene :is(.pj-trainer,.combat-sprite.ally,.combat-sprite.foe) {
-  height:max(34px,min(var(--j-size),100cqh - 67px))!important
- }
+ .pj-phase-battle .pj-scene :is(.pj-trainer-wrap,.combat-sprite) {--hud:51px}
 }
 
 /* During combat these buttons stay mounted while names, HP and moves update. */
@@ -1066,111 +1099,260 @@ html[data-poke-theme] #toast{
 #modal-root .family-tip .row {display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
 #modal-root .family-tip .row button {white-space:normal;padding:6px!important;min-height:44px}
 
-@media (min-width:901px) {
- .pj-journey-layout.pj-phase-battle .pj-route {flex-basis:clamp(181px,31dvh,352px)!important}
- .pj-journey-layout.pj-phase-battle .pj-route .pj-map-footer {padding:8px 12px!important}
- .pj-journey-layout .pj-main .pj-battle-actions .journey-controls>button {min-width:99px}
- .pj-journey-layout .pj-main .pj-battle-actions .moves-row {display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+/* Jornada. A área útil é a que resta entre as barras e os recortes. */
+.pj-journey-layout {
+ width:100%;container:journey-window / size;
+ grid-template-columns:clamp(198px,17.6vw,338px) minmax(0,1fr);
 }
-@media (min-width:901px) and (min-height:611px) {
- .pj-journey-layout:not(.pj-phase-battle) .pj-main .pj-arena {
-  display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr) auto
+.pj-journey-layout .pj-main {
+ display:grid;grid-template-columns:minmax(275px,35%) minmax(0,1fr);grid-template-rows:minmax(0,1fr);
+ gap:clamp(7px,1cqw,16px)
+}
+.pj-journey-layout .pj-route {container:journey-route / size}
+.pj-journey-layout .pj-arena {
+ display:grid;container:journey-arena / inline-size;
+ grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr) auto auto
+}
+.pj-arena>.pj-arena-head {grid-area:1 / 1 / 2 / -1}
+.pj-arena>.pj-stage {grid-area:2 / 1 / 3 / -1}
+.pj-arena>.pj-arena-foot {grid-area:3 / 1 / 4 / -1}
+.pj-arena>.pj-battle-actions {grid-area:4 / 1 / 5 / -1;container:journey-actions / inline-size;flex-direction:column}
+.pj-journey-layout .pj-route-buttons button {flex:1;min-width:0}
+.pj-journey-layout .pj-arena-head>div {flex:1}
+.pj-journey-layout .pj-main .pj-arena-foot .battle-dialog button {max-width:42%}
+.pj-journey-layout .pj-main .pj-battle-actions .journey-controls {
+ display:grid;width:100%;gap:5px;grid-template-columns:minmax(70px,1fr) minmax(188px,2fr) minmax(78px,1fr)
+}
+.pj-journey-layout .pj-battle-actions .journey-controls .speed-group button {
+ min-width:44px;flex:1;padding-inline:3px!important
+}
+.pj-journey-layout .pj-main .moves-row {
+ width:100%;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);flex:none
+}
+.pj-journey-layout .pj-main .pj-quick-swap {width:100%}
+.pj-journey-layout .pj-main .pj-quick-swap button {min-width:44px;flex:1 1 0}
+.pj-quick-swap button img {width:clamp(36px,9cqw,66px);height:clamp(36px,9cqw,66px)}
+@container journey-window (min-height:760px) and (max-aspect-ratio:6/5) {
+ .pj-journey-layout .pj-main {
+  grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,.75fr) minmax(0,1.25fr)
  }
- .pj-journey-layout:not(.pj-phase-battle) .pj-arena :is(.pj-arena-head,.pj-stage) {grid-column:1 / -1}
- .pj-journey-layout:not(.pj-phase-battle) .pj-arena .pj-battle-actions {background:var(--j-deep)}
 }
-@media (min-width:901px) and (max-width:1240px) {
- .pj-journey-layout {--j-target:40px}
- .pj-journey-layout .pj-main .pj-battle-actions .journey-controls>button {min-width:72px}
- .pj-journey-layout .pj-battle-actions .journey-controls .pj-icon {display:none}
- .pj-journey-layout .pj-main .pj-battle-actions {gap:6px;padding-inline:7px}
- .pj-journey-layout .pj-main .pj-battle-actions .journey-controls {gap:4px}
- .pj-journey-layout .pj-main .pj-battle-actions .moves-row {gap:4px}
- .pj-journey-layout .pj-main .moves-row .move-pill {padding:5px!important}
- .pj-journey-layout .pj-main .pj-arena-foot .battle-dialog p {font-size:13px}
- .pj-journey-layout .pj-main .pj-arena-foot .battle-dialog button {padding-inline:7px!important}
+@container journey-window (max-height:445px) {
+ .pj-journey-layout.pj-phase-battle .pj-main {grid-template-columns:minmax(0,1fr)}
+ .pj-journey-layout.pj-phase-battle .pj-route {display:none}
+ .pj-journey-layout:not(.pj-phase-battle) .pj-arena .pj-arena-head {display:none}
 }
-@media (min-width:901px) and (max-height:730px) {
- .pj-journey-layout {--j-target:38px}
- .pj-journey-layout .pj-route .pj-map-head {min-height:40px!important;padding:4px 10px!important}
- .pj-route .pj-route-name b {font-size:23px}
- .pj-journey-layout .pj-main .pj-arena-head {min-height:34px;height:34px}
- .pj-journey-layout .pj-main .pj-battle-actions {padding-block:5px 7px}
- .pj-journey-layout .pj-main .pj-arena-foot {padding-block:4px!important}
+@container journey-window (min-width:785px) and (max-height:445px) {
+ .pj-journey-layout.pj-phase-battle .pj-arena {grid-template-columns:minmax(0,1fr) clamp(288px,31%,418px)}
+ .pj-journey-layout.pj-phase-battle .pj-arena>:is(.pj-arena-head,.pj-stage,.pj-arena-foot) {grid-column:1}
+ .pj-journey-layout.pj-phase-battle .pj-arena>.pj-battle-actions {grid-area:1 / 2 / -1 / 3;justify-content:center}
 }
-@media (max-width:900px), (max-width:1024px) and (max-height:500px) and (orientation:landscape) and (pointer:coarse) {
+
+/* O resumo acompanha a altura da janela. A equipe permanece inteira, inclusive em janelas baixas. */
+.pj-journey-layout .pj-left .pj-members .pj-party-member {height:clamp(54px,11cqh,104px)}
+.pj-journey-layout .pj-left .pj-party-empty {height:clamp(44px,9cqh,86px)}
+@container journey-window (min-width:1460px) {
+ .pj-journey-layout .pj-left .pj-party-sprite {width:clamp(66px,4.5cqw,86px)}
+ .pj-journey-layout .pj-left .pj-party-name {font-size:16px}
+ .pj-journey-layout .pj-left .pj-party-hp {font-size:14px}
+}
+@container journey-window (max-height:610px) {
+ .pj-journey-layout .pj-left {gap:8px}
+ .pj-journey-layout .pj-left .pj-members {gap:3px;padding:0 5px 5px}
+ .pj-journey-layout .pj-left .pj-frame-title {padding-block:5px}
+ .pj-journey-layout .pj-left .pj-members .pj-party-member {height:clamp(44px,16cqh - 29px,62px);padding-block:2px!important}
+ .pj-journey-layout .pj-left .pj-party-empty {height:44px}
+ .pj-journey-layout .pj-left .pj-party-details {gap:2px}
+ .pj-journey-layout .pj-left .pj-collection p {font-size:12px;margin-block:3px 0}
+}
+@container journey-window (max-height:473px) {
+ .pj-journey-layout .pj-left .pj-collection {padding-block:0}
+ .pj-journey-layout .pj-left .pj-collection :is(.pj-progress,p) {display:none}
+ .pj-journey-layout .pj-left .pj-members .pj-party-member {height:clamp(44px,16cqh - 19px,56px)}
+}
+@container journey-window (max-height:395px) {
+ .pj-journey-layout .pj-left .pj-members {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .pj-journey-layout .pj-left .pj-members :is(.pj-party-member,.pj-party-empty) {
+  flex-direction:column;height:clamp(50px,32cqh - 38px,92px);gap:2px;padding:2px!important;text-align:center
+ }
+ .pj-journey-layout .pj-left .pj-party-sprite {flex:1;min-height:0;width:100%}
+ .pj-journey-layout .pj-left .pj-party-details {flex:none;width:100%}
+ .pj-journey-layout .pj-left .pj-party-name,.pj-journey-layout .pj-left .pj-party-hp {font-size:11px;justify-content:center}
+ .pj-journey-layout .pj-left .pj-party-life {height:4px}
+ .pj-journey-layout .pj-left .pj-party-name small {display:none}
+}
+
+@container journey-window (max-height:272px) {
+ .pj-journey-layout .pj-left .pj-collection .pj-frame-title {padding-block:3px}
+ .pj-journey-layout .pj-left .pj-collection .pj-frame-title span {font-size:19px}
+}
+/* A ficha não se repete no mapa se o campo estiver visível. */
+@container journey-route (max-width:640px) {
  .pj-journey-layout .pj-route .pj-map-head {padding:6px 9px!important}
  .pj-journey-layout .pj-route .pj-route-name {gap:5px}
- .pj-journey-layout .pj-route .pj-route-name b {font-size:26px!important}
+ .pj-journey-layout .pj-route .pj-route-name b {font-size:26px}
  .pj-journey-layout .pj-route .pj-route-name .pj-tree {font-size:17px}
  .pj-journey-layout .pj-route .pj-map-right {display:flex;gap:5px}
  .pj-journey-layout .pj-route .pj-map-footer {flex-direction:column;align-items:stretch;gap:8px;padding:9px 8px 11px!important}
  .pj-journey-layout .pj-route .pj-route-progress {flex:auto;width:100%}
- .pj-journey-layout .pj-route .pj-route-buttons button {padding:7px!important;min-height:46px}
- .pj-journey-layout .pj-main .pj-arena-foot .battle-dialog p {font-size:13px}
- .pj-journey-layout .pj-main .pj-arena-foot .battle-dialog button {padding-inline:8px!important;font-size:12px}
- .pj-journey-layout .pj-main .pj-arena-head {min-height:39px;padding:4px 9px}
- .pj-journey-layout .pj-main .pj-arena-head b {font-size:15px}
- .pj-journey-layout .pj-main .pj-battle-actions {padding:7px 8px 9px;gap:8px}
- .pj-journey-layout .pj-main .pj-battle-actions .journey-controls {gap:6px!important}
- .pj-journey-layout .pj-main .pj-battle-actions .journey-controls .speed-group {gap:6px}
- .pj-journey-layout .pj-main .pj-battle-actions .moves-row {grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
- .pj-journey-layout .pj-main .moves-row .move-pill {padding:5px!important}
- .pj-journey-layout .pj-main .move-pill b {font-size:12px}
- .pj-journey-layout .pj-main .move-pill .muted {display:block}
+ .pj-journey-layout .pj-route .pj-route-buttons button {padding:7px!important;white-space:normal}
 }
-@media (max-width:370px), (max-width:900px) and (max-height:700px) {
- .pj-journey-layout {--j-target:40px}
+@container journey-route (max-width:365px) or (max-height:325px) {
  .pj-journey-layout .pj-route .pj-map-head {min-height:43px!important;padding:4px 7px!important}
- .pj-journey-layout .pj-route .pj-route-name b {font-size:24px!important}
+ .pj-journey-layout .pj-route .pj-route-name b {font-size:23px}
  .pj-journey-layout .pj-route .pj-next-boss strong {font-size:13px}
  .pj-journey-layout .pj-route .pj-map-right>.pj-icon {display:none}
  .pj-journey-layout .pj-route .pj-map-footer {gap:6px;padding:6px 7px 9px!important}
- .pj-journey-layout .pj-route .pj-route-buttons button {font-size:13px;min-height:42px;padding:5px!important}
+ .pj-journey-layout .pj-route .pj-route-buttons button {font-size:13px;padding:5px!important}
  .pj-journey-layout .pj-route .pj-route-progress b {font-size:13px}
  .pj-journey-layout .pj-route .pj-route-progress span {font-size:11px}
- .pj-journey-layout .pj-main .pj-arena-head {min-height:33px}
- .pj-journey-layout .pj-main .pj-arena-foot {padding:4px 6px!important}
+}
+@container journey-route (max-height:275px) {
+ .pj-journey-layout .pj-route .pj-map-head {min-height:30px!important;padding:2px 7px!important}
+ .pj-journey-layout .pj-route .pj-route-name small,.pj-journey-layout .pj-route .pj-next-boss span {display:none}
+ .pj-journey-layout .pj-route .pj-route-name b {font-size:21px;white-space:nowrap}
+ .pj-journey-layout .pj-route .pj-map-footer {padding:4px 7px 6px!important;gap:4px}
+ .pj-journey-layout .pj-route .pj-route-progress .pj-progress {display:none}
+}
+
+/* O número de linhas dos comandos depende da própria área de ação. */
+@container journey-arena (max-width:740px) {
+ .pj-journey-layout .pj-main .pj-arena-head {min-height:36px;height:auto;padding:5px 9px}
+ .pj-journey-layout .pj-main .pj-arena-head b {font-size:15px}
+ .pj-journey-layout .pj-main .pj-arena-foot .battle-dialog p {font-size:13px}
+ .pj-journey-layout .pj-main .pj-arena-foot .battle-dialog button {padding-inline:8px!important;font-size:12px}
+ .pj-journey-layout .pj-main .pj-battle-actions {padding:7px 8px 9px;gap:7px}
+}
+@container journey-arena (max-width:490px) {
+ .pj-journey-layout .pj-main .pj-arena-head .pj-eyebrow {display:none}
+ .pj-journey-layout .pj-main .pj-arena-foot {padding:5px 7px!important}
  .pj-journey-layout .pj-main .pj-arena-foot .battle-dialog p {font-size:12px}
- .pj-journey-layout .pj-main .pj-arena-foot .battle-dialog button {max-width:38%;padding-inline:5px!important;white-space:normal}
- .pj-journey-layout .pj-main .pj-battle-actions {padding:5px 5px 7px;gap:6px}
- .pj-journey-layout .pj-main .pj-battle-actions .journey-controls {gap:5px!important}
- .pj-journey-layout .pj-main .pj-battle-actions .moves-row {grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
- .pj-journey-layout .pj-main .moves-row .move-pill {padding:4px!important}
- .pj-journey-layout .pj-main .move-pill b {font-size:11px}
- .pj-journey-layout .pj-main .move-pill div {font-size:10px}
- .pj-journey-layout .pj-main .pj-quick-swap button {min-height:44px}
- .pj-quick-swap button img {width:30px;height:30px}
+ .pj-journey-layout .pj-main .pj-arena-foot .battle-dialog button {padding-inline:5px!important;white-space:normal}
+}
+@container journey-arena (min-width:720px) {
+ .pj-journey-layout:not(.pj-phase-battle) .pj-arena>.pj-arena-foot {grid-column:1}
+ .pj-journey-layout:not(.pj-phase-battle) .pj-arena>.pj-battle-actions {
+  grid-area:3 / 2 / 4 / 3;width:clamp(372px,44cqw,495px);background:var(--j-deep)
+ }
+}
+@container journey-actions (max-width:420px) {
+ .pj-journey-layout .pj-main .pj-battle-actions .journey-controls button {padding:4px 2px!important;gap:3px;font-size:12px}
+ .pj-journey-layout .pj-main .pj-battle-actions .moves-row {gap:4px}
+ .pj-journey-layout .pj-main .moves-row .move-pill {padding:5px!important}
+ .pj-journey-layout .pj-main .move-pill b {font-size:12px}
+ .pj-journey-layout .pj-main .move-pill .muted {display:block}
+ .pj-journey-layout .pj-main .pj-quick-swap {gap:3px}
  .pj-journey-layout .pj-main .pj-quick-swap span {font-size:10px}
 }
-@media (max-width:900px) and (orientation:landscape) and (max-height:500px), (max-width:1024px) and (max-height:500px) and (orientation:landscape) and (pointer:coarse) {
- .pj-journey-layout {--j-target:38px}
- .pj-journey-layout:not(.pj-phase-battle) .pj-main .pj-map-head {min-height:32px!important;padding:2px 7px!important}
- .pj-journey-layout .pj-route .pj-route-name small,.pj-journey-layout .pj-route .pj-next-boss span {display:none}
- .pj-journey-layout .pj-route .pj-route-name b {font-size:21px!important;white-space:nowrap}
- .pj-journey-layout .pj-route .pj-next-boss strong {font-size:13px}
- .pj-journey-layout .pj-route .pj-map-footer {padding:5px 7px 7px!important;gap:5px}
- .pj-journey-layout .pj-route .pj-route-progress .pj-progress {display:none}
- .pj-journey-layout .pj-route .pj-route-buttons button {min-height:38px}
- .pj-journey-layout:not(.pj-phase-battle) .pj-main .pj-arena .battle-dialog button {width:100%;max-width:100%}
- .pj-journey-layout .pj-main .pj-arena-foot .battle-dialog p {font-size:11px}
- .pj-journey-layout .pj-main .pj-arena-head {min-height:30px}
- .pj-journey-layout .pj-main .pj-battle-actions {padding:5px 5px 7px;gap:5px}
- .pj-journey-layout .pj-main .pj-battle-actions .journey-controls button {padding:4px!important;font-size:12px}
- .pj-journey-layout .pj-main .pj-quick-swap {gap:3px}
- .pj-journey-layout .pj-main .pj-quick-swap span {font-size:9px;letter-spacing:-.3px}
+@container journey-actions (max-width:348px) {
+ .pj-journey-layout .pj-main .pj-battle-actions .journey-controls {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .pj-journey-layout .pj-main .pj-battle-actions .speed-group {grid-row:2;grid-column:1 / -1}
  .pj-journey-layout .pj-main .moves-row .move-pill {padding:4px!important}
  .pj-journey-layout .pj-main .move-pill b {font-size:11px}
  .pj-journey-layout .pj-main .move-pill div {font-size:10px}
- .pj-journey-layout .pj-main .pj-battle-actions .moves-row {grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}
 }
-@media (max-width:740px) and (orientation:landscape) and (max-height:360px) {
- .pj-journey-layout.pj-phase-battle .pj-main .pj-battle-actions {gap:3px;padding:2px 5px}
- .pj-journey-layout.pj-phase-battle .pj-main .pj-battle-actions .journey-controls {gap:3px!important}
- .pj-journey-layout.pj-phase-battle .pj-main .pj-quick-swap button {min-height:40px}
- .pj-journey-layout .pj-quick-swap button img {height:26px}
- .pj-journey-layout .pj-main .moves-row .move-pill {gap:1px;padding:3px!important}
- .pj-journey-layout .pj-main .move-pill div {line-height:1.05}
+@container journey-actions (max-width:225px) or ((min-width:348.01px) and (max-width:356px)) {
+ .pj-journey-layout .pj-main .pj-battle-actions .journey-controls .pj-icon {display:none}
+}
+@media(min-width:901px) {
+ .pj-journey-layout.pj-phase-battle .pj-main .pj-battle-actions {
+  display:grid;align-content:center;grid-template-columns:repeat(auto-fit,minmax(min(100%,374px),1fr))
+ }
+}
+@media(max-width:900px),(max-width:1024px) and (max-height:500px) and (orientation:landscape) and (pointer:coarse){
+ .pj-journey-layout .pj-main {grid-template-columns:minmax(0,1fr)}
+ .pj-journey-layout.pj-phase-battle .pj-route {display:none}
+ .pj-journey-layout.pj-phase-battle .pj-main {grid-template-rows:minmax(0,1fr)}
+ .pj-journey-layout .pj-quick-swap {display:flex}
+ .pj-journey-layout .pj-quick-swap button {display:flex;flex-direction:column;align-items:center;justify-content:center}
+ .pj-journey-layout .pj-quick-swap span {white-space:nowrap}
+ .pj-journey-layout .pj-quick-swap .active {opacity:1}
+ @container journey-window (max-width:664px) or (max-height:505px) {
+  .pj-journey-layout:not(.pj-phase-battle) .pj-main {grid-template-rows:minmax(0,1fr) auto}
+  .pj-journey-layout:not(.pj-phase-battle) .pj-route {--pj-route-solo-art:var(--pj-battle-art);--journey-partner:flex;--journey-label:none;--pj-region:none}
+  .pj-journey-layout:not(.pj-phase-battle) .pj-arena {display:flex;justify-content:center}
+  .pj-journey-layout:not(.pj-phase-battle) .pj-arena>.pj-battle-actions {width:100%}
+  .pj-journey-layout:not(.pj-phase-battle) .pj-arena :is(.pj-stage,.pj-arena-head) {display:none}
+ }
+ @container journey-window (min-width:664.01px) and (min-height:505.01px) {
+  .pj-journey-layout:not(.pj-phase-battle) .pj-main {grid-template-columns:minmax(275px,37%) minmax(0,1fr)}
+ }
+ @container journey-window (min-width:664.01px) and (min-height:760px) and (max-aspect-ratio:6/5) {
+  .pj-journey-layout:not(.pj-phase-battle) .pj-main {
+   grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,.8fr) minmax(0,1.2fr)
+  }
+ }
+ @container journey-window (min-width:450px) and (max-height:460px) {
+  .pj-journey-layout:not(.pj-phase-battle) .pj-main {grid-template-columns:minmax(0,1fr) max(210px,32%);grid-template-rows:minmax(0,1fr)}
+  .pj-journey-layout:not(.pj-phase-battle) .pj-main .battle-dialog {flex-direction:column;gap:4px}
+  .pj-journey-layout:not(.pj-phase-battle) .pj-main .pj-arena .battle-dialog button {width:100%;max-width:100%}
+  .pj-journey-layout.pj-phase-battle .pj-arena {grid-template-columns:minmax(0,1fr) clamp(292px,32%,380px)}
+  .pj-journey-layout.pj-phase-battle .pj-arena>:is(.pj-arena-head,.pj-stage,.pj-arena-foot) {grid-column:1}
+  .pj-journey-layout.pj-phase-battle .pj-arena>.pj-battle-actions {grid-area:1 / 2 / -1 / 3;justify-content:center;padding-inline:6px}
+ }
+}
+@container journey-window (max-height:478px) {
+ .pj-journey-layout .pj-main .pj-arena-head {min-height:32px;height:auto;padding:3px 7px}
+ .pj-journey-layout .pj-main .pj-arena-head b {font-size:14px}
+ .pj-journey-layout .pj-main .pj-arena-foot {padding:4px 6px!important}
+ .pj-journey-layout .pj-main .pj-battle-actions {padding:5px 6px 7px;gap:5px}
+ .pj-journey-layout .pj-main .pj-quick-swap button {min-height:44px}
+ .pj-journey-layout .pj-main .pj-quick-swap img {height:28px;width:31px}
+ .pj-journey-layout .pj-main .moves-row .move-pill {padding:4px!important}
+ .pj-journey-layout .pj-main .move-pill .muted {display:inline}
+}
+@container journey-window (max-height:325px) {
+ .pj-journey-layout .pj-main .pj-arena-foot .battle-dialog p {font-size:11px}
+ .pj-journey-layout .pj-main .pj-battle-actions {padding:4px 5px;gap:4px}
+ .pj-journey-layout .pj-main .pj-battle-actions .journey-controls {gap:4px}
+ .pj-journey-layout .pj-main .pj-arena-foot .battle-dialog button {padding:3px 5px!important;font-size:11px}
+ .pj-journey-layout .pj-main .moves-row .move-pill {gap:2px;padding:3px!important}
+ .pj-journey-layout .pj-main .move-pill div {line-height:1.12}
+}
+
+/* Em paisagem muito estreita, as seis trocas ocupam toda a largura sob o campo. */
+@container journey-window (min-width:450px) and (max-width:545px) and (max-height:460px) {
+ .pj-journey-layout.pj-phase-battle .pj-main .pj-arena {
+  grid-template-columns:minmax(0,1fr) 206px;grid-template-rows:22px minmax(0,1fr) 44px auto;gap:2px
+ }
+ .pj-journey-layout.pj-phase-battle .pj-main .pj-arena-head {grid-area:1 / 2;min-height:22px;padding:1px 4px}
+ .pj-journey-layout.pj-phase-battle .pj-main .pj-eyebrow {display:none}
+ .pj-journey-layout.pj-phase-battle .pj-main .pj-stage {grid-area:1 / 1 / 3 / 2}
+ .pj-journey-layout.pj-phase-battle .pj-main .pj-arena-foot {grid-area:3 / 1;padding:0 4px!important}
+ .pj-journey-layout.pj-phase-battle .pj-main .battle-dialog p {line-height:1.25;max-height:44px;overflow:auto}
+ .pj-journey-layout.pj-phase-battle .pj-main .pj-battle-actions {display:contents}
+ .pj-journey-layout.pj-phase-battle .pj-main .pj-battle-actions .journey-controls {
+  grid-area:2 / 2;align-self:center;grid-template-columns:1fr 1fr;gap:2px;padding-inline:2px
+ }
+ .pj-journey-layout.pj-phase-battle .pj-main .pj-battle-actions .journey-controls .speed-group {grid-area:2 / 1 / 3 / 3}
+ .pj-journey-layout.pj-phase-battle .pj-main .pj-battle-actions .journey-controls button {font-size:12px;padding:3px!important}
+ .pj-journey-layout.pj-phase-battle .pj-main .pj-battle-actions .moves-row {grid-area:3 / 2;gap:2px;padding-inline:2px}
+ .pj-journey-layout.pj-phase-battle .pj-main .move-pill b {font-size:11px}
+ .pj-journey-layout.pj-phase-battle .pj-main .move-pill div:nth-child(2) {font-size:0}
+ .pj-journey-layout.pj-phase-battle .pj-main .move-pill .muted {font-size:11px}
+ .pj-journey-layout.pj-phase-battle .pj-main .pj-quick-swap {grid-area:4 / 1 / 5 / 3;gap:3px}
+ .pj-journey-layout.pj-phase-battle .pj-main .pj-quick-swap button {height:44px}
+ .pj-journey-layout.pj-phase-battle .pj-main .pj-quick-swap img {height:26px}
+}
+@container journey-window (min-width:450px) and (max-width:545px) and (min-height:254px) and (max-height:460px) {
+ .pj-journey-layout.pj-phase-battle .pj-main .pj-arena {grid-template-rows:30px minmax(0,1fr) 63px auto}
+ .pj-journey-layout.pj-phase-battle .pj-main .move-pill div:nth-child(2) {font-size:10px}
+ .pj-journey-layout.pj-phase-battle .pj-main .move-pill .muted {display:block}
+}
+@container journey-window (max-width:449.99px) and (max-height:414px) {
+ .pj-journey-layout .pj-main .pj-battle-actions .journey-controls {
+  grid-template-columns:48px minmax(182px,1fr) 54px;gap:3px
+ }
+ .pj-journey-layout .pj-main .pj-battle-actions .journey-controls .speed-group {grid-area:auto;gap:2px}
+ .pj-journey-layout .pj-main .pj-battle-actions .journey-controls>button {padding:0!important;font-size:10.5px}
+ .pj-journey-layout .pj-main .pj-battle-actions .journey-controls .pj-icon {display:none}
+}
+@container journey-window (min-width:785px) and (min-height:335px) and (max-height:445px) {
+ .pj-journey-layout.pj-phase-battle .pj-main .moves-row {grid-auto-flow:row}
+ .pj-journey-layout.pj-phase-battle .pj-main .moves-row .move-pill {padding:7px 10px!important}
+ .pj-journey-layout.pj-phase-battle .pj-main .moves-row .move-pill b {font-size:13px}
+ .pj-journey-layout.pj-phase-battle .pj-main .moves-row .move-pill div {font-size:12px}
+ .pj-journey-layout.pj-phase-battle .pj-main .moves-row .muted {display:inline}
 }
 @media (max-height:440px) {
  .pj-journey-layout .pj-capture-result {
@@ -1308,7 +1490,7 @@ html[data-poke-theme] .tm-search input:focus-visible{outline:none!important;box-
 }
 .tm-search input::placeholder{color:var(--tm-muted);opacity:1}
 .tm-search span{font:700 12px var(--tm-font);color:var(--tm-mint)}
-.tm-surface .tm-roster .cards-grid:not(.tm-slots){display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100px,100%),1fr));gap:8px}
+.tm-surface .tm-roster .cards-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100px,100%),1fr));gap:8px}
 :is(.pj-main,#modal-root) .tm-surface .tm-tile{
  position:relative;display:grid;justify-items:center;align-content:start;min-width:0;padding:4px 3px 8px;gap:4px;
  border:1px solid var(--tm-line);border-top:3px solid color-mix(in srgb,var(--tm-accent) 80%,var(--tm-line));
@@ -1322,6 +1504,9 @@ html[data-poke-theme] .tm-search input:focus-visible{outline:none!important;box-
 .tm-roster .tm-tile .tm-element{font:600 11px/1.15 var(--ui-font,system-ui,sans-serif);color:var(--tm-muted)}
 .tm-roster .tm-tile .tm-life{width:88%;margin:3px auto}
 .tm-surface .tm-roster .cards-grid.tm-slots{grid-template-columns:repeat(3,minmax(0,1fr))}
+@container (min-width:624px){
+ .tm-surface .tm-roster .cards-grid.tm-slots{grid-template-columns:repeat(6,minmax(0,1fr))}
+}
 .tm-pc-summary{
  display:flex;align-items:center;gap:7px;padding:9px 12px;background:var(--tm-panel);border-radius:7px;
  border-left:4px solid var(--tm-mint);margin-bottom:10px;color:var(--tm-ink);font-weight:750
@@ -1342,7 +1527,7 @@ html[data-poke-theme] .tm-search input:focus-visible{outline:none!important;box-
  .tm-level{font-size:11px}
 }
 @container (max-width:245px){
- .tm-surface .tm-roster .cards-grid:not(.tm-slots){grid-template-columns:repeat(2,minmax(0,1fr))}
+ .tm-surface .tm-roster .cards-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 /* Ficha. Recursos ligados a cada parceiro e à sua família. */
 .tm-sheet .tm-hero{
@@ -1545,6 +1730,7 @@ html[data-poke-theme="light"] .tm-item-icon{color:color-mix(in srgb,var(--tm-acc
 }
 .pj-main .atlas-map .map-toolbar {
   display:flex;
+  flex-wrap:wrap;
   gap:8px 12px;
   align-items:center;
   margin:0 0 12px;
@@ -1564,7 +1750,7 @@ html[data-poke-theme="light"] .tm-item-icon{color:color-mix(in srgb,var(--tm-acc
   padding:6px;
 }
 .atlas-map .guide-links { flex:1 1 266px;max-width:385px }
-.pj-main .atlas-map .guide-links button { flex:1 1 auto;padding:5px }
+.pj-main .atlas-map .guide-links button { flex:1 1 auto;padding:5px;min-width:44px }
 .pj-main .atlas-map .guide-links button,.pj-main .atlas-map .route-entry button {
   color:var(--ui-ink);
   background:var(--ui-panel);
@@ -1582,7 +1768,7 @@ html[data-poke-theme="light"] .tm-item-icon{color:color-mix(in srgb,var(--tm-acc
   border-radius:6px;
   box-shadow:0 3px var(--ui-shadow);
   background-color:#203e53;
-  background-image:linear-gradient(90deg,#0c1d31f2 0%,#10233ad9 35%,#0d1c301f 82%),var(--pj-map-art,none);
+  background-image:linear-gradient(90deg,#0c1d31f2 0%,#10233adc 32%,#0d1c301f 72%),var(--pj-battle-art,none);
   background-size:cover;
   background-position:center;
   color:#fff6df;
@@ -1596,6 +1782,7 @@ html[data-poke-theme="light"] .tm-item-icon{color:color-mix(in srgb,var(--tm-acc
 }
 .atlas-map .atlas-medals {
   display:flex;
+  flex-wrap:wrap;
   gap:3px;
   align-items:center;
   margin:9px 0 0;
@@ -1687,9 +1874,7 @@ html[data-poke-theme="light"] .tm-item-icon{color:color-mix(in srgb,var(--tm-acc
 }
 .atlas-map .route-entry:first-of-type::before { top:50% }
 .atlas-map .route-entry:last-of-type::before { bottom:50% }
-.pj-main .atlas-map .route-entry .route-info { min-width:0 }
 .pj-main .atlas-map .route-entry .route-info b { font-size:14px;line-height:1.25;display:block }
-.pj-main .atlas-map .route-entry p { color:var(--ui-muted);margin:3px 0;font-size:12px;line-height:1.35 }
 .atlas-map .route-entry .atlas-state { font-size:10px }
 .pj-main .atlas-map .route-entry.locked {
   border-block-end:1px dashed color-mix(in srgb,var(--ui-line) 55%,transparent);
@@ -1723,7 +1908,7 @@ html[data-poke-theme="light"] .tm-item-icon{color:color-mix(in srgb,var(--tm-acc
 }
 
 /* Guide */
-.atlas-map .guide-list { grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr));gap:12px }
+.atlas-map .guide-list { grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr));gap:12px }
 .pj-main .atlas-map .guide-route {
   min-width:0;
   padding:13px;
@@ -1795,7 +1980,7 @@ html[data-poke-theme="light"] .tm-item-icon{color:color-mix(in srgb,var(--tm-acc
   .atlas-map .atlas-medals { margin-top:5px }
   .pj-main .atlas-training .map-toolbar { gap:6px }
   .pj-main .atlas-training .guide-route { padding:8px }
-  .pj-main .atlas-training :is(.guide-links,.map-mode) { flex:1 1 45%;gap:4px }
+  .pj-main .atlas-training :is(.guide-links,.map-mode) { flex:1 1 220px;gap:4px }
   .pj-main .atlas-training .map-mode button,.pj-main .atlas-training .guide-links button { font-size:12px;padding:5px 3px }
   .pj-main .atlas-training .map-mode .pj-icon { display:none }
 }
@@ -2000,7 +2185,12 @@ html[data-poke-theme="light"] .tm-item-icon{color:color-mix(in srgb,var(--tm-acc
 #modal-root .atlas-detail .atlas-specimen { width:min(100%,132px);aspect-ratio:1;justify-self:center }
 #modal-root .atlas-detail .atlas-types { justify-content:flex-start }
 #modal-root .atlas-detail .atlas-portrait p { font-size:14px;line-height:1.4;color:var(--ui-ink);margin:7px 0 }
-#modal-root .atlas-detail .dex-sources { display:grid;gap:7px;margin:0 }
+#modal-root .atlas-detail .dex-sources {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,332px),1fr));
+  gap:7px;
+  margin:0;
+}
 #modal-root .atlas-detail .dex-source {
   display:flex;
   align-items:center;
@@ -2071,25 +2261,8 @@ html[data-poke-theme="light"] .tm-item-icon{color:color-mix(in srgb,var(--tm-acc
 }
 
 /* Enquadramento, combate e controles em janelas compactas. */
-.pj-journey-layout .pj-main .pj-stage.pj-scene .pj-scene-art{background-position:50% 72%}
+.pj-journey-layout .pj-main .pj-stage.pj-scene .pj-scene-art{background-position:50% 50%}
 .pj-journey-layout .pj-route .pj-map-image{background-color:var(--ui-raised)}
-@media(min-width:901px) and (max-height:555px){
- .pj-journey-layout.pj-phase-battle .pj-route{display:none}
- .pj-journey-layout:not(.pj-phase-battle) .pj-main .pj-arena{flex:0 0 auto}
- .pj-journey-layout:not(.pj-phase-battle) .pj-main .pj-stage{display:none}
- .pj-journey-layout:not(.pj-phase-battle) .pj-main .pj-route{flex:1}
-}
-@media(max-width:900px) and (orientation:portrait){
- .pj-journey-layout{--j-target:44px}
- .pj-journey-layout .pj-route .pj-route-buttons button{min-height:44px}
-}
-@media(max-width:1024px) and (min-height:360px) and (max-height:500px) and (orientation:landscape){
- .pj-journey-layout{--j-target:44px}
-}
-
-@media(min-width:901px) and (min-height:501px){
- .pj-journey-layout .pj-battle-actions .speed-group button{min-width:44px;min-height:44px!important}
-}
 
 /* Emblemas e itens são recortes em CSS das quatro folhas locais. */
 .pj-token{
@@ -2109,5 +2282,267 @@ html[data-poke-theme="light"] .tm-item-icon{color:color-mix(in srgb,var(--tm-acc
  .atlas-map .atlas-medals .pj-token{width:13px;height:13px}
 }
 
-.atlas-map .route-entry .route-info{flex:1}
-.pj-route[data-scene="hall"],.atlas-focus[data-scene="hall"]{--pj-map-art:url('art/map-league.webp')}
+
+/* Manter a equipe e os itens em grupos completos conforme a largura disponível. */
+@container (min-width:514px) and (max-width:599px){
+ .pj-main .tm-squad .mobile-party-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .tm-squad .party-info .meta b{font-size:14px}
+ .tm-squad .tm-portrait{flex-basis:64px}
+}
+@container (min-width:910px) and (max-width:1819px){
+ .pj-main .tm-squad .mobile-party-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@container (min-width:1820px){
+ .pj-main .tm-squad .mobile-party-grid{grid-template-columns:repeat(6,minmax(0,1fr))}
+}
+@container (min-width:660px){
+ .tm-inventory :is(.tm-stones,section:last-child) .tm-items{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@container (min-width:1440px){
+ .tm-inventory .tm-stones .tm-items{grid-template-columns:repeat(6,minmax(0,1fr))}
+}
+/* A redução de altura com a busca em foco não deve tirá-la da tela. */
+.tm-roster .tm-search:focus-within,.pj-main .atlas-dex .dex-controls:focus-within{position:sticky;top:2px;z-index:2}
+@media (max-height:539px){
+ @container (max-width:30.99rem){
+  /* Com o teclado aberto, só a busca acompanha a rolagem. */
+  .pj-main .atlas-dex .dex-controls:has(#dex-search:focus){display:contents}
+  .atlas-dex .atlas-search:focus-within{position:sticky;top:2px;z-index:2;margin-block:4px 8px}
+  .atlas-dex .atlas-search:focus-within+.atlas-filters{margin-bottom:4px}
+  .pj-main .atlas-dex .cards-grid .pokemon-tile{scroll-margin-top:56px}
+ }
+}
+@media (min-height:500px){
+ .tm-roster .tm-search{position:sticky;top:2px;z-index:2}
+ .tm-roster .tm-search~.cards-grid button{scroll-margin-top:60px}
+}
+
+/* As ações da ficha seguem a ordem do teclado mesmo em telas amplas. */
+#modal-root [data-dialog="profile"] .modal-body{container:sheet-space / inline-size}
+@container sheet-space (min-width:660px){
+ .tm-sheet{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:12px}
+ .tm-sheet>*{grid-column:1/-1}
+ .tm-sheet .tm-hero:has(+.tm-actions){grid-column:span 2}
+ .tm-sheet .tm-hero+.tm-actions{grid-column:3;grid-template-columns:1fr}
+ .tm-sheet .tm-branches{grid-template-columns:repeat(auto-fit,minmax(30%,1fr))}
+ #modal-root .tm-sheet .tm-upgrade{
+  grid-column:auto;display:flex;flex-direction:column;justify-content:space-between;align-items:stretch;
+  padding:10px;background:var(--tm-deep);border:1px solid var(--tm-line);border-radius:8px
+ }
+ .tm-sheet .tm-title{margin-block:10px 6px}
+ .tm-sheet .tm-hero,.tm-sheet .tm-actions{margin-bottom:2px}
+ .tm-sheet .tm-stats{margin-top:0}
+}
+
+/* Em telas largas, duas colunas para as dez jornadas antes da Liga. */
+@container (min-width:82rem){
+ .atlas-map .route-list:not(.guide-list){grid-template-columns:repeat(4,minmax(0,1fr))}
+ .atlas-map .atlas-chapter:first-child{
+  display:grid;grid-column:span 2;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20px;
+  grid-auto-flow:column;grid-template-rows:auto repeat(5,auto);align-content:start
+ }
+ .atlas-map .atlas-chapter:first-child h3{grid-column:1/-1}
+ .atlas-map .atlas-chapter:first-child .route-entry:nth-of-type(5)::before{bottom:50%}
+ .atlas-map .atlas-chapter:first-child .route-entry:nth-of-type(6)::before{top:50%}
+}
+
+/* Usar a largura extra quando houver pouca altura no navegador. */
+@media (max-height:500px) and (orientation:landscape){
+ .atlas-map:not(.atlas-training){display:flex;flex-wrap:wrap;gap:6px 12px}
+ .pj-main .atlas-map:not(.atlas-training) .page-top{margin:0;flex:1 1 228px}
+ .atlas-map:not(.atlas-training) .page-top .eyebrow{display:none}
+ .pj-main .atlas-map:not(.atlas-training) .page-top h2{font-size:26px}
+ .pj-main .atlas-map:not(.atlas-training) .map-toolbar{margin:0;flex:1 1 236px;justify-content:end}
+ .atlas-map:not(.atlas-training) :is(.atlas-focus,.atlas-note,.route-list){flex:1 1 100%}
+ .atlas-map:not(.atlas-training) .atlas-note{margin:3px 0}
+ .atlas-map:not(.atlas-training) .atlas-focus h3{font-size:28px}
+ #app:is([data-tab="team"],[data-tab="bag"]) .page-top{margin-bottom:0}
+ #modal-root [data-dialog="pc"] .tm-pc{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+ #modal-root [data-dialog="pc"] .tm-pc-summary{flex:1 1 195px;margin:0;padding:6px 8px}
+ #modal-root .tm-pc p.tm-note{flex:1 1 224px;margin:0 0 6px}
+ #modal-root .tm-pc .tm-roster{flex:1 1 100%;min-width:0}
+ .tm-swap-in{min-height:62px;gap:8px;margin-bottom:6px}
+ .tm-swap-in img{width:62px;height:62px}
+ .tm-pc .tm-search{margin-bottom:8px}
+ .tm-roster .tm-tile img{height:55px}
+ @container (min-width:496px){
+  .tm-pc .tm-roster .cards-grid.tm-slots{grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
+  .tm-pc .tm-slots .tm-tile b{font-size:12px}
+  #modal-root .tm-pc .tm-slots .tm-tile{gap:2px}
+ }
+}
+
+/* Os marcadores registram encontros em sequência. O horizonte fica livre. */
+.pj-route .pj-view-label {
+ position:absolute;top:11px;left:50%;transform:translateX(-50%);z-index:2;
+ display:flex;align-items:center;gap:7px;text-align:center;max-width:95%;width:max-content;
+ font:800 13px/1.25 var(--ui-font);color:#fff9e8;
+ background:#0d2038ec;padding:7px 11px;border:1px solid #f7e9b967;
+ box-shadow:0 2px #0614278a;border-radius:5px
+}
+.pj-route .pj-view-label .pj-icon {color:#ffdc63}
+.pj-journey-layout .pj-route .pj-path-board {
+ inset:auto 0 40px;height:66px
+}
+@container journey-map (min-height:245px) {
+ .pj-journey-layout .pj-route .pj-field-partner {display:var(--journey-partner,none)}
+ .pj-journey-layout .pj-route .pj-view-label {display:var(--journey-label,flex)}
+}
+@container journey-map (max-height:275px) {
+ .pj-journey-layout .pj-route .pj-path-board {height:62px;bottom:40px}
+ .pj-route .pj-view-label {font-size:12px;top:6px;padding:4px 8px}
+}
+@container journey-map (max-height:210px) {
+ .pj-journey-layout .pj-route .pj-path-board {bottom:6px;height:62px}
+
+ .pj-journey-layout .pj-route .pj-map-legend {display:none}
+}
+@container journey-map (max-height:148px) {
+ .pj-route .pj-view-label {display:none}
+ .pj-journey-layout .pj-route .pj-path-board {bottom:3px;height:min(53px,91cqh)}
+ .pj-route .pj-map-node.current::after {display:none}
+ .pj-route .pj-map-node {width:clamp(23px,min(28cqh,9.3cqw),34px);font-size:15px}
+}
+@container journey-field (min-aspect-ratio:2/1) {
+ .pj-journey-layout .pj-main .pj-stage.pj-scene .pj-scene-art {background-position:50% 54%}
+}
+
+/* O roteiro é consultivo. Abrir a ficha nunca inicia uma jornada ou um treino. */
+.pj-main .atlas-map .route-entry .route-info {
+ flex:1;min-width:0;min-height:48px;display:block;padding:5px 3px;
+ color:inherit;text-align:left;background:none;border:0;border-radius:5px;
+ font-weight:700;white-space:normal;overflow-wrap:anywhere;box-shadow:none
+}
+.pj-main .atlas-map .route-entry .route-info:hover {background:color-mix(in srgb,var(--ui-ink) 7%,transparent)}
+.pj-main .atlas-map .route-info .route-boss {
+ display:block;color:var(--ui-muted);margin:3px 0;font-size:12px;line-height:1.35;font-weight:650
+}
+.atlas-map .route-entry .route-read {
+ display:inline-flex;align-items:center;gap:2px;vertical-align:middle;margin-left:5px;
+ font-size:12px;line-height:1.3;color:var(--ui-ink)
+}
+#modal-root [data-dialog="itinerary"] {width:min(100%,690px)}
+#modal-root [data-dialog="itinerary"] .modal-body {padding:clamp(8px,2vw,18px)}
+#modal-root .atlas-itinerary {container:atlas-book / inline-size}
+#modal-root .atlas-itinerary header {padding:6px 7px 14px}
+#modal-root .atlas-itinerary header b {font:400 clamp(26px,5cqw,34px)/1 var(--ui-display);color:var(--ui-gold-text)}
+#modal-root .atlas-itinerary header p {margin:6px 0 0;color:var(--ui-ink);line-height:1.45}
+.atlas-itinerary ol {list-style:none;display:grid;gap:9px;padding:2px;margin:0}
+.atlas-itinerary .atlas-stop {
+ background:var(--ui-raised);border-radius:8px;overflow:hidden;border:1px solid var(--ui-line);line-height:1.28
+}
+.atlas-itinerary .atlas-stop.connection {background:var(--ui-panel);border-style:dashed}
+.atlas-itinerary .atlas-stop[aria-current] {border-color:var(--ui-gold-text);box-shadow:0 0 0 1px var(--ui-gold-text)}
+.atlas-itinerary .atlas-stop img {display:block;min-width:0;align-self:stretch;width:100%;height:100%;min-height:0;aspect-ratio:16/9;object-fit:cover;image-rendering:pixelated}
+.atlas-itinerary .atlas-description {display:grid;gap:3px;padding:9px 0 10px;min-width:0;overflow-wrap:anywhere}
+.atlas-itinerary header span {font-size:13px;color:var(--ui-mint-text)}
+.atlas-itinerary .atlas-stop summary {
+ min-height:58px;display:grid;align-items:center;grid-template-columns:min(35%,185px) minmax(0,1fr) 26px;
+ gap:clamp(8px,2cqw,15px);list-style:none;cursor:pointer
+}
+.atlas-itinerary .atlas-stop summary::-webkit-details-marker {display:none}
+html[data-poke-theme] .atlas-itinerary .atlas-stop summary:focus-visible {outline-offset:-4px}
+.atlas-itinerary .atlas-stop summary:hover {background:color-mix(in srgb,var(--ui-ink) 7%,transparent)}
+.atlas-itinerary .atlas-stop summary .pj-icon {color:var(--ui-ink);width:18px}
+.atlas-itinerary .atlas-stop [open] summary .pj-icon {transform:rotate(90deg)}
+.atlas-itinerary .atlas-views {
+ display:grid;grid-template-columns:30% 1fr;gap:6px;
+ background:var(--ui-deep);border-top:1px solid var(--ui-line);padding:6px
+}
+.atlas-itinerary .atlas-location,.atlas-itinerary .atlas-scenery {position:relative;image-rendering:pixelated;align-self:center}
+.atlas-itinerary .atlas-location {aspect-ratio:895/1120;background:var(--region-map) center / cover no-repeat}
+.atlas-itinerary .atlas-scenery {aspect-ratio:16/9;background:var(--view) center / contain no-repeat}
+.atlas-itinerary .atlas-location span {
+ position:absolute;top:5px;left:5px;padding:3px 6px;background:#07182dde;border-radius:4px;
+ font:700 12px/1.25 var(--ui-mono);color:#fff
+}
+@container atlas-book (max-width:480px) {
+ .atlas-itinerary .atlas-views {grid-template-columns:1fr;justify-items:center}
+ .atlas-itinerary .atlas-location {width:min(100%,48dvh)}
+ .atlas-itinerary .atlas-scenery {width:100%}
+}
+.atlas-itinerary .atlas-stop small {font:700 11px/1.35 var(--ui-mono);color:var(--ui-mint-text);text-transform:uppercase}
+.atlas-itinerary .atlas-stop.connection small {color:var(--ui-muted)}
+.atlas-itinerary .atlas-stop[aria-current] small {color:var(--ui-gold-text)}
+.atlas-itinerary .atlas-stop b {font-size:16px}
+.atlas-itinerary .atlas-description>span {font-size:14px;color:var(--ui-muted)}
+@container atlas-book (max-width:360px) {
+ .atlas-itinerary .atlas-stop b {font-size:14px}
+ .atlas-itinerary .atlas-description>span {font-size:13px}
+ .atlas-itinerary .atlas-stop summary {grid-template-columns:30% 1fr 20px}
+}
+
+/* Batalha em janelas estreitas. Reservar espaço para os dois tipos e para o nível 100. */
+@container journey-field (max-width:324px) {
+ .pj-journey-layout.pj-phase-battle .pj-stage.pj-scene .battle-card {padding-inline:4px!important}
+ .pj-stage.pj-scene .battle-card .name-line {gap:2px;letter-spacing:-.2px}
+ .pj-stage.pj-scene .battle-card .name-line+div {gap:2px}
+ .pj-stage.pj-scene .battle-card .type {padding-inline:2px}
+}
+/* Usar uma segunda linha para o nome completo do golpe. */
+@container journey-actions (min-width:230px) {
+ .pj-journey-layout .pj-main .moves-row .move-pill b {white-space:normal;overflow-wrap:anywhere}
+}
+@container journey-arena (max-width:490px) {
+ .pj-journey-layout .pj-main .pj-arena-head b {font-size:13px;white-space:normal}
+}
+@container journey-window (min-width:450px) and (max-width:760px) and (max-height:460px) {
+ .pj-journey-layout.pj-phase-battle .pj-main .pj-arena-head :is(.pj-icon,.pj-eyebrow) {display:none}
+ .pj-journey-layout.pj-phase-battle .pj-main .pj-arena-head b {font-size:12px}
+}
+@container journey-window (min-width:546px) and (max-width:760px) and (max-height:460px) {
+ .pj-journey-layout.pj-phase-battle .pj-main .pj-arena-head b {white-space:normal;line-height:1.2}
+}
+@container journey-window (min-width:450px) and (max-width:545px) and (max-height:460px) {
+ .pj-journey-layout.pj-phase-battle .pj-main .pj-arena-head {padding-block:0}
+ .pj-journey-layout.pj-phase-battle .pj-main .pj-arena-head b {white-space:normal;font-size:11px;line-height:1.18;overflow:visible}
+ .pj-journey-layout.pj-phase-battle .pj-main .moves-row .move-pill {gap:1px;padding:0 1px!important}
+ .pj-journey-layout.pj-phase-battle .pj-main .moves-row .move-pill b {white-space:normal;font-size:10.5px;line-height:1.2}
+ .pj-journey-layout.pj-phase-battle .pj-main .moves-row .move-pill .muted {font-size:10.5px;line-height:1}
+}
+@container journey-window (min-width:450px) and (max-width:545px) and (max-height:253.99px) {
+ .pj-journey-layout.pj-phase-battle .pj-main .pj-arena {grid-template-rows:26px minmax(90px,1fr) 44px auto;row-gap:1px;overflow-y:auto;scrollbar-width:thin}
+}
+@container journey-window (min-width:785px) and (max-height:445px) {
+ .pj-journey-layout.pj-phase-battle .pj-main .pj-arena-head b {white-space:normal}
+}
+/* Em paisagem baixa manter as ações de 44px sem perder os tempos de recarga. */
+@container journey-window (min-width:546px) and (max-height:230px) {
+ .pj-journey-layout.pj-phase-battle .pj-main .pj-arena>.pj-battle-actions {padding-inline:1px}
+ .pj-journey-layout.pj-phase-battle .pj-main .pj-arena-head {min-height:25px;padding-block:1px}
+ .pj-journey-layout.pj-phase-battle .pj-main .pj-arena-foot {padding-block:2px!important}
+ .pj-journey-layout.pj-phase-battle .pj-main .battle-dialog p {max-height:44px;overflow:auto;line-height:1.25}
+ .pj-journey-layout.pj-phase-battle .pj-main .pj-battle-actions .journey-controls {
+  grid-template-columns:48px minmax(182px,1fr) 52px;gap:2px
+ }
+ .pj-journey-layout.pj-phase-battle .pj-main .pj-battle-actions .journey-controls .speed-group {grid-area:auto;gap:2px}
+ .pj-journey-layout.pj-phase-battle .pj-main .pj-battle-actions .journey-controls>button {padding:0!important;font-size:10.5px}
+ .pj-journey-layout.pj-phase-battle .pj-main .pj-battle-actions .journey-controls .pj-icon {display:none}
+}
+/* Repor o mapa ao lado da arena quando a janela é muito larga e baixa. */
+@container journey-window (min-width:1350px) and (min-height:285px) and (max-height:445px) {
+ .pj-journey-layout.pj-phase-battle .pj-main {grid-template-columns:minmax(0,32%) minmax(0,1fr)}
+ .pj-journey-layout.pj-phase-battle .pj-route {display:flex}
+}
+/* Manter o piso do cenário sob os pés do treinador, mesmo com recorte vertical intenso. */
+@container journey-field (min-aspect-ratio:7/2) {
+ .pj-journey-layout .pj-main .pj-stage.pj-scene .pj-scene-art {background-position:50% 65%}
+}
+@container journey-field (min-aspect-ratio:6/1) {
+ .pj-journey-layout .pj-main .pj-stage.pj-scene .pj-scene-art {background-position:50% 69%}
+ .pj-phase-battle .pj-scene .pj-trainer-wrap {left:15%}
+}
+/* Na divisão da tela a área pode ser menor que os comandos e o campo somados.
+   Preservar a arena e tornar o excedente alcançável sem diminuir os alvos. */
+@container journey-window (max-width:449.99px) and (max-height:365px) {
+ .pj-journey-layout.pj-phase-battle .pj-main .pj-arena {
+  grid-template-rows:auto minmax(98px,1fr) auto auto;overflow-y:auto;scrollbar-width:thin
+ }
+ .pj-journey-layout.pj-phase-battle .pj-main .pj-arena-head {min-height:25px;padding-block:2px}
+ .pj-journey-layout.pj-phase-battle .pj-main .pj-arena-foot {padding-block:2px!important}
+ .pj-journey-layout.pj-phase-battle .pj-main .pj-battle-actions {gap:3px;padding:3px 4px}
+}
+@container journey-window (max-height:238px) {
+ .pj-journey-layout.pj-phase-battle .pj-left .pj-collection {display:none}
+ .pj-journey-layout.pj-phase-battle .pj-left .pj-frame-title {padding-block:2px}
+}
