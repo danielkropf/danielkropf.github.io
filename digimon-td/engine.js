@@ -2,6 +2,40 @@ import {LINES,ENEMIES,LEVELS,stats,REQUIRED_XP,W,WALL,ALLY_Y,BASE_HP} from './da
 const clamp=(x,min,max)=>Math.min(max,Math.max(min,x));
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 export const rngSeed=(seed=1)=>()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
+// Report only the effects that the current form can actually use. Keep cards honest.
+function talentEffects(a,t){
+ const {line:l,stage:s}=a,base=LINES[l].effect[s],ef=base*(1+.2*t);
+ switch(l){
+  case 0:return [['Raio da explosão',ef,' px']];
+  case 1:return [['Lentidão',Math.min(.6,ef)*100,'%']];
+  case 2:return [['Alvos por ataque',Math.min(6,Math.ceil(base+Math.min(3,t))),'']];
+  case 3:return [['Alvos em cadeia',Math.min(8,Math.ceil(ef)),''],['Atordoamento',Math.min(1.5,[0,0,.2,.3,.4,.55][s]*(1+.2*t)),' s']];
+  case 4:return [['Dano de veneno',ef*100,'%'],['Raio do veneno',[0,0,15,20,28,36][s]*(1+.2*t),' px']];
+  case 5:return [['Repulsão',ef,' px'],['Raio da onda',[0,0,20,35,45,55][s]*(1+.2*t),' px']];
+  case 6:return s>=3?[['Alvos perfurados',Math.min(9,base+Math.min(3,t)),''],['Largura do feixe',[12,16,20][s-3]*(1+.2*t),' px']]:[];
+  case 7:return [['Vulnerabilidade',Math.min(.6,ef)*100,'%']];
+  default:return [];
+ }
+}
+export function currentTalentDescription(a){
+ const {line:l,stage:s}=a;
+ if(l===6&&s<3)return 'Projétil teleguiado; feixe perfurante a partir de Angemon.';
+ if(l===7&&s<2)return 'Alvo único; vulnerabilidade a partir de Salamon.';
+ const fmt=n=>Number(n.toFixed(2)).toLocaleString('pt-BR');
+ const effects=talentEffects(a,a.up.talent).filter(([,n])=>n>0).map(([label,n,unit])=>`${label}: ${fmt(n)}${unit}`);
+ if(l===1)effects.push(`Duração: ${fmt(1.2+.26*s)} s`);
+ if(l===2&&s===5)effects.push('Área secundária: 20 px');
+ if(l===4){effects.push('Veneno por 3 s');if(s>=4)effects.push('Lentidão: 15% por 2 s')}
+ if(l===5)effects.push('Elites recebem metade da repulsão');
+ if(l===7){effects.push('Duração: 2 s');if(s>=3)effects.push('Crítico: 25%, dano ×1,5')}
+ return effects.join(' · ');
+}
+export function talentDescription(a){
+ if(a.up.talent>=8)return null;
+ const before=talentEffects(a,a.up.talent),after=talentEffects(a,a.up.talent+1);
+ const number=n=>Number(n.toFixed(2)).toLocaleString('pt-BR');
+ return before.map(([label,n,unit],i)=>after[i]&&after[i][1]>n+1e-8?`${label}: ${number(n)}${unit} → ${number(after[i][1])}${unit}`:null).filter(Boolean).join(' · ')||null;
+}
 export class Game{
  constructor(team,starter,rng=Math.random){
   if(!Array.isArray(team)||team.length<1||team.length>5||new Set(team).size!==team.length||!team.every(i=>LINES[i])||!team.includes(starter))throw Error('Equipe inválida');
@@ -31,7 +65,7 @@ export class Game{
  }
  spawn({type,elite}){
   const d=ENEMIES[type],x=18+this.rng()*(W-36);
-  const hp=Math.ceil(d.hp*1.035**(this.wave-1)*(elite?2.4:1));
+  const hp=Math.ceil(d.hp*1.035**(this.wave-1)*1.04**Math.max(0,this.wave-30)*(elite?2.4:1));
   this.enemies.push({...d,id:this.nextId++,type,elite,hp,maxHp:hp,damage:d.damage*1.018**(this.wave-1)*(elite?1.3:1),speed:d.speed*Math.min(1.35,1+.008*(this.wave-1)),xp:Math.ceil(d.xp*(1+.03*(this.wave-1))*(elite?2:1)),x,y:15,startX:x,age:0,cooldown:d.cd*.45,slow:0,slowUntil:0,stunUntil:0,venom:null,vuln:0,vulnUntil:0});
  }
  effect(type,x,y,color,extra={}){this.fx.push({type,x,y,color,ttl:.45,...extra})}
@@ -145,11 +179,17 @@ export class Game{
   const available=this.team.filter(i=>!this.recruited.has(i)),eligible=this.allies.filter(a=>a.stage<5&&a.level>=LEVELS[a.stage]);
   const cards=[];
   if(available.length)cards.push({type:'egg',line:this.pick(available)});
-  if(eligible.length)cards.push({type:'evolve',line:this.pick(eligible).line});
+  if(eligible.length){
+   // Rotate the evolution opportunity among eligible partners instead of letting
+   // random rolls repeatedly favor the same one for many consecutive waves.
+   const oldest=Math.min(...eligible.map(a=>a.lastEvoOffer||0));
+   const candidate=this.pick(eligible.filter(a=>(a.lastEvoOffer||0)===oldest));
+   candidate.lastEvoOffer=this.wave;cards.push({type:'evolve',line:candidate.line});
+  }
   const pool=[];
   for(const a of this.allies)for(const type of ['damage','cd','range','talent']){
     const s=stats(a);
-    if(type==='range'&&s.range>=500||type==='cd'&&s.cd<=.32||type==='talent'&&a.up.talent>=8)continue;
+    if(type==='range'&&s.range>=500||type==='cd'&&s.cd<=.32||type==='talent'&&!talentDescription(a))continue;
     pool.push({type,line:a.line});
   }
   if(this.base<BASE_HP)pool.push({type:'repair'});

@@ -1,0 +1,196 @@
+{
+  "version": 1,
+  "targets": [
+    "index.html",
+    "style.css",
+    "app.js"
+  ],
+  "items": [
+    {
+      "kind": "file",
+      "value": "index.html",
+      "file": "index.html",
+      "line": 1
+    },
+    {
+      "kind": "link",
+      "value": "style.css",
+      "line": 6,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "help",
+      "line": 10,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "menu",
+      "line": 11,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "selected-count",
+      "line": 15,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "roster",
+      "line": 16,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "start",
+      "line": 18,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "record-menu",
+      "line": 18,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "battle",
+      "line": 20,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "wave",
+      "line": 21,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "health",
+      "line": 21,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "hp",
+      "line": 21,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "wave-progress",
+      "line": 21,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "pause",
+      "line": 21,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "speed",
+      "line": 21,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "arena",
+      "line": 22,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "toast",
+      "line": 22,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "kills",
+      "line": 23,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "bench",
+      "line": 23,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "quit",
+      "line": 23,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "overlay",
+      "line": 26,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "modal-content",
+      "line": 26,
+      "file": "index.html"
+    },
+    {
+      "kind": "file",
+      "value": "style.css",
+      "file": "style.css",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "app.js",
+      "file": "app.js",
+      "line": 1
+    },
+    {
+      "kind": "id",
+      "value": "back",
+      "line": 23,
+      "file": "app.js"
+    },
+    {
+      "kind": "id",
+      "value": "restart",
+      "line": 30,
+      "file": "app.js"
+    },
+    {
+      "kind": "id",
+      "value": "cancel-quit",
+      "line": 30,
+      "file": "app.js"
+    },
+    {
+      "kind": "id",
+      "value": "resume",
+      "line": 31,
+      "file": "app.js"
+    },
+    {
+      "kind": "id",
+      "value": "restart",
+      "line": 47,
+      "file": "app.js"
+    },
+    {
+      "kind": "id",
+      "value": "resume",
+      "line": 74,
+      "file": "app.js"
+    },
+    {
+      "kind": "id",
+      "value": "resume",
+      "line": 74,
+      "file": "app.js"
+    }
+  ]
+}

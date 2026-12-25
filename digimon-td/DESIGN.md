@@ -57,15 +57,15 @@ HP, DEF redução percentual; velocidade px/s, dano de cada ataque ao muro, CD s
 | Mega | Machinedramon | 1100 | 42% | 25 | 90 | 3,4 | 120 | 225 | Avanço blindado; Giga Cannon à distância |
 | Mega | VenomMyotismon | 880 | 34% | 36 | 80 | 2,65 | 30 | 190 | Marcha irregular e arranque; Venom Infusion |
 
-Apenas Myotismon e Machinedramon atacam de longo alcance. Dano ajustado = máximo de 1, valor arredondado de dano×(1−defesa), com vulnerabilidade e status. Projéteis inimigos causam dano ao impactar. Onda sem limite: novos estágios nas ondas 1/3/5/9/14/20. N = 9 + floor(2,2×(onda−1)); no máximo 65 simultaneamente. Intervalo max(0,27; 1,35×0,965^(onda−1)) s. Mistura 60% estágio atual, 30% anterior e 10% demais liberados; garantir pelo menos um atual. Escalas HP ×1,055^(onda−1); dano ×1,035^(onda−1); velocidade ×min(1,35; 1+0,008×(onda−1)); XP ×(1+0,03×(onda−1)). A cada quinta onda um elite do estágio atual, HP 2,4×, dano 1,3×, XP 2×.
+Apenas Myotismon e Machinedramon atacam de longo alcance. Dano ajustado = máximo de 1, valor arredondado de dano×(1−defesa), com vulnerabilidade e status. Projéteis inimigos causam dano ao impactar. Onda sem limite: novos estágios nas ondas 1/3/6/11/17/23. N = 9 + floor(1,6×(onda−1)); no máximo 65 simultaneamente. Intervalo max(0,27; 1,45×0,975^(onda−1)) s. Mistura 60% estágio atual, 30% anterior e 10% demais liberados; garantir pelo menos um atual. Escalas HP ×1,035^(onda−1); dano ×1,018^(onda−1); velocidade ×min(1,35; 1+0,008×(onda−1)); XP ×(1+0,03×(onda−1)). Após a onda 30, HP multiplica adicionalmente por 1,04^(onda-30). A cada quinta onda um elite do estágio atual, HP 2,4×, dano 1,3×, XP 2×.
 
 ## Recompensas de onda (uma escolha)
 - Ovo: 1 carta garantida se houver reserva; ovo de um parceiro selecionado ainda não recrutado. Choque instantâneo no início da próxima onda, primeiro slot livre mais próximo do centro, nível 1.
-- Evolução: 1 carta quando algum parceiro está elegível. Escolha um que cumpre requisito. Nunca retornar estágio/outras linhas.
+- Evolução: 1 carta quando algum parceiro está elegível. Prioriza o parceiro elegível que está há mais tempo sem receber a oferta, sorteando empates. Nunca retornar estágio/outras linhas.
 - Potência: +18% dano.
 - Cadência: −12% recarga, mínimo 0,32s.
 - Alcance: +10%, máximo 500px.
-- Intensificar talento: +20% raio/efeito/DoT, ou +1 projétil até 3 extras, de acordo com a linha. Slow máximo 60%, stun máximo 1,5s.
+- Intensificar talento: +20% raio/efeito/DoT, ou +1 projétil até 3 extras, de acordo com a linha. Slow máximo 60%, stun máximo 1,5s. A carta só entra no sorteio se alterar um efeito da forma atual.
 - Reparo: +8% HP base, sem ultrapassar máximo, como alternativa se opções limitadas.
 Cartas exibem alvo, benefício e próxima forma/requisito. Não repetir a mesma recompensa/aliado nas três opções. Nenhuma escolha automática durante a onda.
 
@@ -84,3 +84,7 @@ Arte 2D chibi com fundos lisos para recorte, sem texto, sem sobreposição, marg
 ## Validação antes de publicar
 Testar 1–5 da equipe, todos oito iniciais, ovos não duplicados, XP integral individual e reserva nunca ganha, evolução condicionada, upgrades e seus limites, onda pausa até escolha, 18 inimigos com padrões, projéteis perseguidores, defesa, dano/HP da base/derrota, ondas 25+ com desempenho, reinício e recorde; testar interface em 360×640, iPhone 13 e desktop. Publicar apenas nova pasta, não alterar home.
 Fontes de nomenclatura consultadas: Digimon Encyclopedia (https://digimon.net/reference_en/), entradas Koromon, Kuramon, Zurumon, Mokumon, DemiMeramon, Ophanimon, HerculesKabuterimon e MagnaAngemon. Balanceamento e implementação são escolhas do protótipo.
+
+## Revisão visual v0.2
+- Sprites originais gerados por OpenAI ImageGen: 48 formas aliadas, 18 inimigos, 8 digiovos e nova arena. Todos os Digimon têm arte própria; nenhum placeholder usado nas formas.
+- Interface responsiva focada em jogo retrato, com painéis de informação em desktop, controles legíveis e comparativos nas recompensas.

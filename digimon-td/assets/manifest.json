@@ -81,22 +81,23 @@
   "fx/water": "fx/water.png",
   "fx/shadow": "fx/shadow.png",
   "placeholder": "placeholder.png",
-  "missing_character_art": [
-    "botamon",
-    "agumon",
-    "greymon",
-    "metalgreymon",
-    "wargreymon",
-    "punimon",
-    "tsunomon",
-    "gabumon",
-    "garurumon",
-    "weregarurumon",
-    "metalgarurumon"
-  ],
+  "missing_character_art": [],
   "fallback": "placeholder.png",
   "sprites/koromon": "sprites/koromon.png",
-  "reused_art": {
-    "sprites/koromon": "Existing Higgsfield test artwork, backdrop made transparent for game packaging."
-  }
+  "sprites/agumon": "sprites/agumon.png",
+  "sprites/botamon": "sprites/botamon.png",
+  "sprites/gabumon": "sprites/gabumon.png",
+  "sprites/garurumon": "sprites/garurumon.png",
+  "sprites/greymon": "sprites/greymon.png",
+  "sprites/metalgarurumon": "sprites/metalgarurumon.png",
+  "sprites/metalgreymon": "sprites/metalgreymon.png",
+  "sprites/punimon": "sprites/punimon.png",
+  "sprites/tsunomon": "sprites/tsunomon.png",
+  "sprites/wargreymon": "sprites/wargreymon.png",
+  "sprites/weregarurumon": "sprites/weregarurumon.png",
+  "character_art": "Original OpenAI ImageGen sprites, v0.2 (48 allies and 18 enemies), transparent, no Higgsfield.",
+  "arena_art": "Original OpenAI ImageGen digital forest arena, v0.2.",
+  "egg_art": "Original OpenAI ImageGen partner-inspired Digi-eggs, v0.2.",
+  "environment_art": "OpenAI ImageGen, v0.2: arena, stone base, modular barrier and pedestal.",
+  "icons_and_fx": "Original hand-drawn geometric sprites, v0.2."
 }

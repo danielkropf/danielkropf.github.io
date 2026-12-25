@@ -10,20 +10,31 @@
   <header class="top"><div class="brand"><span>◆</span> DIGIMON <small>DEFESA DIGITAL</small></div><button id="help" class="quiet" aria-label="Como jogar">?</button></header>
   <section id="menu" class="menu">
     <div class="eyebrow">EXPLORAÇÃO / MUNDO DIGITAL</div>
-    <h1>Monte sua<br><em>equipe.</em></h1>
+    <h1>Monte sua equipe</h1>
     <p>Escolha até cinco linhas evolutivas. Uma começa a defender a base; as outras podem entrar por recompensa.</p>
-    <div class="team-status"><strong id="selected-count">0 / 5</strong> <span>PARCEIROS SELECIONADOS</span></div>
+    <div class="team-status" aria-live="polite"><strong id="selected-count">0 / 5</strong> <span>PARCEIROS SELECIONADOS</span></div>
     <div class="roster" id="roster"></div>
     <aside class="tip"><span>✦</span> <div><strong>Combate automático</strong><br>Escolha ovos, evoluções e melhorias entre ondas.</div></aside>
     <div class="sticky"><button id="start" class="primary" disabled>Selecionar parceiro inicial</button><div id="record-menu" class="record"></div></div>
   </section>
   <section id="battle" hidden>
-    <div class="hud"><div><span>ONDA</span><strong id="wave">01</strong></div><div class="progress"><div><span>BASE</span><strong id="health">450 / 450</strong></div><div class="meter"><i id="hp"></i></div><small id="wave-progress"></small></div><div class="controls"><button id="pause" aria-label="Pausar">Ⅱ</button><button id="speed" aria-label="Velocidade do jogo">1×</button></div></div>
-    <div class="field"><canvas id="arena" width="720" height="1280" aria-label="Campo de batalha"></canvas><div id="toast" role="status"></div></div>
+    <div class="hud"><div><span id="elite-status">Onda</span><strong id="wave">01</strong></div><div class="progress"><div><span>BASE</span><strong id="health">450 / 450</strong></div><div class="meter"><i id="hp"></i></div><small id="wave-progress"></small></div><div class="controls"><button id="pause" aria-label="Pausar">Ⅱ</button><button id="speed" aria-label="Velocidade do jogo">1×</button></div></div>
+    <div class="battle-grid">
+      <aside class="lineup-panel" aria-label="Equipe">
+        <h2 class="panel-title">Parceiros</h2>
+        <div id="lineup" class="lineup"></div>
+      </aside>
+      <div class="field"><canvas id="arena" width="720" height="1100" tabindex="0" role="button" aria-label="Campo de batalha. Pressione Enter para consultar o inimigo mais próximo da base."></canvas><div id="toast" role="status"></div></div>
+      <aside class="mission-panel">
+        <h2 class="panel-title">Missão</h2>
+        <div class="mission-copy"><strong>Defenda a base</strong><p>Os parceiros atacam automaticamente. Escolha uma recompensa ao fim de cada onda.</p></div>
+        <div id="field-info" class="mission-copy"><strong>Informações da partida</strong><p>Toque em um parceiro ou inimigo para consultar seus atributos.</p></div>
+      </aside>
+    </div>
     <div class="battle-footer"><span id="kills"></span><span id="bench"></span><button id="quit" class="quiet">Sair</button></div>
   </section>
-  <footer>FAN GAME NÃO OFICIAL · PROTÓTIPO 0.1</footer>
-  <section id="overlay" class="overlay" hidden><div class="modal" role="dialog" aria-modal="true"><div id="modal-content"></div></div></section>
+  <footer class="site-footer">FAN GAME NÃO OFICIAL · VERSÃO 0.2</footer>
+  <section id="overlay" class="overlay" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="dialog-title"><div id="modal-content"></div></div></section>
 </main>
 <script type="module" src="app.js"></script>
 </body></html>

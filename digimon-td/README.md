@@ -1,6 +1,6 @@
 # Digimon · Defesa Digital
 
-Protótipo jogável 0.1. Fan game independente, sem monetização. Página autônoma: abra /digimon-td/ em um servidor HTTP estático (por exemplo, `python -m http.server 8000` na pasta). Não há dependências externas de execução nem música.
+Versão jogável 0.2. Fan game independente, sem monetização. Página autônoma: abra /digimon-td/ em um servidor HTTP estático (por exemplo, `python -m http.server 8000` na pasta). Não há dependências externas de execução nem música.
 
 ## Estrutura
 
@@ -26,10 +26,18 @@ O primeiro conjunto de números encerrava sistematicamente as partidas na onda 9
 ## Validação realizada
 
 - Testes unitários/simulação: 8 iniciais, 48 formas, 18 inimigos, restrição a cinco parceiros, XP integral em campo, reserva não ganha XP, evolução por requisito, persistência de upgrades, limites de alcance/recarga, pausa, projétil guiado, derrota, recompensa e ondas longas.
-- Simulação seed 12: seis das oito equipes rotativas chegaram à onda 26 (25 ondas concluídas, 700 inimigos derrotados), duas demais foram derrotadas na 24ª onda. Os 18 tipos inimigos apareceram. Não significa garantia de sobreviver com toda composição ou toda escolha.
+- Simulação seed 12: seis das oito equipes rotativas chegaram à onda 26 (25 ondas concluídas, 700 inimigos derrotados), duas demais foram derrotadas na 23ª onda. Os 18 tipos inimigos apareceram. Não significa garantia de sobreviver com toda composição ou toda escolha.
 - Abertura: 30 sementes para cada um dos 8 iniciais (240 partidas solo). Todos concluíram a primeira onda; 418–450 HP restantes e 20–27 segundos de combate por abertura.
 - Chrome Headless: viewports 360×640, 390×844 (tamanho lógico aproximado de iPhone 13) e 1280×900. Verificadas seleção, limite de cinco, início, pausas, 2×, recompensa, próxima onda e saída, sem exceções JS. Safari real no iPhone e sensibilidade de balanceamento com jogadores humanos ainda não foram validados.
 
-## Arte e placeholders
+## Arte e interface v0.2
 
-As artes entregues no protótipo foram produzidas pelo Higgsfield. A galeria inclui 37 sprites de aliados (36 novos + Koromon de um teste anterior, reaproveitado com fundo transparente), 18 sprites inimigos, 8 ovos, arena, 3 elementos de interface, 7 ícones e 8 efeitos. As 11 formas aliadas restantes das linhas de Tai e Matt não foram geradas pela ferramenta; elas usam o placeholder abstrato produzido pelo Higgsfield, identificado pelas iniciais e pelo nome. Todos os dados, ataques, níveis e evoluções dessas linhas funcionam normalmente. O inventário final e a lista de ausências estão em `assets/manifest.json`. Os atlas brutos ficam somente em `assets/source/`, excluídos da publicação.
+- 48 formas aliadas e 18 inimigos com sprites originais e individuais gerados por OpenAI ImageGen. Nenhum dos 66 personagens usa placeholder.
+- 8 Digiovos inspirados nos parceiros, arena de floresta digital, base, barreira modular e pedestal reilustrados. Ícones de recompensa e projéteis foram desenhados para funcionar em tamanhos pequenos. Nenhum novo uso do Higgsfield: as artes v0.1 permanecem disponíveis no histórico do Git.
+- A interface se adapta a celulares pequenos em retrato e ao desktop com painéis de informações. Controles acessíveis, equipe e reservas identificadas, inspeção de atributos, progresso, recarga e XP, seleção de recompensa com confirmação e comparações concretas entre antes/depois.
+- A evolução disponível é oferecida em rodízio entre os aliados elegíveis, evitando favorecer repetidamente um mesmo parceiro. Talento só aparece quando melhora um efeito que a forma atual consegue usar. A mecânica central continua inalterada: combate automático, três opções/uma recompensa, até cinco parceiros e ondas sem fim.
+- Revisão de interface com UnslopAnything (erkamyaman/unslop-anything) e playtests independentes; relatório e testes de navegação documentam verificações e limites. Som e música não adicionados.
+
+- A dificuldade acelera apenas depois da onda 30: HP inimigo recebe um multiplicador adicional de 1,04 por onda. Em oito simulações seed 12, as seis equipes que antes continuavam com HP intacto/alto na onda 80 agora foram derrotadas entre as ondas 46 e 58; as duas derrotas anteriormente na 23 continuam iguais. O jogo segue endless, sem limite artificial.
+
+Detalhes das tres sessoes reais de 20 minutos e do tratamento: [PLAYTEST.md](PLAYTEST.md).
