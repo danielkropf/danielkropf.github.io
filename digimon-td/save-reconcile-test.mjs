@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {reconcile,saveFingerprint} from './save-reconcile.js';
+const a={profile:{unlocked:['a'],records:{runs:1}},run:{id:'one',wave:2,rev:5,phase:'prep'},updatedAt:100};
+const aCopy={profile:{records:{runs:1},unlocked:['a']},run:{rev:8,phase:'prep',id:'one',wave:2},updatedAt:200};
+const b={...a,run:{...a.run,wave:3}};
+const c={...a,run:{...a.run,id:'two',wave:1}};
+const base=saveFingerprint(a);
+assert.equal(reconcile(null,null),'new');
+assert.equal(reconcile(a,null),'upload');
+assert.equal(reconcile(null,a),'download');
+assert.equal(reconcile(a,aCopy),'same');
+assert.equal(reconcile(a,b,base),'download');
+assert.equal(reconcile(b,a,base),'upload');
+assert.equal(reconcile(b,c,base),'choose');
+assert.equal(reconcile(a,c),'choose');
+assert.equal(reconcile(a,{...a,profile:{...a.profile,unlocked:['a','b']}}),'choose');
+console.log('PASS reconciliation: identical saves, one-sided change, divergent runs, collection changes');

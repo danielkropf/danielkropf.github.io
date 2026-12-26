@@ -11,9 +11,17 @@ A versão 0.2 continua em legacy.html. A primeira aventura é curta (três ondas
 - Sprites/cenário provisórios; catálogo e parâmetros de balanceamento são hipóteses, não decisões finais. Ainda não há áudio.
 
 ## Sincronização
-A primeira versão funciona localmente e permite transferir o arquivo de save. O esquema isolado e adaptador de nuvem com revisão CAS estão preparados, mas configuração depende da autorização para um projeto Supabase separado e teste de autenticação/contas. Não usar os bancos de outros projetos nem chaves secretas no frontend. Não alegar sincronização automática até configurar e testar a troca de dispositivo real.
+Ativada na versão 0.3.1. Veja abaixo os testes e instruções de conciliação.
 
 ## Testes
 npm test: 10 suítes integradas, incluindo evolução ramificada com checkpoint, dano excedente, perda e reposição, compra/transferência, caminho de bioma, coleção, determinismo de reinício e dez runs simuladas (7 vitórias, 3 derrotas com estratégia de teste).
 npm run test:browser: Chromium em 320×568, 390×844, 1280×900, navegação, escolha, mira, dados, velocidade, preparação, retorno ao menu, reload e salvamento. Verificar visual de interface mobile e desktop.
-Testes restantes: sincronização real entre contas/dispositivos, conflito de escrita real, balanceamento em sessões humanas longas, maior cobertura de efeitos, conteúdo, refinamento de pixel art e acessibilidade.
+Testes restantes: login e confirmação de e-mail no iPhone/PC do jogador, balanceamento em sessões humanas longas, maior cobertura de efeitos, conteúdo, refinamento de pixel art e acessibilidade.
+## 0.3.1 - Cloud save
+- Separate DigiTD Supabase project (free active slot, Sao Paulo); only the publishable client key is present in the public site. FM-DataTracker paused with authorization; Fluxo unaffected.
+- Email/password authentication, save profile and run checkpoint, explicit manual sync, local export/import. Restore restarts an interrupted wave at its initial snapshot.
+- RLS limits each authenticated account to its own row; anonymous REST is denied. Monotonic revisions prevent stale device overwrites.
+- Reconciliation compares content with the last acknowledged per-account baseline, not client timestamps. Divergent saves require an explicit choice and both versions are recoverable as local JSON backup exports. The server is never overwritten automatically on divergence.
+- Live validation used a disposable synthetic account, two authenticated REST sessions and a headless browser at a 390px mobile viewport; verified checkpoint/collection carryover, revision conflict, explicit divergent-save choice, local backup, and reload.
+- Email confirmation must be done by the player; the Supabase hosted default mailer may restrict recipients to project team members. If the confirmation redirects away from the game, reopen the game and sign in. The actual iPhone/PC user login remains for Daniel's own test.
+- `npm run test:sync` runs mock provider and reconciliation suites; `npm run test:sync:browser` needs DIGITD_TEST_EMAIL and DIGITD_TEST_PASSWORD for an isolated disposable fixture already holding a wave-one checkpoint. Never place credentials in source.

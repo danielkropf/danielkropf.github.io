@@ -6,7 +6,7 @@ create table if not exists public.digitd_save (
   updated_at timestamptz not null default now()
 );
 alter table public.digitd_save enable row level security;
-revoke all on public.digitd_save from anon;
+revoke all on public.digitd_save from public, anon;
 revoke all on public.digitd_save from authenticated;
 grant select, insert, update on public.digitd_save to authenticated;
 create policy digitd_save_select on public.digitd_save for select to authenticated using ((select auth.uid())=user_id);
@@ -23,3 +23,4 @@ begin
 end;
 $$;
 create trigger digitd_revision before update on public.digitd_save for each row execute function public.digitd_guard_revision();
+revoke execute on function public.digitd_guard_revision() from public, anon, authenticated;
