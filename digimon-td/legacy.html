@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1124"><title>Digimon ┬À Defesa Digital</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="shell">
+  <header class="top"><div class="brand"><span>Ôùå</span> DIGIMON <small>DEFESA DIGITAL</small></div><button id="help" class="quiet" aria-label="Como jogar">?</button></header>
+  <section id="menu" class="menu">
+    <div class="eyebrow">EXPLORA├ç├âO / MUNDO DIGITAL</div>
+    <h1>Monte sua equipe</h1>
+    <p>Escolha at├® cinco linhas evolutivas. Uma come├ºa a defender a base; as outras podem entrar por recompensa.</p>
+    <div class="team-status" aria-live="polite"><strong id="selected-count">0 / 5</strong> <span>PARCEIROS SELECIONADOS</span></div>
+    <div class="roster" id="roster"></div>
+    <aside class="tip"><span>Ô£ª</span> <div><strong>Combate autom├ítico</strong><br>Escolha ovos, evolu├º├Áes e melhorias entre ondas.</div></aside>
+    <div class="sticky"><button id="start" class="primary" disabled>Selecionar parceiro inicial</button><div id="record-menu" class="record"></div></div>
+  </section>
+  <section id="battle" hidden>
+    <div class="hud"><div><span id="elite-status">Onda</span><strong id="wave">01</strong></div><div class="progress"><div><span>BASE</span><strong id="health">450 / 450</strong></div><div class="meter"><i id="hp"></i></div><small id="wave-progress"></small></div><div class="controls"><button id="pause" aria-label="Pausar">Ôàí</button><button id="speed" aria-label="Velocidade do jogo">1├ù</button></div></div>
+    <div class="battle-grid">
+      <aside class="lineup-panel" aria-label="Equipe">
+        <h2 class="panel-title">Parceiros</h2>
+        <div id="lineup" class="lineup"></div>
+      </aside>
+      <div class="field"><canvas id="arena" width="720" height="1100" tabindex="0" role="button" aria-label="Campo de batalha. Pressione Enter para consultar o inimigo mais pr├│ximo da base."></canvas><div id="toast" role="status"></div></div>
+      <aside class="mission-panel">
+        <h2 class="panel-title">Miss├úo</h2>
+        <div class="mission-copy"><strong>Defenda a base</strong><p>Os parceiros atacam automaticamente. Escolha uma recompensa ao fim de cada onda.</p></div>
+        <div id="field-info" class="mission-copy"><strong>Informa├º├Áes da partida</strong><p>Toque em um parceiro ou inimigo para consultar seus atributos.</p></div>
+      </aside>
+    </div>
+    <div class="battle-footer"><span id="kills"></span><span id="bench"></span><button id="quit" class="quiet">Sair</button></div>
+  </section>
+  <footer class="site-footer">FAN GAME N├âO OFICIAL ┬À VERS├âO 0.2</footer>
+  <section id="overlay" class="overlay" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="dialog-title"><div id="modal-content"></div></div></section>
+</main>
+<script type="module" src="app.js"></script>
+</body></html>

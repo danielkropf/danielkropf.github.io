@@ -1,4 +1,1 @@
-{
-  "type": "module",
-  "scripts": {"test":"node test.mjs"}
-}
+{"type":"module","scripts":{"test":"node test-v3.mjs","test:browser":"node browser-v3.mjs","test:legacy":"node test.mjs"}}
