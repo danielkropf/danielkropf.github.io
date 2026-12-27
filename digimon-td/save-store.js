@@ -1,6 +1,7 @@
-import { ENEMIES } from './data.js';
 // Local snapshots keep the v1 run format. The envelope identifies who owns the slot.
-import { Run, SPECIES, ITEMS, BIOMES, createProfile, validateProfile } from './engine-v3.js';
+import {
+  Run, SPECIES, ITEMS, BIOMES, CARDS, RULES_VERSION, createProfile, validateProfile, migrateProfile, enemyIdFor,
+} from './engine-v3.js';
 import { saveFingerprint } from './save-reconcile.js';
 const key = 'digitd-gdd-v1';
 const copies = 'digitd-save-backups-v1';
@@ -15,10 +16,11 @@ const integer = (v) => real(v) && Number.isSafeInteger(v);
 const object = (v) => v && typeof v === 'object' && !list(v);
 const sameProfile = (a, b) => saveFingerprint({ profile: a }) === saveFingerprint({ profile: b });
 const keys = ['attack', 'cd', 'range', 'def', 'talent', 'hp'];
-const cardIds = new Set([...keys, 'heal', 'global', 'navigation', 'veteran']);
+const cardIds = new Set(CARDS.map((card) => card.id));
 export function validateSave(d) {
   valid(object(d) && (d.format === undefined || d.format === 2));
   validateProfile(d.profile);
+  valid(d.profile.firstBiomeClears === undefined || integer(d.profile.firstBiomeClears));
   valid(
     d.profile.unlocked.some((id) => SPECIES[id].stage === 0) &&
       d.profile.settled.every((x) => typeof x === 'string'),
@@ -43,8 +45,11 @@ export function validateSave(d) {
   const r = d.run;
   if (r === null) return d;
   valid(object(r) && sameProfile(d.profile, r.profile));
-  Run.restore(r);
   valid(!Object.keys(r).some((k) => k in Run.prototype));
+  valid(r.rulesVersion === undefined || r.rulesVersion === 1 || r.rulesVersion === RULES_VERSION);
+  if (r.rulesVersion === RULES_VERSION)
+    valid(typeof r.firstBiomeCredited === 'boolean' && typeof r.endlessPrepPending === 'boolean');
+  Run.restore(r);
   const marks = (x) =>
     object(x) &&
     Object.entries(x).every(
@@ -67,6 +72,11 @@ export function validateSave(d) {
     valid(
       list(r.lastWave.losses) &&
         r.lastWave.losses.every(known) &&
+        (r.lastWave.eggUnlocked === undefined ||
+          (typeof r.lastWave.eggUnlocked === 'string' && known(r.lastWave.eggUnlocked) &&
+            SPECIES[r.lastWave.eggUnlocked].stage === 0)) &&
+        (r.lastWave.bossMove === undefined ||
+          (integer(r.lastWave.bossMove?.uses) && r.lastWave.bossMove.uses > 0 && integer(r.lastWave.bossMove.healed))) &&
         integer(r.lastWave.kills) &&
         integer(r.lastWave.coins),
     );
@@ -97,7 +107,8 @@ export function validateSave(d) {
       list(r.queue) &&
         r.queue.length > 0 &&
         r.queue.length === r.total &&
-        r.queue.every((q) => integer(q.type) && ENEMIES[q.type] && finite(q.x)) &&
+        r.queue.every((q) => integer(q.type) && enemyIdFor(q.type) && finite(q.x) &&
+          ((q.enemyId === undefined && r.rulesVersion !== RULES_VERSION) || q.enemyId === enemyIdFor(q.type))) &&
         list(r.enemies) &&
         !r.enemies.length &&
         finite(r.nextSpawn) &&
@@ -155,21 +166,37 @@ export function validateSave(d) {
         ),
     ),
   );
-  if (r.phase === 'prep')
+  if (r.phase === 'prep' || (r.phase === 'victory' && r.endlessPrepPending))
     valid(r.team.every((a) => r.offers.filter((o) => o.uid === a.uid).length === (a.pending ? 1 : 0)));
   return d;
 }
+// Conversion is local and deterministic. Keep the input untouched until its
+// owner and a durable recovery copy have been established by the caller.
+export function prepareSave(source) {
+  validateSave(source);
+  const game = source.run ? Run.restore(source.run) : null;
+  if (game?.phase === 'prep' || (game?.phase === 'victory' && game.endlessPrepPending))
+    game.refreshOffers();
+  const run = game?.snapshot() ?? null;
+  const profile = run?.profile ?? migrateProfile(source.profile);
+  const payload = { profile, run, updatedAt: source.updatedAt ?? 0 };
+  const migrated = saveFingerprint(source) !== saveFingerprint(payload);
+  if (migrated) validateSave(payload);
+  return { game, payload, migrated };
+}
 export const hasProgress = (payload) =>
-  !!payload?.run || (payload != null && !sameProfile(payload.profile, createProfile()));
+  !!payload?.run || (payload != null && !sameProfile(migrateProfile(payload.profile), createProfile()));
 export const slot = (uid) => key + (uid ? ':' + uid : '');
 export class SaveStore {
-  constructor(uid, storage) {
+  constructor(uid, storage, active = () => true) {
     this.source = storage;
     this.uid = uid;
+    this.active = active;
     this.key = slot(uid);
     this.copies = copies + (uid ? ':' + uid : '');
     this.last = null;
     this.blocked = false;
+    this.retainOriginal = false;
   }
   get storage() {
     return this.source ?? localStorage;
@@ -180,37 +207,58 @@ export class SaveStore {
       if (this.last === null) return null;
       const data = validateSave(JSON.parse(this.last));
       valid(data.owner === undefined || data.owner === this.uid);
+      this.retainOriginal = data.format === undefined ||
+        (data.run ? data.run.rulesVersion !== RULES_VERSION : data.profile.firstBiomeClears === undefined);
       return data;
     } catch (error) {
       this.blocked = true;
       throw error;
     }
   }
+  current() {
+    return this.active() && this.storage.getItem(this.key) === this.last;
+  }
+  check() {
+    if (!this.current()) throw Error('Sessão ou progresso alterado em outra aba. Exporte e recarregue.');
+  }
+  put(key, value) {
+    this.check();
+    this.storage.setItem(key, value);
+    if (this.storage.getItem(key) !== value)
+      throw Error('O navegador não confirmou a gravação. Exporte antes de sair.');
+  }
+  // Recovery originals are immutable, outside the five rolling backups.
+  preserve(raw, source) {
+    const prefix = this.key + ':recovery:' + source;
+    for (let n = 1; ; n++) {
+      const name = n === 1 ? prefix : prefix + '-' + n;
+      const saved = this.storage.getItem(name);
+      if (saved === raw) return;
+      if (saved === null) {
+        this.put(name, raw);
+        return;
+      }
+    }
+  }
   write(payload) {
     if (this.blocked) throw Error('Arquivo protegido para recuperação.');
-    if (this.storage.getItem(this.key) !== this.last)
-      throw Error('Outra aba alterou este progresso. Exporte sua partida e recarregue.');
-    // Preserve the shared v0.3.1 source before the first format change.
-    if (
-      this.last !== null &&
-      JSON.parse(this.last).format === undefined &&
-      !this.storage.getItem(this.key + ':recovery:legacy')
-    ) {
-      this.storage.setItem(this.key + ':recovery:legacy', this.last);
-    }
+    this.check();
+    if (this.retainOriginal && this.last !== null)
+      this.preserve(this.last, JSON.parse(this.last).format === undefined ? 'legacy' : 'local');
     const raw = JSON.stringify({ ...payload, format: 2, owner: this.uid });
-    this.storage.setItem(this.key, raw);
+    this.put(this.key, raw);
     this.last = raw;
+    this.retainOriginal = false;
   }
   quarantine() {
-    if (!this.blocked || this.last === null || this.last !== this.storage.getItem(this.key))
-      throw Error('Recarregue antes de restaurar.');
-    const name = this.key + ':recovery:' + Date.now();
-    this.storage.setItem(name, this.last);
-    if (this.storage.getItem(name) !== this.last) throw Error('Falha ao guardar original.');
+    if (!this.blocked || this.last === null) throw Error('Recarregue antes de restaurar.');
+    this.preserve(this.last, Date.now());
+    this.check();
     this.storage.removeItem(this.key);
+    if (this.storage.getItem(this.key) !== null) throw Error('Não foi possível reiniciar. Recarregue.');
     this.last = null;
     this.blocked = false;
+    this.retainOriginal = false;
   }
   backups() {
     const data = JSON.parse(this.storage.getItem(this.copies) ?? '[]');
@@ -218,12 +266,20 @@ export class SaveStore {
     return data;
   }
   backup(payload, label) {
-    if (!hasProgress(payload)) return;
-    const previous = this.backups();
-    if (previous.some((b) => saveFingerprint(b.payload) === saveFingerprint(payload))) return;
-    this.storage.setItem(
-      this.copies,
-      JSON.stringify([{ label, date: Date.now(), payload }, ...previous].slice(0, 5)),
-    );
+    if (hasProgress(payload)) this.backupVersions([{ payload, label }]);
+  }
+  backupVersions(entries) {
+    // Pin all current branches first. Deduplication must move a match to the
+    // front, otherwise the next insertion may immediately evict that branch.
+    const seen = new Set(), next = [];
+    const incoming = entries.map(({ payload, label }) => ({ label, payload, date: Date.now() }));
+    for (const item of [...incoming, ...this.backups()]) {
+      const key = saveFingerprint(item.payload);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      next.push(item);
+      if (next.length === 5) break;
+    }
+    this.put(this.copies, JSON.stringify(next));
   }
 }

@@ -1,4 +1,4 @@
-import { createServer } from 'node:http';
+import { createPreviewServer } from './preview-server.mjs';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -7,29 +7,9 @@ const email = process.env.DIGITD_TEST_EMAIL,
   password = process.env.DIGITD_TEST_PASSWORD;
 assert(email && password, 'Use an isolated disposable fixture account');
 import os from 'node:os';
-const root = process.cwd(),
-  temp = await fs.realpath(os.tmpdir()),
+const temp = await fs.realpath(os.tmpdir()),
   profile = await fs.mkdtemp(path.join(temp, 'digitd-cloud-'));
-const types = {
-  '.html': 'text/html',
-  '.css': 'text/css',
-  '.js': 'text/javascript',
-  '.png': 'image/png',
-  '.webp': 'image/webp',
-};
-const server = createServer(async (req, res) => {
-  try {
-    const pathname = new URL(req.url, 'http://localhost').pathname;
-    const f = path.resolve(root, '.' + (pathname === '/' ? '/index.html' : pathname));
-    if (!f.startsWith(root + path.sep)) throw Error();
-    const body = await fs.readFile(f);
-    res.writeHead(200, { 'Content-Type': types[path.extname(f)] || 'application/octet-stream' });
-    res.end(body);
-  } catch {
-    res.writeHead(404);
-    res.end();
-  }
-});
+const server = createPreviewServer({ offline: false });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const url = 'http://127.0.0.1:' + server.address().port;
 const chrome = spawn(
@@ -140,7 +120,14 @@ try {
   const remote = await readSlot();
   assert.equal(remote.run.wave, 1);
   await click('#save');
-  assert.equal(await js('document.querySelector("#syncStatus").textContent'), 'Sincronizado');
+  const status = await js('document.querySelector("#syncStatus").textContent');
+  if (status !== 'Sincronizado') {
+    // Older fixtures may require local conversion. Preserve the cloud original
+    // and never trigger an upload just to perform this opt-in inspection.
+    assert.match(status, /Original da nuvem preservado/);
+    assert(await js('!!document.querySelector("#preservedSummary")'));
+    assert(await js('!!document.querySelector("[data-act=recovery-file]")'));
+  }
   await click('#closeModal');
   await clean();
   await click('[data-act=new]');
@@ -164,7 +151,7 @@ try {
   assert.equal(await js('JSON.parse(localStorage.getItem("digitd-gdd-v1")).run.id'), local.run.id);
   await cdp('Page.reload');
   await wait('!!document.querySelector("[data-act=resume]")&&!document.querySelector("dialog").open');
-  assert.equal((await readSlot()).run.id, remote.run.id);
+  assert.deepEqual((await readSlot()).run, remote.run);
   assert.equal(exceptions.length, 0, JSON.stringify(exceptions));
   console.log(
     'PASS real browser, mobile viewport: authenticated remote resume, divergent save choice, recovery copy, refresh',

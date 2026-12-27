@@ -1,11 +1,13 @@
-import {createServer} from 'node:http';
+import { createPreviewServer } from './preview-server.mjs';
 import {spawn} from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import assert from 'node:assert/strict';
-import os from 'node:os'; const root=process.cwd(),temp=await fs.realpath(os.tmpdir()),profile=await fs.mkdtemp(path.join(temp,'digitd-legacy-'));
-const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.png':'image/png','.webp':'image/webp'};
-const server=createServer(async(req,res)=>{try{const pathname=new URL(req.url,'http://localhost').pathname;const f=path.resolve(root,'.'+(pathname==='/'?'/legacy.html':pathname));if(!f.startsWith(root+path.sep))throw Error();const body=await fs.readFile(f);res.writeHead(200,{'Content-Type':types[path.extname(f)]||'application/octet-stream'});res.end(body)}catch{res.writeHead(404);res.end()}});
+import os from 'node:os'; const root=path.join(process.cwd(),'local','browser','legacy-'+new Date().toISOString().replace(/[:.]/g,'-'));
+await fs.mkdir(root,{recursive:true});
+console.log('Capturas locais ·',root);
+const temp=await fs.realpath(os.tmpdir()),profile=await fs.mkdtemp(path.join(temp,'digitd-legacy-'));
+const server=createPreviewServer({entry:'legacy.html'});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const url='http://127.0.0.1:'+server.address().port;
 const chrome=spawn('C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',['--headless=new','--disable-gpu','--no-first-run','--no-default-browser-check','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore',windowsHide:true});
@@ -27,7 +29,7 @@ try{
   for(let retries=0;retries<50;retries++){if(await js('Array.from(document.querySelectorAll(".partner img")).every(i=>i.complete&&i.naturalWidth>0)'))break;await sleep(100)}
   assert.equal(await js('Array.from(document.querySelectorAll(".partner img")).every(i=>i.complete&&i.naturalWidth>0)'),true);
   assert.equal(await js('document.querySelectorAll(".partner .portrait").length'),8);
-  {const shot=await cdp('Page.captureScreenshot',{format:'png'});await fs.writeFile(path.join(root,'.test-roster-'+w+'.png'),Buffer.from(shot.data,'base64'));}
+  {const shot=await cdp('Page.captureScreenshot',{format:'png'});await fs.writeFile(path.join(root,'roster-'+w+'.png'),Buffer.from(shot.data,'base64'));}
   assert.equal(await js('document.documentElement.scrollWidth<=innerWidth'),true);
   assert.equal(await js('document.getElementById("start").disabled'),true);
   await js('document.querySelector(".partner").focus(); document.querySelector(".partner").click()'); assert.equal(await js('document.activeElement.dataset.line'),'0'); await js('document.querySelectorAll(".partner").forEach(b=>b.click())');
@@ -39,7 +41,7 @@ try{
   assert.equal(await js('document.documentElement.scrollHeight<=innerHeight+1'),true);
   assert.equal(await js('document.querySelectorAll(".ally-card").length'),5);assert.equal(await js('scrollY'),0);
   assert.equal(await js('document.getElementById("pause").getBoundingClientRect().width>=44'),true);
-  await js('document.querySelector(".ally-card.deployed").click()');assert.equal(await js('document.querySelector("#dialog-title")!==null'),true);if(w===360){const shot=await cdp('Page.captureScreenshot',{format:'png'});await fs.writeFile(path.join(root,'.test-inspect-360.png'),Buffer.from(shot.data,'base64'));}await js('document.getElementById("resume").click()');
+  await js('document.querySelector(".ally-card.deployed").click()');assert.equal(await js('document.querySelector("#dialog-title")!==null'),true);if(w===360){const shot=await cdp('Page.captureScreenshot',{format:'png'});await fs.writeFile(path.join(root,'inspect-360.png'),Buffer.from(shot.data,'base64'));}await js('document.getElementById("resume").click()');
   await js('document.querySelector(".ally-card.reserve").click()');assert.equal(await js('document.querySelector("#dialog-title")!==null'),true);await js('document.getElementById("resume").click()');
   assert.equal(await js('document.documentElement.scrollWidth<=innerWidth'),true);
   await js('document.getElementById("pause").click()');
@@ -47,11 +49,11 @@ try{
   await js('document.getElementById("pause").click(); document.getElementById("speed").click()');
   assert.equal(await js('document.getElementById("speed").textContent'),'2×');
   await sleep(w===390?4200:150);
-  const shot=await cdp('Page.captureScreenshot',{format:'png'});await fs.writeFile(path.join(root,'.test-'+w+'.png'),Buffer.from(shot.data,'base64'));
+  const shot=await cdp('Page.captureScreenshot',{format:'png'});await fs.writeFile(path.join(root,''+w+'.png'),Buffer.from(shot.data,'base64'));
   if(w===390){
    await js('document.getElementById("arena").focus();document.getElementById("arena").dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}))');assert.equal(await js('document.querySelector("#dialog-title")!==null'),true);await js('document.getElementById("resume").click()');
    for(let i=0;i<60;i++){if(await js('document.querySelector("[data-card]")!==null'))break;await sleep(500)}
-   assert.equal(await js('document.querySelectorAll("[data-card]").length'),3);const rewardShot=await cdp('Page.captureScreenshot',{format:'png'});await fs.writeFile(path.join(root,'.test-reward-'+w+'.png'),Buffer.from(rewardShot.data,'base64'));await js('document.querySelector("[data-card]").click()');assert.equal(await js('document.getElementById("wave").textContent'),'01');assert.equal(await js('document.querySelector("[data-card]").getAttribute("aria-pressed")'),'true');await js('document.getElementById("confirm-reward").click()');assert.equal(await js('document.getElementById("wave").textContent'),'02');
+   assert.equal(await js('document.querySelectorAll("[data-card]").length'),3);const rewardShot=await cdp('Page.captureScreenshot',{format:'png'});await fs.writeFile(path.join(root,'reward-'+w+'.png'),Buffer.from(rewardShot.data,'base64'));await js('document.querySelector("[data-card]").click()');assert.equal(await js('document.getElementById("wave").textContent'),'01');assert.equal(await js('document.querySelector("[data-card]").getAttribute("aria-pressed")'),'true');await js('document.getElementById("confirm-reward").click()');assert.equal(await js('document.getElementById("wave").textContent'),'02');
   }
   await js('document.getElementById("quit").click();document.getElementById("restart").click()');assert.equal(await js('document.getElementById("menu").hidden'),false);
   console.log('PASS Chromium viewport',w,h);

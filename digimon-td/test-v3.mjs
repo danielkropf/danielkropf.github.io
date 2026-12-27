@@ -6,6 +6,9 @@ import {
   MAX_TEAM,
   WAVES,
   BIOMES,
+  ITEMS,
+  SERVICES,
+  REROLL_COST,
   chooseEvolution,
   createProfile,
   profileEntry,
@@ -37,6 +40,11 @@ function picks(g) {
     }
   }
 }
+function finishClearedWave(g) {
+  g.phase = 'battle';
+  g.queue = [];
+  assert(g.endWave());
+}
 check('T01/T02 choice, duplicates, capacity, independent state', () => {
   let g = start();
   assert.equal(g.team.length, 1);
@@ -55,7 +63,7 @@ check('T03 three maturity increments => three cards and fixed HP max gain, no he
   assert.equal(a.maturity, 4);
   assert.equal(a.maxHp, initial + 9);
   assert.equal(a.hp, initial);
-  g.endWave();
+  finishClearedWave(g);
   let j = 0;
   while (a.pending) {
     assert(g.takeCard(a.uid, 0));
@@ -131,7 +139,7 @@ check(
     assert.deepEqual(g.inventory, ['claw']);
     assert.equal(g.replacements, 1);
     g.wave = 2;
-    g.endWave();
+    finishClearedWave(g);
     assert.equal(g.normalEggs, 1);
     g.selectEgg(0);
     assert.equal(g.replacements, 0);
@@ -149,20 +157,22 @@ check('T08 shop buy, transfer, reroll and no duplicate inventory', () => {
   g.coins = 100;
   g.shop = true;
   assert(g.buy('claw'));
-  assert.equal(g.coins, 80);
+  const afterClaw = 100 - ITEMS.claw.cost;
+  assert.equal(g.coins, afterClaw);
   assert(g.equip(g.team[0].uid, 0));
   assert(g.equip(g.team[0].uid, -1));
   assert(g.equip(g.team[1].uid, 0));
   assert.equal(g.inventory.length, 0);
   g.eggOffers = g.drawEggs();
   assert(!g.reroll());
-  assert.equal(g.coins, 80);
+  assert.equal(g.coins, afterClaw);
   g.profile.unlocked.push('pabumon');
   assert(g.reroll());
-  assert.equal(g.coins, 72);
+  assert.equal(g.coins, afterClaw - REROLL_COST);
   g.team[0].hp = 1;
   assert(g.buy('heal'));
   assert(g.team[0].hp > 1);
+  assert.equal(g.coins, afterClaw - REROLL_COST - SERVICES.heal);
 });
 check('T09 route choice unlocked, no dynamic scaling, bounded path', () => {
   let g = start();
@@ -170,6 +180,7 @@ check('T09 route choice unlocked, no dynamic scaling, bounded path', () => {
   g.shop = true;
   g.coins = 50;
   assert(g.buy('route'));
+  assert.equal(g.coins, 50 - SERVICES.route);
   assert(g.finishPrep('ice'));
   assert.equal(g.biome, 'ice');
   assert.equal(g.biomeWave, 1);
@@ -216,8 +227,10 @@ check('T14 10 full seeded simulation runs incl. victory, defeat, endless', () =>
     while (!['victory', 'defeat'].includes(g.phase) && ticks < 100000) {
       if (g.phase === 'prep') {
         picks(g);
-        if (g.shop && g.coins >= 12 && g.hp / g.maxHp < 0.8) g.buy('heal');
-        assert(g.finishPrep());
+        if (g.shop && g.coins >= SERVICES.heal && g.hp / g.maxHp < 0.8) g.buy('heal');
+        const branches = BIOMES[g.biome].next;
+        const route = g.routeChoice && g.biomeWave === WAVES ? branches[seed % branches.length] : null;
+        assert(g.finishPrep(route));
       } else {
         g.step(1 / 30);
         ticks++;
@@ -227,9 +240,20 @@ check('T14 10 full seeded simulation runs incl. victory, defeat, endless', () =>
     if (g.phase === 'victory') {
       wins++;
       assert.equal(g.profile.records.wins, 1);
+      assert.equal(g.endlessPrepPending, true);
+      const original = g.snapshot();
+      g = Run.restore(original);
+      assert.deepEqual(g.snapshot(), original);
       assert(g.continueEndless());
-      assert.equal(g.phase, 'battle');
+      assert.equal(g.phase, 'prep');
+      assert.deepEqual(g.offers, original.offers);
       assert(g.endless);
+      assert(!g.continueEndless());
+      picks(g);
+      assert(g.finishPrep());
+      assert.equal(g.phase, 'battle');
+      assert.equal(g.wave, 10);
+      assert.equal(g.profile.records.wins, 1);
     } else {
       losses++;
       assert.equal(g.profile.records.wins, 0);

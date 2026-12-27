@@ -1,4 +1,3 @@
-import { ENEMIES } from './data.js';
 import {
   TARGETS,
   MAX_TEAM,
@@ -7,15 +6,29 @@ import {
   BIOMES,
   WAVES,
   RECRUIT,
-  TYPES,
+  RULES_VERSION,
+  OFFER_COUNT,
+  PROGRESSION,
+  contributionXp,
+  COMBAT,
+  allyX,
+  START_BIOME,
+  FINAL_BIOME,
+  FINAL_WAVE,
+  ENDLESS_STARTS,
+  ENEMY_CATALOG,
+  enemyIdFor,
+  encounterStats,
   REROLL_COST,
   SERVICES,
+  SHOP_HEAL_FRACTION,
   ITEMS,
   SPECIES,
   babies,
   DEFAULT_UNLOCKS,
   BOSSES,
   CARDS,
+  CARD_POWER,
   affinityFor,
   chooseEvolution,
   xpNeeded,
@@ -33,6 +46,7 @@ export const createProfile = () => ({
   seen: [],
   species: {},
   records: { wave: 0, wins: 0, runs: 0 },
+  firstBiomeClears: 0,
   currency: 0,
   settled: [],
 });
@@ -41,19 +55,22 @@ export function validateProfile(p) {
     !p ||
     p.version !== 1 ||
     !Array.isArray(p.unlocked) ||
+    babies.filter((id) => p.unlocked.includes(id)).length < OFFER_COUNT ||
     !Array.isArray(p.seen) ||
     !Array.isArray(p.settled) ||
     !p.records ||
     !p.species ||
+    (p.firstBiomeClears !== undefined &&
+      (!Number.isSafeInteger(p.firstBiomeClears) || p.firstBiomeClears < 0)) ||
     !p.unlocked.every((id) => Object.hasOwn(SPECIES, id)) ||
     !p.seen.every((id) => Object.hasOwn(SPECIES, id)) ||
     !['wave', 'wins', 'runs'].every((k) => Number.isFinite(p.records[k]) && p.records[k] >= 0) ||
-    !Number.isFinite(p.currency) ||
+    !Number.isSafeInteger(p.currency) || p.currency < 0 ||
     !Object.entries(p.species).every(
       ([id, v]) =>
         Object.hasOwn(SPECIES, id) &&
-        Number.isFinite(v.xp) &&
-        Number.isFinite(v.level) &&
+        Number.isFinite(v.xp) && v.xp >= 0 &&
+        Number.isSafeInteger(v.level) && v.level > 0 &&
         Array.isArray(v.marks) &&
         v.marks.every((m) => typeof m === 'string'),
     )
@@ -61,8 +78,37 @@ export function validateProfile(p) {
     throw Error('Perfil inválido');
   return p;
 }
+export function migrateProfile(profile) {
+  const copy = clone(validateProfile(profile));
+  // Earlier records counted starts and defeats. They cannot establish how
+  // often the first biome was cleared. Existing unlocks remain authoritative.
+  copy.firstBiomeClears ??= 0;
+  return copy;
+}
 export function profileEntry(p, id) {
   return p.species[id] ?? { xp: 0, level: 1, marks: [] };
+}
+export function permanentBonus(profile, id) {
+  const v = profileEntry(profile, id);
+  const levels = Math.max(0, v.level - 1);
+  return { attack: levels + v.marks.length, def: Math.floor(levels / 2), hp: levels * PROGRESSION.hpPerLevel };
+}
+export function eggGoal(profile) {
+  const clears = profile.firstBiomeClears ?? 0;
+  const next = PROGRESSION.eggOrder.find((id) => !profile.unlocked.includes(id)) ?? null;
+  const interval = PROGRESSION.eggInterval;
+  return { clears, next, interval, target: next ? (Math.floor(clears / interval) + 1) * interval : null };
+}
+function creditFirstBiome(run) {
+  if (run.firstBiomeCredited || run.endless || run.victory) return;
+  const { next, clears, target } = eggGoal(run.profile);
+  run.firstBiomeCredited = true;
+  run.profile.firstBiomeClears = clears + 1;
+  if (next && run.profile.firstBiomeClears >= target) {
+    run.profile.unlocked.push(next);
+    (run.newUnlocks ??= []).push(next);
+    if (run.wave === WAVES) (run.lastWave ??= emptyWave()).eggUnlocked = next;
+  }
 }
 function mark(run, id, key) {
   const v = (run.profile.species[id] ??= { xp: 0, level: 1, marks: [] });
@@ -72,24 +118,111 @@ function mark(run, id, key) {
   (run.newMarks[id] ??= []).push(key);
 }
 export function updateUnlocks(p) {
-  for (const s of Object.values(SPECIES)) {
-    if (p.unlocked.includes(s.id)) continue;
-    if (s.stage === 0 && p.records.runs >= Math.max(1, s.line - 2)) p.unlocked.push(s.id);
-    else if (s.id === 'ogremon' && profileEntry(p, 'gabumon').level >= 2) p.unlocked.push(s.id);
-    else if (
-      s.stage > 0 &&
-      Object.values(SPECIES).some((prev) => prev.next.includes(s.id) && profileEntry(p, prev.id).level >= 2)
-    )
-      p.unlocked.push(s.id);
+  for (const source of Object.values(SPECIES)) {
+    if (profileEntry(p, source.id).level < PROGRESSION.unlockLevel) continue;
+    for (const id of source.next) if (!p.unlocked.includes(id)) p.unlocked.push(id);
   }
 }
 const emptyUp = () => ({ attack: 0, def: 0, cd: 0, range: 0, talent: 0, hp: 0 });
 const emptyWave = () => ({ losses: [], boss: null, coins: 0, kills: 0 });
 const emptyReport = () => ({ xp: {}, marks: {}, unlocked: [], currency: 0, record: false });
 
+// The wire format stays in points. Convert to integer tenths before
+// accumulation, comparison and subtraction, including at old save boundaries.
+function gainUnits(a, units) {
+  const scale = PROGRESSION.xpUnits;
+  let balance = Math.round(a.xp * scale) + units;
+  if (!Number.isSafeInteger(balance) || units < 0) throw Error('XP inválida');
+  while (a.maturity < CAP) {
+    const cost = xpNeeded(a.maturity) * scale;
+    if (balance < cost) break;
+    balance -= cost;
+    a.maturity++;
+    a.pending++;
+    a.maxHp += PROGRESSION.hpPerMaturity;
+  }
+  a.xp = a.maturity === CAP ? 0 : balance / scale;
+}
+
+function isFinalPreparation(run) {
+  return run.phase === 'prep' && run.wave === FINAL_WAVE && run.biome === FINAL_BIOME &&
+    run.biomeWave === WAVES && !run.endless && !run.victory;
+}
+
+function awardVictory(run) {
+  // Only a cleared wave enters preparation. The boss can die before a regular
+  // enemy, and a player can lose after that kill. Capture survivors now, while
+  // replacements and post-victory evolutions have not changed the roster.
+  for (const a of run.team)
+    for (const id of a.forms) if (a.ledger[id]?.seconds > 0) mark(run, id, 'Vitória');
+  run.victory = true;
+  run.phase = 'victory';
+  run.endlessPrepPending = true;
+  if (!run.settle(true)) throw Error('Vitória já contabilizada');
+}
+
+function migrateRun(g) {
+  g.rulesVersion = RULES_VERSION;
+  g.profile.firstBiomeClears ??= 0;
+  g.endlessPrepPending = false;
+  const settled = g.victory || g.endless || g.phase === 'defeat';
+  const cleared = g.wave > WAVES || (g.wave === WAVES && g.phase === 'prep');
+  g.firstBiomeCredited = !!(cleared && settled);
+  if (cleared && !settled) creditFirstBiome(g);
+  for (const q of g.queue ?? []) q.enemyId = enemyIdFor(q.type);
+  // Preserve existing choices. A correction can create a missing offer in a
+  // partly resolved preparation. In a checkpoint it is due after that battle.
+  for (const a of g.team) {
+    const pending = a.pending;
+    gainUnits(a, 0);
+    if (g.phase === 'prep' && !pending && a.pending) g.offers.push({ uid: a.uid, cards: g.drawCards(a) });
+  }
+  for (const a of g.fallen)
+    a.xp = Math.round(a.xp * PROGRESSION.xpUnits) / PROGRESSION.xpUnits;
+  if (isFinalPreparation(g)) awardVictory(g);
+}
+
+function resolveEvolutions(run) {
+  // Freeze all choices before unlocking anything. Stable UID order also keeps
+  // each tie-break draw attached to the same individual after a queue swap.
+  const decisions = [...run.team]
+    .sort((left, right) => left.uid - right.uid)
+    .map((a) => [a, chooseEvolution(a, run.profile, () => run.rand())]);
+  for (const [a, id] of decisions) applyEvolution(run, a, id);
+}
+
+function applyEvolution(run, a, id) {
+  if (!id) return false;
+  if (!run.profile.unlocked.includes(id)) {
+    run.profile.unlocked.push(id);
+    (run.newUnlocks ??= []).push(id);
+  }
+  const prev = SPECIES[a.species],
+    oldHp = a.hp;
+  for (const key of a.cardHistory) {
+    const card = CARDS.find((c) => c.id === key);
+    for (const [k, v] of Object.entries(card.add)) a.bonus[k] += v;
+  }
+  a.formUp = emptyUp();
+  a.cardHistory = [];
+  a.affinity = {};
+  a.species = id;
+  a.formKills = 0;
+  a.forms.push(id);
+  a.ledger[id] ??= { seconds: 0, damage: 0, kills: 0, healing: 0, joinedWave: run.wave };
+  run.discover(id);
+  const permanent = permanentBonus(run.profile, id);
+  a.perm = { attack: permanent.attack, def: permanent.def };
+  a.maxHp = SPECIES[id].hp + PROGRESSION.hpPerMaturity * (a.maturity - 1) + a.bonus.hp + permanent.hp;
+  a.hp = clamp(oldHp, 1, a.maxHp);
+  run.history.push(prev.name + ' → ' + SPECIES[id].name);
+  return true;
+}
+
 export class Run {
   constructor(profile = createProfile(), seed = Date.now() >>> 0) {
-    this.profile = clone(profile);
+    this.profile = migrateProfile(profile);
+    this.rulesVersion = RULES_VERSION;
     this.seed = seed >>> 0;
     this.rngState = this.seed;
     this.id = 'run-' + this.seed.toString(36) + '-' + Date.now().toString(36);
@@ -98,11 +231,13 @@ export class Run {
     this.inventory = [];
     this.coins = 0;
     this.wave = 0;
-    this.biome = 'forest';
+    this.biome = START_BIOME;
     this.biomeWave = 0;
-    this.route = ['forest'];
+    this.route = [START_BIOME];
     this.endless = false;
     this.victory = false;
+    this.firstBiomeCredited = false;
+    this.endlessPrepPending = false;
     this.kills = 0;
     this.phase = 'egg';
     this.offers = [];
@@ -138,6 +273,8 @@ export class Run {
   drawThree(pool, previous = []) {
     const rest = [...pool],
       out = [];
+    if (new Set(rest.map((x) => x.id ?? x)).size < OFFER_COUNT)
+      throw Error('Opções insuficientes para o sorteio');
     if (previous.length) {
       const fresh = rest.filter((x) => !previous.includes(x.id ?? x));
       if (!fresh.length) return null;
@@ -145,7 +282,8 @@ export class Run {
       rest.splice(rest.indexOf(guaranteed), 1);
       out.push(guaranteed);
     }
-    while (out.length < 3 && rest.length) out.push(rest.splice(Math.floor(this.rand() * rest.length), 1)[0]);
+    while (out.length < OFFER_COUNT && rest.length)
+      out.push(rest.splice(Math.floor(this.rand() * rest.length), 1)[0]);
     if (previous.length) {
       const i = Math.floor(this.rand() * out.length);
       [out[0], out[i]] = [out[i], out[0]];
@@ -160,10 +298,8 @@ export class Run {
   }
   add(id) {
     if (this.team.length >= MAX_TEAM || !this.availableEggs().includes(id)) return false;
-    const s = SPECIES[id],
-      v = profileEntry(this.profile, id),
-      permanent = Math.max(0, v.level - 1);
-    const hp = s.hp + permanent * 3;
+    const permanent = permanentBonus(this.profile, id);
+    const hp = SPECIES[id].hp + permanent.hp;
     const a = {
       uid: this.nextId++,
       species: id,
@@ -171,7 +307,7 @@ export class Run {
       xp: 0,
       maxHp: hp,
       hp,
-      perm: { attack: permanent + v.marks.length, def: Math.floor(permanent / 2) },
+      perm: { attack: permanent.attack, def: permanent.def },
       bonus: emptyUp(),
       formUp: emptyUp(),
       cardHistory: [],
@@ -193,7 +329,8 @@ export class Run {
     if (!this.profile.seen.includes(id)) this.profile.seen.push(id);
   }
   selectEgg(i) {
-    if (!this.eggOffers?.[i] || !['egg', 'prep'].includes(this.phase)) return false;
+    if (!Number.isInteger(i) || !this.eggOffers?.[i] || !['egg', 'prep'].includes(this.phase)) return false;
+    if (this.phase === 'prep' && this.replacements + this.normalEggs < 1) return false;
     if (!this.add(this.eggOffers[i])) return false;
     if (this.phase === 'egg') this.phase = 'prep';
     else if (this.replacements > 0) this.replacements--;
@@ -206,7 +343,7 @@ export class Run {
     this.eggOffers = pending > 0 && this.team.length < MAX_TEAM ? this.drawEggs() : null;
   }
   order(uid, dir) {
-    if (this.phase !== 'prep') return false;
+    if (this.phase !== 'prep' || (dir !== -1 && dir !== 1)) return false;
     let i = this.team.findIndex((a) => a.uid === uid),
       j = i + dir;
     if (i < 0 || j < 0 || j >= this.team.length) return false;
@@ -214,6 +351,7 @@ export class Run {
     return true;
   }
   cycle(uid) {
+    if (!['prep', 'battle'].includes(this.phase)) return false;
     const a = this.team.find((a) => a.uid === uid);
     if (!a) return false;
     a.target = (a.target + 1) % TARGETS.length;
@@ -227,27 +365,20 @@ export class Run {
   }
   gain(a, xp) {
     if (!a.alive || a.maturity >= CAP) return;
-    a.xp += xp;
-    while (a.maturity < CAP && a.xp >= xpNeeded(a.maturity)) {
-      a.xp -= xpNeeded(a.maturity);
-      a.maturity++;
-      a.pending++;
-      a.maxHp += 3;
-    }
-    if (a.maturity === CAP) a.xp = 0;
+    gainUnits(a, Math.round(xp * PROGRESSION.xpUnits));
   }
   kill(e, owner) {
     if (e.dead) return;
     e.dead = true;
     this.kills++;
-    const award = e.boss ? 8 : 1;
+    const award = e.boss ? PROGRESSION.coinsPerBoss : PROGRESSION.coinsPerKill;
     this.coins += award;
     this.lastWave ??= emptyWave();
     this.lastWave.coins += award;
     this.lastWave.kills++;
-    for (const a of this.team) this.gain(a, e.xp * 0.7);
+    for (const a of this.team)
+      gainUnits(a, e.xp * (a === owner ? PROGRESSION.xpUnits : PROGRESSION.sharedUnits));
     if (owner?.alive) {
-      this.gain(owner, e.xp * 0.3);
       owner.formKills++;
       owner.ledger[owner.species].kills++;
     }
@@ -262,7 +393,7 @@ export class Run {
       const a = this.team[0];
       // Only the first target applies mitigation. Overflow is already final damage.
       const cap = type
-        ? Math.max(1, Math.round(rest * matchup(type, SPECIES[a.species].type) - stat(a).def * 0.3))
+        ? Math.max(1, Math.round(rest * matchup(type, SPECIES[a.species].type) - stat(a).def * COMBAT.defenseFactor))
         : rest;
       const hit = Math.min(a.hp, cap);
       a.hp -= hit;
@@ -301,10 +432,17 @@ export class Run {
   feedback(e, text, color = '#ffdb79') {
     this.fx.push({ x: e.x, y: e.y, text, color, ttl: 0.75 });
   }
+  bossAction(e, healed = 0) {
+    const wave = (this.lastWave ??= emptyWave());
+    const move = (wave.bossMove ??= { uses: 0, healed: 0 });
+    move.uses++;
+    move.healed += healed;
+    this.feedback(e, BOSSES[this.biome].action + (healed ? ' +' + healed : ''));
+  }
   strike(a, e, power = 1, base = stat(a).attack) {
     if (!e || e.dead) return;
     const sp = SPECIES[a.species];
-    const shield = e.armor > 0 ? 0.65 : 1;
+    const shield = e.armor > 0 ? COMBAT.armorFactor : 1;
     const dealt = Math.min(
       e.hp,
       Math.max(1, Math.round(base * power * matchup(sp.type, e.type) * (1 - e.def) * shield)),
@@ -315,8 +453,8 @@ export class Run {
     if (e.hp <= 0) this.kill(e, a);
     else if (e.pattern === 'armor' && !e.triggered && e.hp <= e.maxHp / 2) {
       e.triggered = true;
-      e.armor = 1.5;
-      this.feedback(e, 'Couraça');
+      e.armor = COMBAT.armorDuration;
+      this.bossAction(e);
     }
   }
   fire(a) {
@@ -330,9 +468,9 @@ export class Run {
       this.projectiles.push({
         owner: a.uid,
         target: enemy.id,
-        x: 36 + this.team.indexOf(a) * 72,
+        x: allyX(this.team.indexOf(a)),
         y: WALL + 24,
-        ttl: 2.5,
+        ttl: COMBAT.projectileLife,
         secondary: i > 0,
       });
     }
@@ -341,38 +479,39 @@ export class Run {
     const sp = SPECIES[a.species],
       s = stat(a),
       n = s.effect;
-    this.strike(a, e, secondary ? 0.55 : 1);
+    this.strike(a, e, secondary ? COMBAT.multiDamage : 1);
     const nearby = (target, r) =>
       target !== e && !target.dead && Math.hypot(target.x - e.x, target.y - e.y) <= r;
     switch (sp.kind) {
       case 'area':
       case 'push':
-        for (const target of this.enemies) if (nearby(target, n)) this.strike(a, target, 0.6);
+        for (const target of this.enemies) if (nearby(target, n)) this.strike(a, target, COMBAT.areaDamage);
         if (sp.kind === 'push' && !e.dead) e.y = Math.max(0, e.y - n);
         break;
       case 'slow':
         if (!e.dead) {
-          e.slow = 1.5;
+          e.slow = COMBAT.slowDuration;
           e.slowAmount = Math.max(n, e.slowAmount || 0);
         }
         break;
       case 'chain': {
-        const chain = this.enemies.filter((t) => nearby(t, 55)).slice(0, n - 1);
-        for (const target of chain) this.strike(a, target, 0.6);
+        const chain = this.enemies.filter((t) => nearby(t, COMBAT.chainRadius)).slice(0, n - 1);
+        for (const target of chain) this.strike(a, target, COMBAT.areaDamage);
         break;
       }
       case 'poison':
         if (!e.dead) {
-          const next = e.poison?.next ?? 0.5;
-          e.poison = { uid: a.uid, next, ticks: 4, damage: s.potency };
+          // Refresh duration and attacker without delaying the next pulse.
+          const next = e.poison?.next ?? COMBAT.poisonInterval;
+          e.poison = { uid: a.uid, next, ticks: COMBAT.poisonTicks, damage: s.potency };
         }
         break;
       case 'pierce': {
         const behind = this.enemies.filter(
-          (t) => !t.dead && t !== e && t.y <= e.y && Math.abs(t.x - e.x) <= 20 && WALL - t.y <= s.range,
+          (t) => !t.dead && t !== e && t.y <= e.y && Math.abs(t.x - e.x) <= COMBAT.pierceWidth && WALL - t.y <= s.range,
         );
         behind.sort((l, r) => r.y - l.y || l.id - r.id);
-        for (const target of behind.slice(0, n)) this.strike(a, target, 0.65);
+        for (const target of behind.slice(0, n)) this.strike(a, target, COMBAT.pierceDamage);
         break;
       }
       case 'heal': {
@@ -380,7 +519,7 @@ export class Run {
         const h = Math.min(low.maxHp - low.hp, s.potency);
         low.hp += h;
         a.ledger[a.species].healing += h;
-        if (h) this.feedback({ x: 36 + this.team.indexOf(low) * 72, y: 520 }, '+' + h, '#85e6bf');
+        if (h) this.feedback({ x: allyX(this.team.indexOf(low)), y: WALL + 10 }, '+' + h, '#85e6bf');
         break;
       }
     }
@@ -407,24 +546,22 @@ export class Run {
     }
   }
   takeCard(uid, i) {
-    if (this.phase !== 'prep') return false;
+    if (this.phase !== 'prep' || !Number.isInteger(i) || i < 0 || i >= OFFER_COUNT) return false;
     const a = this.team.find((x) => x.uid === uid);
     const offered = this.offers.find((o) => o.uid === uid)?.cards[i];
     const c = CARDS.find((x) => x.id === offered?.id);
     if (!a || !c || !a.pending) return false;
-    if (!cardUseful(a, c, this)) {
+    if (!this.availableCards(a).includes(c)) {
       this.refreshOffers();
       return false;
     }
     switch (c.id) {
       case 'heal':
-        a.hp = Math.min(a.maxHp, a.hp + Math.ceil(a.maxHp * 0.25));
+        a.hp = Math.min(a.maxHp, a.hp + Math.ceil(a.maxHp * CARD_POWER.heal));
         break;
       case 'global':
-        a.bonus.attack += 2;
-        break;
       case 'veteran':
-        a.bonus.attack += 5;
+        a.bonus.attack += CARD_POWER[c.id];
         break;
       case 'navigation':
         this.routeChoice = true;
@@ -433,8 +570,8 @@ export class Run {
         a.formUp[c.id]++;
         a.cardHistory.push(c.id);
         if (c.id === 'hp') {
-          a.maxHp += 15;
-          a.hp += 15;
+          a.maxHp += CARD_POWER.hp;
+          a.hp += CARD_POWER.hp;
         }
     }
     for (const id of SPECIES[a.species].next)
@@ -446,32 +583,9 @@ export class Run {
     return true;
   }
   evolve(a) {
+    if (this.phase !== 'prep' || a.pending || !this.team.includes(a)) return false;
     const id = chooseEvolution(a, this.profile, () => this.rand());
-    if (!id) return false;
-    if (!this.profile.unlocked.includes(id)) {
-      this.profile.unlocked.push(id);
-      (this.newUnlocks ??= []).push(id);
-    }
-    const prev = SPECIES[a.species],
-      oldHp = a.hp;
-    for (const key of a.cardHistory) {
-      const card = CARDS.find((c) => c.id === key);
-      for (const [k, v] of Object.entries(card.add)) a.bonus[k] += v;
-    }
-    a.formUp = emptyUp();
-    a.cardHistory = [];
-    a.affinity = {};
-    a.species = id;
-    a.formKills = 0;
-    a.forms.push(id);
-    a.ledger[id] ??= { seconds: 0, damage: 0, kills: 0, healing: 0, joinedWave: this.wave };
-    this.discover(id);
-    const v = profileEntry(this.profile, id);
-    a.perm = { attack: Math.max(0, v.level - 1) + v.marks.length, def: Math.floor((v.level - 1) / 2) };
-    a.maxHp = SPECIES[id].hp + 3 * (a.maturity - 1) + a.bonus.hp + Math.max(0, v.level - 1) * 3;
-    a.hp = clamp(oldHp, 1, a.maxHp);
-    this.history.push(prev.name + ' → ' + SPECIES[id].name);
-    return true;
+    return applyEvolution(this, a, id);
   }
   canReroll(uid = null) {
     if (this.phase !== 'prep' || this.coins < REROLL_COST) return false;
@@ -502,7 +616,7 @@ export class Run {
     return true;
   }
   canBuy(id) {
-    if (!this.shop || this.phase !== 'prep') return false;
+    if (!this.shop || this.phase !== 'prep' || typeof id !== 'string') return false;
     if (id === 'heal') return this.coins >= SERVICES.heal && this.team.some((a) => a.hp < a.maxHp);
     if (id === 'route')
       return this.coins >= SERVICES.route && !this.routeChoice && BIOMES[this.biome].next.length > 1;
@@ -512,14 +626,15 @@ export class Run {
     if (!this.canBuy(id)) return false;
     this.coins -= SERVICES[id] ?? ITEMS[id].cost;
     if (id === 'heal') {
-      for (const a of this.team) a.hp = Math.min(a.maxHp, a.hp + Math.ceil(a.maxHp * 0.35));
+      for (const a of this.team)
+        a.hp = Math.min(a.maxHp, a.hp + Math.ceil(a.maxHp * SHOP_HEAL_FRACTION));
     } else if (id === 'route') this.routeChoice = true;
     else this.inventory.push(id);
     if (id === 'heal' || id === 'route') this.refreshOffers();
     return true;
   }
   equip(uid, index) {
-    if (this.phase !== 'prep') return false;
+    if (this.phase !== 'prep' || !Number.isInteger(index)) return false;
     const a = this.team.find((a) => a.uid === uid);
     if (!a) return false;
     if (index === -1) {
@@ -536,22 +651,10 @@ export class Run {
   }
   finishPrep(route = null) {
     if (this.phase !== 'prep' || this.team.some((a) => a.pending) || this.eggOffers) return false;
-    // Capture participants before the post-boss evolution. A replacement has no active seconds.
-    const final = this.biomeWave >= WAVES && !BIOMES[this.biome].next.length && !this.endless;
-    if (final) {
-      for (const a of this.team)
-        for (const id of a.forms) if (a.ledger[id]?.seconds > 0) mark(this, id, 'Vitória');
-    }
-    for (const a of this.team) this.evolve(a);
-    if (final) {
-      this.victory = true;
-      this.phase = 'victory';
-      this.settle(true);
-      return true;
-    }
+    resolveEvolutions(this);
     if (this.biomeWave >= WAVES) {
       const next = BIOMES[this.biome].next;
-      if (this.endless && !next.length) this.biome = this.pick(['forest', 'ice', 'ruins']);
+      if (this.endless && !next.length) this.biome = this.pick(ENDLESS_STARTS);
       else if (next.length) this.biome = this.routeChoice && next.includes(route) ? route : this.pick(next);
       this.route.push(this.biome);
       this.biomeWave = 0;
@@ -571,41 +674,44 @@ export class Run {
     this.fx = [];
     this.time = 0;
     this.lastWave = emptyWave();
-    this.nextSpawn = 0.25;
+    this.nextSpawn = COMBAT.firstSpawn;
     this.queue = [];
     const d = BIOMES[this.biome],
-      n = 10 + Math.min(18, this.wave * 2);
+      n = Math.min(COMBAT.maxEnemies, COMBAT.initialEnemies + this.wave * COMBAT.extraPerWave);
     const poolSize = Math.min(d.foes.length, 2 + this.biomeWave + Math.floor(this.wave / 3));
     for (let i = 0; i < n; i++) {
       const type = d.foes[Math.floor(this.rand() * poolSize)];
-      this.queue.push({ type, boss: false, x: 25 + this.rand() * 310 });
+      this.queue.push({
+        type,
+        enemyId: enemyIdFor(type),
+        boss: false,
+        x: COMBAT.spawnInset + this.rand() * (COMBAT.width - 2 * COMBAT.spawnInset),
+      });
     }
-    if (this.biomeWave === WAVES) this.queue.push({ type: d.boss, boss: true, x: 180 });
+    if (this.biomeWave === WAVES)
+      this.queue.push({ type: d.boss, enemyId: enemyIdFor(d.boss), boss: true, x: COMBAT.width / 2 });
     this.total = this.queue.length;
-    this.spawnInterval = 1.48;
+    this.spawnInterval = COMBAT.spawnInterval;
     for (const a of this.team) a.cooldown = 0;
     this.checkpoint = this.snapshot(false);
   }
   spawn(q) {
-    const d = ENEMIES[q.type],
-      scale = 1 + this.wave * 0.105;
-    const hp = Math.round((q.boss ? d.hp * 0.9 + 50 : d.hp) * scale);
+    const enemyId = enemyIdFor(q.type);
+    if (!enemyId || (q.enemyId !== undefined && enemyId !== q.enemyId)) throw Error('Inimigo inválido');
+    const d = ENEMY_CATALOG[enemyId];
+    const stats = encounterStats(d, BIOMES[this.biome], q.boss, this.wave);
     this.enemies.push({
       ...d,
+      ...stats,
       pattern: q.boss ? BOSSES[this.biome].kind : null,
       id: this.nextId++,
-      hp,
-      maxHp: hp,
       boss: q.boss,
-      damage: d.damage * scale * (q.boss ? 1.15 : 0.9),
-      speed: d.speed * (q.boss ? 0.8 : 1),
-      xp: d.xp * (q.boss ? 2 : 1),
-      type: TYPES[1 + (q.type % 2)],
+      enemyId,
       x: q.x,
       baseX: q.x,
       y: 5,
       age: 0,
-      cooldown: d.cd,
+      cooldown: stats.cd,
       slow: 0,
       dead: false,
     });
@@ -628,32 +734,32 @@ export class Run {
         break;
     }
     if (e.pattern === 'dash' && e.y >= WALL / 2) {
-      speed *= 1.6;
+      speed *= COMBAT.dashFactor;
       if (!e.triggered) {
         e.triggered = true;
-        this.feedback(e, 'Arrancada');
+        this.bossAction(e);
       }
     }
     e.y = Math.min(WALL - e.range, e.y + speed * dt);
     const frequency =
       { straight: 0, heavy: 0, lane: 0, quickzig: 4, flutter: 5, diagonal: 0.4, swoop: 0.7 }[e.move] ??
       1 + e.stage * 0.3;
-    e.x = clamp(e.baseX + Math.sin(e.age * frequency) * Math.min(28, 8 + (e.id % 17)), 12, 348);
+    e.x = clamp(e.baseX + Math.sin(e.age * frequency) * Math.min(28, 8 + (e.id % 17)), 12, COMBAT.width - 12);
   }
   enemyAttack(e) {
     e.cooldown = e.cd;
     const before = this.hp;
     this.takeDamage(e.damage, e.type);
     if (e.pattern === 'drain') {
-      const h = Math.min(e.maxHp - e.hp, Math.ceil((before - this.hp) * 0.4));
+      const h = Math.min(e.maxHp - e.hp, Math.ceil((before - this.hp) * COMBAT.drainFactor));
       e.hp += h;
-      if (h) this.feedback(e, 'Dreno +' + h);
+      if (h) this.bossAction(e, h);
     }
     if (e.pattern === 'double') {
       e.combo = !e.combo;
       if (!e.combo && this.team.length) {
-        this.feedback(e, 'Golpe duplo');
-        this.takeDamage(e.damage * 0.5, e.type);
+        this.bossAction(e);
+        this.takeDamage(e.damage * COMBAT.doubleFactor, e.type);
       }
     }
   }
@@ -693,12 +799,12 @@ export class Run {
       const dx = e.x - p.x,
         dy = e.y - p.y,
         dist = Math.hypot(dx, dy);
-      if (dist <= 340 * dt + 6) {
+      if (dist <= COMBAT.projectileSpeed * dt + 6) {
         this.impact(a, e, p.secondary);
         p.ttl = 0;
       } else {
-        p.x += (dx / dist) * 340 * dt;
-        p.y += (dy / dist) * 340 * dt;
+        p.x += (dx / dist) * COMBAT.projectileSpeed * dt;
+        p.y += (dy / dist) * COMBAT.projectileSpeed * dt;
       }
     }
     this.projectiles = this.projectiles.filter((p) => p.ttl > 0);
@@ -711,7 +817,7 @@ export class Run {
         e.poison.next -= dt;
         if (a && e.poison.next <= 1e-8) {
           this.strike(a, e, 1, e.poison.damage);
-          e.poison.next += 0.5;
+          e.poison.next += COMBAT.poisonInterval;
           e.poison.ticks--;
         }
         if (!a || !e.poison.ticks) e.poison = null;
@@ -735,15 +841,21 @@ export class Run {
     if (!this.queue.length && !this.enemies.length) this.endWave();
   }
   endWave() {
+    if (this.phase !== 'battle' || !this.team.length || this.queue.length || this.enemies.some((e) => !e.dead))
+      return false;
     this.phase = 'prep';
     this.shop = this.biomeWave === WAVES;
-    this.coins += 4;
-    (this.lastWave ??= emptyWave()).coins += 4;
+    this.coins += PROGRESSION.coinsPerWave;
+    (this.lastWave ??= emptyWave()).coins += PROGRESSION.coinsPerWave;
+    if (this.wave === WAVES && this.biome === START_BIOME && this.biomeWave === WAVES)
+      creditFirstBiome(this);
     this.offers = this.team.filter((a) => a.pending).map((a) => ({ uid: a.uid, cards: this.drawCards(a) }));
     if (RECRUIT.includes(this.wave) && this.team.length + this.replacements < MAX_TEAM) this.normalEggs++;
     this.replacements = Math.min(this.replacements, MAX_TEAM - this.team.length);
     this.offerEggs();
     this.checkpoint = null;
+    if (isFinalPreparation(this)) awardVictory(this);
+    return true;
   }
   abandon() {
     if (this.phase === 'battle' && this.checkpoint) {
@@ -758,6 +870,7 @@ export class Run {
     return this.settle(false, this.wave, 'abandon');
   }
   settle(win, completed = this.wave, reason = win ? 'victory' : 'defeat') {
+    if (win !== (this.phase === 'victory')) return false;
     if (completed < 1 && this.phase !== 'defeat') return false;
     const key = this.id + (win ? ':win' : ':end');
     if (this.profile.settled.includes(key)) return false;
@@ -769,20 +882,21 @@ export class Run {
     if (win) records.wins++;
     report.record = completed > records.wave;
     records.wave = Math.max(records.wave, completed);
-    report.currency = Math.max(0, Math.floor(completed / 2) - (this.currencyCredited || 0)) + (win ? 10 : 0);
+    const earned = Math.floor(completed / PROGRESSION.wavesPerCurrency);
+    report.currency = Math.max(0, earned - (this.currencyCredited || 0)) +
+      (win ? PROGRESSION.victoryCurrency : 0);
     this.profile.currency += report.currency;
-    this.currencyCredited = Math.floor(completed / 2);
+    this.currencyCredited = earned;
     for (const a of [...this.fallen, ...this.team]) {
       for (const [id, l] of Object.entries(a.ledger)) {
         if (!l.seconds) continue;
-        const waves = Math.min(6, Math.max(0, (l.lastWave ?? completed) - l.joinedWave));
-        const xp = Math.round(l.seconds * 0.15 + l.damage * 0.02 + l.kills * 2 + l.healing * 0.05 + waves);
+        const xp = contributionXp(l, completed);
         const delta = Math.max(0, xp - (l.credited || 0));
         if (!delta) continue;
         l.credited = xp;
         const v = (this.profile.species[id] ??= { xp: 0, level: 1, marks: [] });
         v.xp += delta;
-        v.level = 1 + Math.floor(Math.sqrt(v.xp / 30));
+        v.level = 1 + Math.floor(Math.sqrt(v.xp / PROGRESSION.profileXpBase));
         report.xp[id] = (report.xp[id] || 0) + delta;
       }
     }
@@ -815,7 +929,13 @@ export class Run {
     if (this.phase !== 'victory') return false;
     this.endless = true;
     delete this.results;
-    this.biome = this.pick(['forest', 'ice', 'ruins']);
+    if (this.endlessPrepPending) {
+      this.endlessPrepPending = false;
+      this.phase = 'prep';
+      return true;
+    }
+    // Victories recorded by 0.3.1–0.3.2 have already applied the final upgrades.
+    this.biome = this.pick(ENDLESS_STARTS);
     this.biomeWave = 0;
     this.route.push(this.biome);
     this.startWave();
@@ -831,6 +951,7 @@ export class Run {
     if (
       !data ||
       data.schema !== 1 ||
+      (data.rulesVersion !== undefined && data.rulesVersion !== 1 && data.rulesVersion !== RULES_VERSION) ||
       !Array.isArray(data.team) ||
       data.team.length > MAX_TEAM ||
       !Object.hasOwn(BIOMES, data.biome) ||
@@ -851,6 +972,8 @@ export class Run {
       !Array.isArray(data.inventory) ||
       !data.inventory.every((id) => Object.hasOwn(ITEMS, id)) ||
       !Array.isArray(data.offers) ||
+      data.offers.length > MAX_TEAM ||
+      !data.offers.every((o) => Array.isArray(o.cards) && o.cards.length > 0 && o.cards.length <= OFFER_COUNT) ||
       !Array.isArray(data.fallen) ||
       !data.team.every(
         (a) =>
@@ -859,21 +982,34 @@ export class Run {
             Number.isFinite(a[k]),
           ) &&
           a.target >= 0 &&
+          Number.isInteger(a.target) &&
           a.target < TARGETS.length &&
+          Number.isInteger(a.maturity) && a.maturity >= 1 && a.maturity <= CAP &&
+          Number.isInteger(a.pending) && a.pending >= 0 && a.pending <= CAP &&
+          a.xp >= 0 &&
           a.hp >= 0 &&
           a.maxHp > 0 &&
           a.hp <= a.maxHp &&
           (!a.equipment || Object.hasOwn(ITEMS, a.equipment)),
       ) ||
-      (data.eggOffers && !data.eggOffers.every((id) => babies.includes(id)))
+      (data.eggOffers && (!Array.isArray(data.eggOffers) || !data.eggOffers.length ||
+        data.eggOffers.length > OFFER_COUNT || new Set(data.eggOffers).size !== data.eggOffers.length ||
+        !data.eggOffers.every((id) => babies.includes(id)))) ||
+      (data.queue !== undefined && (!Array.isArray(data.queue) || data.queue.length > COMBAT.maxEnemies + 1 ||
+        !data.queue.every((q) => enemyIdFor(q.type) &&
+          (q.enemyId === undefined ? data.rulesVersion !== RULES_VERSION : enemyIdFor(q.type) === q.enemyId)))) ||
+      (data.rulesVersion === RULES_VERSION &&
+        (typeof data.firstBiomeCredited !== 'boolean' || typeof data.endlessPrepPending !== 'boolean'))
     )
       throw Error('Salvamento inválido');
     validateProfile(data.profile);
+    if (Object.keys(data).some((key) => key in Run.prototype)) throw Error('Campo de partida inválido');
     const g = Object.create(Run.prototype);
     Object.assign(g, clone(data));
     delete g.schema;
-    g.checkpoint = g.phase === 'battle' ? clone(data) : null;
+    if (g.rulesVersion !== RULES_VERSION) migrateRun(g);
     g.paused = false;
+    g.checkpoint = g.phase === 'battle' ? g.snapshot(false) : null;
     return g;
   }
 }

@@ -1,4 +1,5 @@
-import { createServer } from 'node:http';
+import { once } from 'node:events';
+import { createPreviewServer } from './preview-server.mjs';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -7,33 +8,24 @@ import os from 'node:os';
 const root = process.cwd(),
   temp = await fs.realpath(os.tmpdir()),
   profile = await fs.mkdtemp(path.join(temp, 'digitd-browser-'));
-const types = {
-  '.html': 'text/html',
-  '.css': 'text/css',
-  '.js': 'text/javascript',
-  '.png': 'image/png',
-  '.webp': 'image/webp',
+const server = createPreviewServer().listen(0, '127.0.0.1');
+if (!server.listening) await once(server, 'listening');
+const origin = 'http://127.0.0.1:' + server.address().port;
+const url = origin + '/digimon-td/';
+const artifactDir = path.join(root, 'local', 'browser', new Date().toISOString().replace(/[:.]/g, '-'));
+await fs.mkdir(artifactDir, { recursive: true });
+const shot = async (cdp, label) => {
+  const { data } = await cdp('Page.captureScreenshot', { format: 'png' });
+  await fs.writeFile(path.join(artifactDir, label + '.png'), Buffer.from(data, 'base64'), { flag: 'wx' });
 };
-const server = createServer(async (req, res) => {
-  try {
-    const pathname = new URL(req.url, 'http://localhost').pathname;
-    const f = path.resolve(root, '.' + (pathname === '/' ? '/index.html' : pathname));
-    if (!f.startsWith(root + path.sep)) throw Error();
-    const body = await fs.readFile(f);
-    res.writeHead(200, { 'Content-Type': types[path.extname(f)] || 'application/octet-stream' });
-    res.end(body);
-  } catch {
-    res.writeHead(404);
-    res.end();
-  }
-});
-await new Promise((r) => server.listen(0, '127.0.0.1', r));
-const url = 'http://127.0.0.1:' + server.address().port;
+console.log('Capturas locais ·', artifactDir);
 const chrome = spawn(
   'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
   [
     '--headless=new',
     '--disable-gpu',
+    '--disable-background-networking',
+    '--disable-sync',
     '--no-first-run',
     '--no-default-browser-check',
     '--remote-debugging-port=0',
@@ -91,9 +83,40 @@ try {
   };
   await cdp('Runtime.enable');
   await cdp('Page.enable');
-  if (process.argv.includes('--journeys')) {
+  await cdp('Network.enable');
+  await cdp('Network.setBlockedURLs', { urls: ['https://*'] });
+  const fresh = async (width, height, mobile = width < 600) => {
+    await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile });
+    await cdp('Emulation.setTouchEmulationEnabled', { enabled: mobile });
+    await cdp('Page.navigate', { url: 'about:blank' });
+    await cdp('Storage.clearDataForOrigin', { origin, storageTypes: 'all' });
+    await cdp('Page.navigate', { url });
+    await ready();
+  };
+  const ready = async () => {
+    for (let i = 0; i < 150; i++) {
+      if (await js('document.readyState==="complete" && !!document.querySelector("[data-act=new]")')) return;
+      await sleep(40);
+    }
+    throw Error('The menu did not load. ' + JSON.stringify(exceptions));
+  };
+  const reload = async () => {
+    await js('document.body.dataset.leaving="1"');
+    await cdp('Page.reload', { ignoreCache: true });
+    for (let i = 0; i < 100; i++) {
+      await sleep(30);
+      if (await js('!!document.body && !document.body.dataset.leaving')) return ready();
+    }
+    throw Error('Reload timeout');
+  };
+  const harness = { url, cdp, js, sleep, fresh, reload, shot: (name) => shot(cdp, name) };
+  if (process.argv.includes('--controls')) {
+    const { controls } = await import('./browser-controls-test.mjs');
+    await controls({ ...harness, downloads: path.join(profile, 'downloads') });
+    assert.deepEqual(exceptions, []);
+  } else if (process.argv.includes('--journeys')) {
     const { journeys } = await import('./browser-journey-test.mjs');
-    await journeys({ url, cdp, js, sleep });
+    await journeys(harness);
     assert.deepEqual(exceptions, []);
   } else {
     for (const [w, h, mobile] of [
@@ -101,19 +124,12 @@ try {
       [390, 844, true],
       [1280, 900, false],
     ]) {
-      await cdp('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile });
-      await cdp('Page.navigate', { url });
-      await sleep(400);
-      await cdp('Page.navigate', { url: 'about:blank' });
-      await sleep(200);
-      await cdp('Storage.clearDataForOrigin', { origin: url, storageTypes: 'all' });
-      await cdp('Page.navigate', { url });
-      await sleep(650);
+      await fresh(w, h, mobile);
       await js('document.querySelector("[data-act=new]").click()');
       await sleep(150);
       assert.equal(await js('document.querySelectorAll("[data-act=egg]").length'), 3);
       assert.equal(await js('document.documentElement.scrollWidth<=innerWidth+1'), true);
-      await js('document.querySelector("[data-act=egg]").click()');
+      await js('document.querySelector("[data-act=egg][data-egg=botamon]").click()');
       assert.equal(await js('document.querySelectorAll(".ally").length'), 1);
       await js('document.querySelector("[data-act=advance]").click()');
       await sleep(300);
@@ -121,7 +137,7 @@ try {
       assert.equal(await js('document.documentElement.scrollWidth<=innerWidth+1'), true);
       await js('document.querySelector("[data-act=cycle]").click()');
       assert.equal(
-        await js('document.querySelector(".ally").innerText.includes("Inimigo mais distante")'),
+        await js('document.querySelector(".ally-aim").getAttribute("aria-label").includes("Inimigo mais distante")'),
         true,
       );
       await js('document.querySelector("[data-act=details]").click()');
@@ -135,15 +151,13 @@ try {
         for (let i = 0; i < 60 && !(await js('!!document.querySelector("[data-act=card]")')); i++)
           await sleep(350);
         assert(await js('!!document.querySelector("[data-act=card]")'), 'first wave did not offer card');
-        const screenshot = await cdp('Page.captureScreenshot', { format: 'png' });
-        await fs.writeFile(path.join(root, '.test-v3-prep.png'), Buffer.from(screenshot.data, 'base64'));
+        await shot(cdp, 'prep');
         while (await js('!!document.querySelector("[data-act=card]")'))
           await js('document.querySelector("[data-act=card]").click()');
         await js('document.querySelector("[data-act=advance]").click()');
         await sleep(300);
       }
-      const screenshot = await cdp('Page.captureScreenshot', { format: 'png' });
-      await fs.writeFile(path.join(root, '.test-v3-' + w + '.png'), Buffer.from(screenshot.data, 'base64'));
+      await shot(cdp, 'battle-' + w);
       await js('document.querySelector("#home").click()');
       assert(await js('!!document.querySelector("[data-act=resume]")'));
       await cdp('Page.reload');

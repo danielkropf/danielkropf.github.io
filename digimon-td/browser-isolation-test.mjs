@@ -3,40 +3,13 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import fs from 'node:fs/promises';
-import { createServer } from 'node:http';
+import { createPreviewServer } from './preview-server.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
-const root = path.dirname(fileURLToPath(import.meta.url));
 const chromePath = process.env.CHROME_PATH || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
-const types = {
-  '.html': 'text/html',
-  '.css': 'text/css',
-  '.js': 'text/javascript',
-  '.png': 'image/png',
-  '.webp': 'image/webp',
-};
-async function serveGame(req, res) {
-  try {
-    const pathname = new URL(req.url, 'http://localhost').pathname;
-    const file = path.resolve(root, '.' + (pathname === '/' ? '/index.html' : pathname));
-    const type = types[path.extname(file)];
-    if (!file.startsWith(root + path.sep) || !type) throw Error('Unknown test asset');
-    const body = await fs.readFile(file);
-    // Fail closed even if the mock has not loaded.
-    res.writeHead(200, {
-      'Content-Type': type,
-      'Cache-Control': 'no-store',
-      'Content-Security-Policy':
-        "default-src 'self'; connect-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:",
-    });
-    res.end(body);
-  } catch {
-    res.writeHead(404).end();
-  }
-}
 
 // Runs before the page's ES modules. A simulated server survives page reloads.
 function installMock() {
@@ -64,7 +37,8 @@ function installMock() {
     const url = new URL(input, location.href);
     const data = options.body ? JSON.parse(options.body) : null;
     const method = options.method || 'GET';
-    if (mock.offline) throw new TypeError('offline-test');
+    if (mock.offline || (mock.offlineData && url.pathname.startsWith('/rest/')))
+      throw new TypeError('offline-test');
     if (url.pathname === '/auth/v1/token') {
       const id = data.email?.split('@')[0] || data.refresh_token;
       if (data.refresh_token) mock.refreshes++;
@@ -89,9 +63,19 @@ function installMock() {
       mock.errors.push('invalid revision');
       return Response.json({}, { status: 400 });
     }
+    // A navigation destroys the waiting document. Tests can close it on either
+    // side of the mock server's commit, with no timers or real network traffic.
+    if (mock.hold === 'before') {
+      mock.held = true;
+      await new Promise(() => {});
+    }
     rows[id] = { ...data, user_id: id };
     mock.writes.push({ id, run: data.payload.run?.id });
     mock.save();
+    if (mock.hold === 'after') {
+      mock.held = true;
+      await new Promise(() => {});
+    }
     if (mock.dropped) {
       mock.dropped = false;
       throw new TypeError('response-lost');
@@ -106,13 +90,14 @@ function installMock() {
   }
   const setItem = Storage.prototype.setItem;
   Storage.prototype.setItem = function (key, value) {
-    if (mock.quota && this === localStorage && key === 'digitd-gdd-v1')
+    if (this === localStorage &&
+      ((mock.quota && key === 'digitd-gdd-v1') || (mock.blockKey && key.startsWith(mock.blockKey))))
       throw new DOMException('quota-test', 'QuotaExceededError');
     return setItem.call(this, key, value);
   };
 }
 
-async function connect(browser, profile) {
+async function connect(browser, profile, targetId) {
   let port;
   for (let i = 0; i < 150 && !port; i++) {
     assert.equal(browser.exitCode, null, 'Chrome exited before opening a test tab');
@@ -124,7 +109,8 @@ async function connect(browser, profile) {
   }
   assert(port, 'Chrome debugging port missing');
   const tabs = await (await fetch('http://127.0.0.1:' + port + '/json/list')).json();
-  const ws = new WebSocket(tabs.find((t) => t.type === 'page').webSocketDebuggerUrl);
+  const page = tabs.find((t) => t.type === 'page' && (!targetId || t.id === targetId));
+  const ws = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((resolve, reject) => {
     ws.onopen = resolve;
     ws.onerror = reject;
@@ -161,7 +147,7 @@ async function connect(browser, profile) {
   return { ws, js, send, exceptions };
 }
 
-async function scenarios({ js, send, exceptions }, desktop, mobile) {
+function driver({ js, send, exceptions }, desktop) {
   const wait = async (expression, attempts = 100) => {
     for (let i = 0; i < attempts; i++) {
       if (await js(expression)) return;
@@ -225,6 +211,10 @@ async function scenarios({ js, send, exceptions }, desktop, mobile) {
     await send('Page.navigate', { url });
     await wait('!!document.querySelector("[data-act=new]")');
   };
+  return { js, send, exceptions, wait, el, click, act, read, open, close, login, logout, sync, newRun, navigate };
+}
+
+async function scenarios({ js, send, exceptions, wait, click, act, read, open, close, login, logout, sync, newRun, navigate }, desktop, mobile) {
   await navigate();
   await newRun();
   const guest = (await read()).run.id;
@@ -415,49 +405,66 @@ async function scenarios({ js, send, exceptions }, desktop, mobile) {
   console.log('PASS malformed bytes survive reload, export and confirmed reset, accounts intact');
 }
 
-await fs.access(chromePath);
-const servers = [createServer(serveGame), createServer(serveGame)];
-const temp = await fs.realpath(os.tmpdir());
-const profile = await fs.mkdtemp(path.join(temp, 'digitd-isolation-'));
-let chrome, client;
-try {
-  for (const server of servers) {
-    server.listen(0, '127.0.0.1');
-    await once(server, 'listening');
+export async function runIsolation(test) {
+  await fs.access(chromePath);
+  const servers = [createPreviewServer(), createPreviewServer()];
+  const temp = await fs.realpath(os.tmpdir());
+  const profile = await fs.mkdtemp(path.join(temp, 'digitd-isolation-'));
+  let chrome, client;
+  try {
+    for (const server of servers) {
+      server.listen(0, '127.0.0.1');
+      await once(server, 'listening');
+    }
+    chrome = spawn(
+      chromePath,
+      [
+        '--headless=new',
+        '--disable-gpu',
+        '--no-first-run',
+        '--no-default-browser-check',
+        '--disable-background-networking',
+        '--disable-sync',
+        '--disable-component-update',
+        '--no-proxy-server',
+        '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
+        '--remote-debugging-port=0',
+        '--user-data-dir=' + profile,
+        'about:blank',
+      ],
+      { stdio: 'ignore', windowsHide: true },
+    );
+    await once(chrome, 'spawn');
+    client = await connect(chrome, profile);
+    const [desktop, mobile] = servers.map((server) => 'http://127.0.0.1:' + server.address().port + '/');
+    const primary = driver(client, desktop);
+    primary.newTab = async () => {
+      const { targetId } = await client.send('Target.createTarget', { url: 'about:blank', background: true });
+      const peer = await connect(chrome, profile, targetId);
+      return {
+        ...driver(peer, desktop),
+        async dispose() {
+          peer.ws.close();
+          await client.send('Target.closeTarget', { targetId });
+        },
+      };
+    };
+    await test(primary, desktop, mobile);
+  } finally {
+    client?.ws.close();
+    for (const server of servers) {
+      server.close();
+      server.closeAllConnections();
+    }
+    if (chrome?.pid && chrome.exitCode === null) {
+      const exited = once(chrome, 'exit');
+      chrome.kill();
+      await exited;
+    }
+    assert.equal(path.dirname(await fs.realpath(profile)), temp);
+    assert(path.basename(profile).startsWith('digitd-isolation-'));
+    await fs.rm(profile, { recursive: true, force: true, maxRetries: 8, retryDelay: 300 });
   }
-  chrome = spawn(
-    chromePath,
-    [
-      '--headless=new',
-      '--disable-gpu',
-      '--no-first-run',
-      '--no-default-browser-check',
-      '--disable-background-networking',
-      '--disable-sync',
-      '--disable-component-update',
-      '--no-proxy-server',
-      '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
-      '--remote-debugging-port=0',
-      '--user-data-dir=' + profile,
-      'about:blank',
-    ],
-    { stdio: 'ignore', windowsHide: true },
-  );
-  await once(chrome, 'spawn');
-  client = await connect(chrome, profile);
-  await scenarios(client, ...servers.map((server) => 'http://127.0.0.1:' + server.address().port + '/'));
-} finally {
-  client?.ws.close();
-  for (const server of servers) {
-    server.close();
-    server.closeAllConnections();
-  }
-  if (chrome?.pid && chrome.exitCode === null) {
-    const exited = once(chrome, 'exit');
-    chrome.kill();
-    await exited;
-  }
-  assert.equal(path.dirname(await fs.realpath(profile)), temp);
-  assert(path.basename(profile).startsWith('digitd-isolation-'));
-  await fs.rm(profile, { recursive: true, force: true, maxRetries: 8, retryDelay: 300 });
 }
+
+if (path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await runIsolation(scenarios);

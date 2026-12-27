@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { ENEMIES, slug } from './data.js';
+import { ENEMIES, LINES, slug } from './data.js';
 import {
   Run,
   SPECIES,
@@ -8,6 +8,8 @@ import {
   BIOMES,
   MAX_TEAM,
   ITEMS,
+  SERVICES,
+  REROLL_COST,
   babies,
   CARDS,
   TYPES,
@@ -26,6 +28,19 @@ import {
   bossDescription,
   WAVES,
   WALL,
+  PROGRESSION,
+  COMBAT,
+  RULES_VERSION,
+  ENEMY_CATALOG,
+  enemyIdFor,
+  buildEnemyCatalog,
+  buildSpecies,
+  validateCatalog,
+  eggGoal,
+  eligible,
+  permanentBonus,
+  profileXpNeeded,
+  pathInfo,
 } from './engine-v3.js';
 
 function start(initial = 'botamon', seed = 1) {
@@ -241,7 +256,10 @@ check('T06/T07: ataque recorrente, três perdas, ovos extra e reposição sem cu
   r.team[1].equipment = 'shield';
   r.takeDamage(r.hp - r.team[3].maxHp + 15);
   r.wave = 4;
-  r.endWave();
+  assert(!r.endWave(), 'a live enemy or queued spawn must prevent settlement');
+  r.enemies = [];
+  r.queue = [];
+  assert(r.endWave());
   assert.equal(r.replacements, 3);
   assert.equal(r.normalEggs, 1);
   const left = r.hp;
@@ -255,7 +273,8 @@ check('T06/T07: ataque recorrente, três perdas, ovos extra e reposição sem cu
 check('T08: reroll útil garantido, seleção obsoleta e compra duplicada', () => {
   const r = start(),
     a = r.team[0];
-  r.coins = 100;
+  const budget = Math.max(100, 6 * REROLL_COST + SERVICES.heal + SERVICES.route);
+  r.coins = budget;
   r.shop = true;
   r.eggOffers = r.drawEggs();
   const original = r.snapshot();
@@ -279,7 +298,7 @@ check('T08: reroll útil garantido, seleção obsoleta e compra duplicada', () =
   const old = offer.cards.map((c) => c.id);
   assert(r.reroll(a.uid));
   assert(offer.cards.some((c) => !old.includes(c.id)));
-  assert.equal(r.coins, 22);
+  assert.equal(r.coins, budget - 6 * REROLL_COST - SERVICES.heal - SERVICES.route);
   r.coins = 0;
   assert(!r.reroll(a.uid));
 });
@@ -388,6 +407,8 @@ check('T09: escala independente do poder e quatro comportamentos de chefes', () 
       r.enemyAttack(e);
       assert(after - a.hp > before - after);
     }
+    assert.equal(r.lastWave.bossMove.uses, 1);
+    assert.equal(r.lastWave.bossMove.healed > 0, id === 'ice');
   }
 });
 
@@ -444,8 +465,11 @@ check('T10: marcos por trajetória, recruta tardio, bônus independente e endles
   late.ledger.punimon.seconds = 2;
   late.ledger.punimon.healing = 10;
   late.maturity = 2;
-  assert(r.finishPrep());
-  assert.equal(late.species, 'tsunomon');
+  r.phase = 'battle';
+  r.queue = [];
+  assert(r.endWave());
+  assert.equal(r.phase, 'victory');
+  assert.equal(late.species, 'punimon');
   assert(!profileEntry(r.profile, 'tsunomon').xp);
   assert(!profileEntry(r.profile, 'tsunomon').marks.length);
   assert(profileEntry(r.profile, 'punimon').xp > 0);
@@ -456,6 +480,10 @@ check('T10: marcos por trajetória, recruta tardio, bônus independente e endles
   assert(!r.settle(true));
   assert.deepEqual(full, r.profile);
   assert(r.continueEndless());
+  assert.equal(r.phase, 'prep');
+  assert(r.finishPrep());
+  assert.equal(late.species, 'tsunomon');
+  assert.equal(r.wave, 10);
   r.takeDamage(1e6);
   assert.equal(r.profile.records.runs, 1);
   assert.equal(r.profile.records.wins, 1);
@@ -475,7 +503,9 @@ check('T10: marcos por trajetória, recruta tardio, bônus independente e endles
 check('T11/T12: preparação e 1×, 2×, 4× terminam com o mesmo resultado', () => {
   const r = start();
   r.gain(r.team[0], 1000);
-  r.endWave();
+  r.phase = 'battle';
+  r.queue = [];
+  assert(r.endWave());
   assert(r.takeCard(r.team[0].uid, 0));
   const base = r.snapshot();
   assert.deepEqual(Run.restore(base).snapshot(), base);
@@ -500,4 +530,384 @@ check('T11/T12: preparação e 1×, 2×, 4× terminam com o mesmo resultado', ()
   const result = play(1);
   assert.deepEqual(play(2), result);
   assert.deepEqual(play(4), result);
+});
+
+function legacyCopy(r) {
+  const data = r.snapshot();
+  delete data.rulesVersion;
+  delete data.firstBiomeCredited;
+  delete data.endlessPrepPending;
+  delete data.profile.firstBiomeClears;
+  for (const q of data.queue ?? []) delete q.enemyId;
+  return data;
+}
+
+check('T03 · caso 07: soma em décimos, seed 78 e migração antes e depois de escolher a carta', () => {
+  let r = start('botamon', 78);
+  for (const upgrade of ['range', 'global', null]) {
+    assert(r.finishPrep());
+    r = Run.restore(r.snapshot());
+    finish(r);
+    if (r.eggOffers) assert(r.selectEgg(r.eggOffers.indexOf('botamon')));
+    if (upgrade) {
+      const o = r.offers[0];
+      assert(r.takeCard(o.uid, o.cards.findIndex((c) => c.id === upgrade)));
+    }
+  }
+  const a = r.team[0];
+  assert.equal(a.species, 'koromon');
+  assert.deepEqual([a.maturity, a.xp, a.pending], [5, 0, 2]);
+  assert.deepEqual([a.maxHp, stat(a).attack, stat(a).def], [137, 33, 8]);
+  for (const pending of [0, 1]) {
+    const old = legacyCopy(r);
+    Object.assign(old.team[0], { maturity: 4, xp: 108.99999999999999, pending, maxHp: 134 });
+    if (!pending) old.offers = old.offers.filter((o) => o.uid !== a.uid);
+    const untouched = structuredClone(old);
+    const fixed = Run.restore(old);
+    assert.deepEqual(old, untouched);
+    const x = fixed.team[0];
+    assert.deepEqual([x.maturity, x.xp, x.pending, x.maxHp], [5, 0, pending + 1, 137]);
+    assert.equal(fixed.offers.filter((o) => o.uid === a.uid).length, 1);
+    if (pending) assert.deepEqual(fixed.offers, old.offers);
+    const restored = fixed.snapshot();
+    assert.deepEqual(Run.restore(restored).snapshot(), restored);
+  }
+});
+
+check('T04 · caso 08: resolução simultânea, sorteio por UID, exceção exclusiva do destino escolhido', () => {
+  const r = start('pabumon', 3);
+  assert(r.add('pabumon'));
+  const [a, b] = r.team;
+  Object.assign(a, { maturity: 8, formKills: 63 });
+  Object.assign(b, { maturity: 6, formKills: 7 });
+  assert(eligible(a, r.profile, 'motimon'));
+  assert(!eligible(b, r.profile, 'motimon'));
+  for (const reverse of [false, true]) {
+    const g = Run.restore(r.snapshot());
+    if (reverse) assert(g.order(b.uid, -1));
+    const arranged = g.team.map((t) => t.uid);
+    assert(g.finishPrep());
+    assert.deepEqual(g.team.map((t) => t.uid), arranged);
+    assert.equal(g.team.find((t) => t.uid === a.uid).species, 'motimon');
+    assert.equal(g.team.find((t) => t.uid === b.uid).species, 'pabumon');
+    assert.deepEqual(g.newUnlocks, ['motimon']);
+    g.queue = [];
+    assert(g.endWave());
+    assert(g.finishPrep());
+    assert.equal(g.team.find((t) => t.uid === b.uid).species, 'motimon');
+  }
+  for (let seed = 1; seed < 12; seed++) {
+    const t = start('botamon', seed);
+    assert(t.add('botamon'));
+    for (const x of t.team) {
+      Object.assign(x, { species: 'agumon', maturity: 9, formKills: 4, hp: 1 });
+      assert.equal(evolutionConditions(x, 'greymon').kp, evolutionConditions(x, 'darktyrannomon').kp);
+    }
+    const other = Run.restore(t.snapshot());
+    assert(other.order(other.team[1].uid, -1));
+    assert(other.finishPrep() && t.finishPrep());
+    assert.deepEqual(t.team.map((x) => x.species), other.team.map((x) => x.species).reverse());
+    assert.equal(t.rngState, other.rngState);
+  }
+  const u = start('punimon');
+  const ally = place(u, 'gabumon');
+  Object.assign(ally, { maturity: 13, formKills: 12, affinity: { garurumon: 10 } });
+  assert(eligible(ally, u.profile, 'ogremon'));
+  assert(u.finishPrep());
+  assert.equal(ally.species, 'garurumon');
+  assert(!u.profile.unlocked.includes('ogremon'));
+});
+
+check('T09 · caso 09: o chefe sozinho não encerra a onda e as últimas cartas só voltam no endless', () => {
+  const r = start('botamon', 2);
+  r.biome = 'core';
+  r.wave = 8;
+  r.biomeWave = WAVES - 1;
+  r.startWave();
+  r.queue = [];
+  r.spawn({ type: BIOMES.core.boss, boss: true, x: 180 });
+  r.spawn({ type: BIOMES.core.foes[0], boss: false, x: 100 });
+  const [boss, remaining] = r.enemies;
+  const a = r.team[0];
+  a.ledger[a.species].seconds = 20;
+  r.kill(boss, a);
+  assert(!r.endWave());
+  assert.equal(r.phase, 'battle');
+  assert.equal(r.profile.records.wins, 0);
+  const lost = Run.restore(r.snapshot());
+  lost.kill({ boss: true, xp: 1, name: boss.name }, lost.team[0]);
+  lost.takeDamage(lost.hp);
+  assert.equal(lost.profile.records.wins, 0);
+  assert(!profileEntry(lost.profile, 'botamon').marks.includes('Vitória'));
+  r.kill(remaining, a);
+  assert(r.endWave());
+  assert.equal(r.phase, 'victory');
+  assert.equal(r.profile.records.wins, 1);
+  assert.equal(r.profile.currency, 14);
+  assert.equal(r.endlessPrepPending, true);
+  const win = r.snapshot();
+  assert(!r.endWave() && !r.abandon() && !r.settle(true));
+  assert.deepEqual(r.snapshot(), win);
+  const old = legacyCopy(r);
+  old.phase = 'prep';
+  old.victory = false;
+  old.profile = createProfile();
+  delete old.profile.firstBiomeClears;
+  delete old.results;
+  delete old.currencyCredited;
+  delete old.team[0].ledger.botamon.credited;
+  const migrated = Run.restore(old);
+  assert.equal(migrated.phase, 'victory');
+  assert.equal(migrated.profile.currency, 14);
+  assert.equal(migrated.profile.records.wins, 1);
+  assert.deepEqual(migrated.offers, old.offers);
+  const resumed = Run.restore(migrated.snapshot());
+  assert(resumed.continueEndless());
+  assert.equal(resumed.phase, 'prep');
+  assert(!resumed.finishPrep());
+  assert(!resumed.continueEndless());
+  assert(resumed.takeCard(a.uid, 0));
+  const partial = resumed.snapshot();
+  const after = Run.restore(partial);
+  assert.deepEqual(after.snapshot(), partial);
+  next(after);
+  assert.equal(after.wave, 10);
+  assert(after.abandon());
+  assert.equal(after.profile.currency, 14);
+  assert.deepEqual(after.results.xp, {});
+  assert.equal(after.profile.records.wins, 1);
+  const resolved = legacyCopy(r);
+  resolved.team[0].pending = 0;
+  resolved.offers = [];
+  const past = Run.restore(resolved);
+  assert(past.continueEndless());
+  assert.equal(past.phase, 'battle');
+  assert.equal(past.wave, 10);
+});
+
+check('T10: objetivo do primeiro bioma, cancelamento, derrota, migração e endless', () => {
+  let profile = createProfile();
+  const defaults = profile.unlocked.slice();
+  for (let seed = 1; seed <= 5; seed++) {
+    const first = new Run(profile, seed);
+    assert(first.selectEgg(0));
+    assert(!first.abandon());
+    assert(first.finishPrep());
+    finish(first);
+    assert(first.abandon());
+    profile = first.profile;
+    assert.equal(profile.firstBiomeClears, 0);
+    assert.deepEqual(profile.unlocked, defaults);
+  }
+  const early = new Run(profile, 12);
+  early.selectEgg(0);
+  early.finishPrep();
+  early.takeDamage(early.hp);
+  assert.equal(eggGoal(early.profile).clears, 0);
+  assert.equal(eggGoal(early.profile).next, 'pabumon');
+  for (const [i, id] of PROGRESSION.eggOrder.entries()) {
+    const game = new Run(profile, 20 + i);
+    assert(game.selectEgg(0));
+    game.wave = WAVES - 1;
+    game.biomeWave = WAVES - 1;
+    assert(game.finishPrep());
+    assert(!game.endWave());
+    assert.equal(eggGoal(game.profile).next, id);
+    game.queue = [];
+    assert(game.endWave());
+    assert.equal(game.lastWave.eggUnlocked, id);
+    assert.equal(game.profile.firstBiomeClears, i + 1);
+    assert(!game.endWave());
+    const saved = Run.restore(game.snapshot());
+    assert(saved.abandon());
+    assert.equal(saved.profile.firstBiomeClears, i + 1);
+    assert.equal(saved.profile.unlocked.filter((x) => x === id).length, 1);
+    profile = saved.profile;
+  }
+  assert.equal(eggGoal(profile).next, null);
+  assert.equal(eggGoal(profile).target, null);
+  const old = legacyCopy(new Run(profile, 12));
+  const resumed = Run.restore(old);
+  assert.deepEqual(resumed.profile.unlocked, profile.unlocked);
+  assert.equal(resumed.profile.firstBiomeClears, 0);
+  assert.equal(eggGoal(resumed.profile).next, null);
+  const prior = start();
+  prior.wave = 11;
+  prior.biomeWave = 2;
+  prior.endless = true;
+  prior.victory = true;
+  prior.startWave();
+  prior.queue = [];
+  assert(prior.endWave());
+  assert.equal(prior.profile.firstBiomeClears, 0);
+});
+
+check('Catálogo: IDs, rótulos e caminhos estáveis, versões futuras e dados incoerentes recusados', () => {
+  const sorted = (items) => items.toReversed().map((x, id) => ({ ...x, id }));
+  assert.deepEqual(buildSpecies(sorted(LINES)), SPECIES);
+  assert.deepEqual(buildEnemyCatalog(sorted(ENEMIES)), ENEMY_CATALOG);
+  assert.equal(ENEMY_CATALOG.darktyrannomon.type, SPECIES.darktyrannomon.type);
+  const opponents = Object.values(BIOMES).flatMap((b) => [...b.foes, b.boss]);
+  assert.deepEqual(new Set(opponents.map((c) => ENEMY_CATALOG[enemyIdFor(c)].type)), new Set(TYPES));
+  const badBiomes = structuredClone(BIOMES);
+  badBiomes.ice.next = ['forest'];
+  assert.throws(() => validateCatalog({ biomes: badBiomes }));
+  const badPaths = structuredClone(PATHS);
+  badPaths.agumon.greymon.required = 99;
+  assert.throws(() => validateCatalog({ paths: badPaths }));
+  const wrong = structuredClone(SPECIES);
+  wrong.agumon.next.push('botamon');
+  assert.throws(() => validateCatalog({ species: wrong }));
+  assert.throws(() => validateCatalog({ cards: [CARDS[0], ...CARDS] }));
+  const game = start();
+  const a = game.team[0];
+  const info = pathInfo(a.species, 'koromon');
+  assert.deepEqual(info.criteria, evolutionConditions(a, 'koromon').criteria.map(([name]) => name));
+  assert.equal(info.exceptionMaturity, 8);
+  assert.equal(pathInfo(a.species, 'ogremon'), null);
+  game.profile.species.botamon = {level: 3, xp: profileXpNeeded(2), marks:['Vitória']};
+  assert.deepEqual(permanentBonus(game.profile, 'botamon'), { attack: 3, def: 1, hp: 6 });
+  assert(game.finishPrep());
+  const data = game.snapshot();
+  const previous = Run.restore(legacyCopy(game));
+  assert.deepEqual(previous.queue, data.queue);
+  assert.throws(() => Run.restore({ ...data, rulesVersion: RULES_VERSION + 1 }));
+  data.queue[0].enemyId = 'piedmon';
+  assert.throws(() => Run.restore(data));
+});
+
+check('Catálogo: destino de laboratório isolado, ordens de leitura e desempate após retomada', () => {
+  const original = start();
+  const a = place(original, 'agumon');
+  a.maturity = 9;
+  a.formKills = 4;
+  a.hp = 1;
+  const snapshot = original.snapshot();
+  const draws = (r) => [0, 0.45, 0.51, 0.999].map((roll) => chooseEvolution(r.team[0], r.profile, () => roll));
+  const oldDraws = draws(original);
+  assert.deepEqual(oldDraws, ['greymon', 'greymon', 'darktyrannomon', 'darktyrannomon']);
+  // Exercise a new destination only in memory. No new form is shipped.
+  const species = structuredClone(SPECIES);
+  const paths = structuredClone(PATHS);
+  species.trial = { ...species.greymon, id: 'trial', name: 'Trial', skillId: 'trial.attack', next: [] };
+  species.agumon.next = ['trial', ...species.agumon.next.toReversed()];
+  paths.trial = {};
+  paths.agumon.trial = { ...paths.agumon.greymon, id: 'agumon>trial', drawOrder: 2, weights: { hp: 5 } };
+  assert(validateCatalog({ species, paths, cards: CARDS.toReversed() }));
+  const duplicate = structuredClone(paths);
+  duplicate.agumon.trial.drawOrder = duplicate.agumon.greymon.drawOrder;
+  assert.throws(() => validateCatalog({ species, paths: duplicate }), /ordem do sorteio/);
+  const originalLinks = SPECIES.agumon.next;
+  try {
+    SPECIES.agumon.next = species.agumon.next;
+    SPECIES.trial = species.trial;
+    PATHS.agumon.trial = paths.agumon.trial;
+    PATHS.trial = {};
+    const restored = Run.restore(structuredClone(snapshot));
+    assert.deepEqual(restored.snapshot(), snapshot, 'old preparation with a new locked branch');
+    assert.deepEqual(draws(restored), oldDraws);
+    const ally = restored.team[0];
+    restored.profile.unlocked.push('trial');
+    ally.pending = 1;
+    restored.offers = [{ uid: ally.uid, cards: [CARDS.find((c) => c.id === 'hp')] }];
+    assert(restored.takeCard(ally.uid, 0));
+    assert.equal(ally.affinity.trial, 5);
+    assert(restored.evolve(ally));
+    assert.equal(ally.species, 'trial');
+    assert.equal(Run.restore(restored.snapshot()).team[0].species, 'trial');
+  } finally {
+    SPECIES.agumon.next = originalLinks;
+    delete SPECIES.trial;
+    delete PATHS.agumon.trial;
+    delete PATHS.trial;
+  }
+  assert(validateCatalog());
+});
+
+// P30/P44 playtest hypotheses. Keep these interaction rules explicit until
+// the designer chooses the final stacking and support-credit behavior.
+function statusPair(id) {
+  const r = start(id);
+  assert(r.add(id));
+  r.startWave();
+  r.queue = [];
+  r.spawn({ type: BIOMES.core.boss, boss: false, x: 180 });
+  const [first, second] = r.team;
+  const target = r.enemies[0];
+  target.y = 320;
+  first.cooldown = second.cooldown = 100;
+  first.formUp.talent = 2;
+  const ticks = (count) => {
+    for (let i = 0; i < count; i++) r.step(1 / 30);
+  };
+  return { r, first, second, target, ticks };
+}
+
+check('T05/T10 · venenos: último atacante, relógio contínuo, dano, abate e perda do autor', () => {
+  const { r, first, second, target, ticks } = statusPair('yuramon');
+  const pulse = Math.round(COMBAT.poisonInterval * 30);
+  r.impact(first, target);
+  assert(stat(first).potency > stat(second).potency);
+  ticks(pulse - 1);
+  const nextPulse = target.poison.next;
+  r.impact(second, target);
+  assert.deepEqual(target.poison, {
+    uid: second.uid, next: nextPulse, ticks: COMBAT.poisonTicks, damage: stat(second).potency,
+  });
+  const firstDamage = first.ledger.yuramon.damage;
+  const secondDamage = second.ledger.yuramon.damage;
+  const before = target.hp;
+  ticks(1);
+  const hit = before - target.hp;
+  assert(hit > 0);
+  assert.equal(target.poison.ticks, COMBAT.poisonTicks - 1);
+  ticks(pulse * COMBAT.poisonTicks);
+  assert.equal(target.poison, null);
+  assert.equal(before - target.hp, hit * COMBAT.poisonTicks);
+  assert.equal(first.ledger.yuramon.damage, firstDamage);
+  assert.equal(second.ledger.yuramon.damage - secondDamage, before - target.hp);
+
+  r.impact(second, target);
+  r.impact(first, target);
+  assert.equal(target.poison.uid, first.uid);
+  const afterDirect = target.hp;
+  r.takeDamage(first.hp);
+  ticks(pulse);
+  assert.equal(target.poison, null);
+  assert.equal(target.hp, afterDirect, 'veneno sem autor ativo não causa dano nem volta ao dono anterior');
+
+  const finisher = statusPair('yuramon');
+  finisher.r.impact(finisher.first, finisher.target);
+  finisher.r.impact(finisher.second, finisher.target);
+  finisher.target.hp = 1;
+  finisher.ticks(pulse);
+  assert.equal(finisher.first.ledger.yuramon.kills, 0);
+  assert.equal(finisher.second.ledger.yuramon.kills, 1);
+  assert.equal(finisher.r.kills, 1);
+});
+
+check('T05/T10 · lentidão: vale a mais forte, renovar não soma, baixa e expiração', () => {
+  const { r, first, second, target, ticks } = statusPair('punimon');
+  const strong = stat(first).effect;
+  const weak = stat(second).effect;
+  const duration = Math.round(COMBAT.slowDuration * 30);
+  assert(strong > weak);
+  r.impact(second, target);
+  assert.equal(target.slowAmount, weak);
+  r.impact(first, target);
+  assert.equal(target.slowAmount, strong);
+  ticks(10);
+  assert(target.slow < COMBAT.slowDuration);
+  r.takeDamage(first.hp);
+  r.impact(second, target);
+  assert.equal(target.slow, COMBAT.slowDuration);
+  assert.equal(target.slowAmount, strong);
+  const y = target.y;
+  ticks(duration - 1);
+  assert.equal(target.slowAmount, strong);
+  assert(Math.abs(target.y - y - (duration - 1) * target.speed * (1 - strong) / 30) < 1e-8);
+  ticks(1);
+  assert.equal(target.slowAmount, 0);
+  assert.equal(target.slow, 0);
+  assert.equal(second.ledger.punimon.healing, 0);
 });

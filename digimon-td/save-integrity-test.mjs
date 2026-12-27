@@ -1,7 +1,7 @@
 // T11/T12: deterministic browser-independent regressions. In-memory storage only.
 import assert from 'node:assert/strict';
-import { Run, createProfile, xpNeeded } from './engine-v3.js';
-import { slot, SaveStore, validateSave } from './save-store.js';
+import { Run, createProfile, xpNeeded, ITEMS } from './engine-v3.js';
+import { slot, SaveStore, validateSave, prepareSave } from './save-store.js';
 import { saveFingerprint } from './save-reconcile.js';
 
 function memory() {
@@ -39,6 +39,8 @@ const old = start();
 old.wave = old.biomeWave = 1;
 old.gain(old.team[0], xpNeeded(1) + xpNeeded(2));
 old.team[0].hp = old.team[0].maxHp;
+old.phase = 'battle';
+old.queue = [];
 old.endWave();
 old.offers[0].cards = [
   {
@@ -69,6 +71,11 @@ old.offers[0].cards = [
 ];
 const legacy = payload(old);
 delete legacy.run.lastWave;
+delete legacy.run.rulesVersion;
+delete legacy.run.firstBiomeCredited;
+delete legacy.run.endlessPrepPending;
+delete legacy.run.profile.firstBiomeClears;
+delete legacy.profile.firstBiomeClears;
 const storage = memory();
 const raw = JSON.stringify(legacy);
 storage.setItem(slot(null), raw);
@@ -94,6 +101,34 @@ assert.equal(prep.team[0].pending, 1);
 assert.equal(prep.offers.length, 1);
 assert.deepEqual(reopen(prep).snapshot(), prep.snapshot(), 'leave one individual choice pending');
 console.log('PASS T11 legacy guest migration, prior card and pending preparation');
+
+// A migration that creates one missing level-up must be idempotent. If the
+// browser cannot save the recovery copy, the old source must remain readable.
+const partial = structuredClone(legacy);
+partial.run.team[0].xp = xpNeeded(partial.run.team[0].maturity) - 1e-12;
+const migratedPartial = prepareSave(partial);
+assert(migratedPartial.migrated);
+assert.equal(migratedPartial.payload.run.team[0].pending, partial.run.team[0].pending + 1);
+assert.equal(migratedPartial.payload.run.offers.length, 1);
+assert.deepEqual(prepareSave(migratedPartial.payload).payload, migratedPartial.payload);
+const protectedMemory = memory();
+const prior = JSON.stringify({ ...partial, format: 2, owner: 'a' });
+protectedMemory.setItem(slot('a'), prior);
+const updating = new SaveStore('a', protectedMemory);
+updating.read();
+protectedMemory.full = true;
+assert.throws(() => updating.write(migratedPartial.payload));
+assert.equal(protectedMemory.getItem(updating.key), prior);
+protectedMemory.full = false;
+updating.write(migratedPartial.payload);
+assert.equal(protectedMemory.getItem(updating.key + ':recovery:local'), prior);
+const silent = memory();
+silent.setItem = () => {};
+const unconfirmed = new SaveStore('a', silent);
+assert.throws(() => unconfirmed.write(migratedPartial.payload), /confirmou/);
+assert.throws(() => unconfirmed.backup(migratedPartial.payload, 'teste'), /confirmou/);
+assert.equal(unconfirmed.last, null);
+console.log('PASS T11 XP migration, original preserved under quota and silent writes rejected');
 
 const tab1 = new SaveStore('a', storage);
 const tab2 = new SaveStore('a', storage);
@@ -139,11 +174,13 @@ assert.equal(replay.time, 0);
 assert.equal(replay.team[0].uid, uid);
 assert.equal(replay.team[0].equipment, 'claw');
 assert.deepEqual(replay.inventory, ['shield']);
-assert.equal(replay.coins, 50);
+assert.equal(replay.coins, 90 - ITEMS.claw.cost - ITEMS.shield.cost);
 console.log('PASS T11 mid-wave exit restores purchases, inventory, order, HP, targeting and queue');
 
 const invalid = {
   'unknown schema': (s) => s.run.schema++,
+  'future rules': (s) => s.run.rulesVersion++,
+  'inconsistent enemy identity': (s) => (s.run.queue[0].enemyId = 'missing'),
   'unknown envelope': (s) => (s.format = 999),
   'profile mismatch': (s) => s.profile.currency++,
   'empty queue': (s) => (s.run.queue = []),
@@ -156,6 +193,9 @@ const invalid = {
   'duplicate UID': (s) => (s.run.team[1].uid = s.run.team[0].uid),
   'missing ledger': (s) => delete s.run.team[0].ledger,
   'invalid speed': (s) => (s.run.speed = 0),
+  'egg formatted as list': (s) => (s.run.lastWave.eggUnlocked = ['pabumon']),
+  'grown form as egg': (s) => (s.run.lastWave.eggUnlocked = 'agumon'),
+  'invalid boss count': (s) => (s.run.lastWave.bossMove = { uses: 0, healed: 1 }),
 };
 for (const [name, mutate] of Object.entries(invalid)) {
   const candidate = structuredClone(initial);

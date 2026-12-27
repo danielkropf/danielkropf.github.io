@@ -208,22 +208,143 @@ footer {
   margin: 3vh auto;
   padding: clamp(16px, 3vw, 36px);
 }
+header b span {
+  color: var(--accent);
+}
+header nav button {
+  background: transparent;
+  border-color: var(--border);
+}
 .home {
+  max-width: 980px;
+  overflow: hidden;
+  padding: 0;
+  box-shadow: 0 18px 52px #02091666;
+}
+.welcome {
+  padding: clamp(22px, 5vw, 62px);
   background:
-    linear-gradient(90deg, #0c202cf9 5%, #0c202cb8),
-    url('assets/arena.webp') center 20% / cover;
+    linear-gradient(90deg, #081d2af7, #0a202dbf 48%, #0d263238 85%),
+    linear-gradient(0deg, #142534d9, transparent 45%),
+    url('assets/arena.webp') center 46% / cover;
+}
+.welcome-party {
+  display: none;
+}
+@media (min-width: 960px) {
+  .welcome {
+    position: relative;
+  }
+  .welcome-party {
+    position: absolute;
+    right: 5%;
+    top: 50%;
+    width: 34%;
+    transform: translateY(-50%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+  }
+  .welcome-party img {
+    width: 32%;
+    height: auto;
+    filter: drop-shadow(0 8px 4px #02132188);
+  }
+  .welcome-party img:nth-child(2) {
+    transform: translateY(28%);
+  }
+  .large-text .welcome :is(p, .row) {
+    max-width: 58%;
+  }
+}
+@media (max-width: 959px) and (min-height: 700px) and (orientation: portrait) {
+  .welcome-party {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 6px;
+    margin: clamp(18px, 4vh, 40px) auto 20px;
+  }
+  .welcome-party img {
+    width: min(29%, 110px);
+    height: auto;
+    filter: drop-shadow(0 6px 4px #021321a1);
+  }
+  .welcome-party img:nth-child(2) {
+    transform: translateY(22%);
+  }
 }
 .home h1 {
-  font-size: clamp(32px, 6vw, 56px);
+  font-size: clamp(34px, 6vw, 64px);
+  letter-spacing: -.045em;
   margin: 10px 0;
 }
 .home p {
-  max-width: 36em;
+  max-width: 32em;
   color: #e5f1f9;
 }
-.home .row,
+.welcome p {
+  max-width: 27em;
+  font-size: 1.08em;
+}
+.welcome .current {
+  color: var(--gold);
+  font-size: 1em;
+  font-weight: 600;
+}
 .hero .row {
   margin-block: 20px;
+}
+.welcome .row {
+  margin: 25px 0 0;
+}
+.welcome button {
+  padding-inline: 20px;
+}
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-block: 1px solid var(--border);
+  background: #0b202e;
+}
+.stats > div {
+  display: grid;
+  gap: 4px;
+  text-align: center;
+  padding: 14px 8px;
+}
+.stats > div + div {
+  border-left: 1px solid var(--border);
+}
+.stats b {
+  color: var(--accent);
+  font-size: 1.5em;
+  font-variant-numeric: tabular-nums;
+}
+.stats em {
+  color: var(--muted);
+  font-style: normal;
+  font-size: .72em;
+}
+.home-bottom {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 20px clamp(16px, 4vw, 44px);
+}
+.home-bottom p {
+  max-width: 38em;
+  margin: 0;
+  color: var(--muted);
+}
+.home-bottom details[open] {
+  flex: 1 1 240px;
+}
+.home-bottom .prefs {
+  margin-top: 8px;
 }
 .hint {
   font-size: 14px;
@@ -314,9 +435,107 @@ footer {
 .grid-collection .card {
   min-height: 120px;
 }
-.species details {
+.species button {
   width: 100%;
+  margin-top: auto;
 }
+.goal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  background: #0c1c29;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  margin-block: 14px;
+  padding: 12px 14px;
+}
+.goal b {
+  color: var(--gold);
+}
+.goal small {
+  flex-basis: 100%;
+}
+.result h1 {
+  margin-top: 4px;
+  color: var(--accent);
+}
+#modalContent :is(h3, .meter) {
+  margin-top: 14px;
+}
+#modalContent .meter {
+  margin-bottom: 8px;
+}
+.event > :last-child {
+  margin-bottom: 0;
+}
+.inspect h2 {
+  margin-bottom: 6px;
+  color: var(--accent);
+}
+#modalContent summary {
+  padding: 10px 0;
+  color: var(--gold);
+}
+.offer-title {
+  display: grid;
+  align-items: center;
+  gap: 8px;
+  grid-template-columns: 42px minmax(0, 1fr) auto;
+  margin-bottom: 10px;
+}
+.offer-title img {
+  width: 42px;
+  height: 42px;
+}
+.offer-title h3 {
+  margin: 0;
+}
+.offer .row {
+  justify-content: space-between;
+}
+.offer .row b {
+  color: var(--gold);
+  font-size: .95em;
+}
+.offer [data-feedback] {
+  margin-top: 8px;
+  min-height: 1.45em;
+}
+.offer .choices {
+  margin-top: 8px;
+}
+.offer .gain {
+  font-weight: 650;
+}
+.offer .tendency {
+  color: #bde0fa;
+}
+.prep-grid [tabindex="-1"] {
+  scroll-margin-top: 12px;
+}
+.prep-grid .title-row {
+  margin-bottom: 8px;
+}
+.prep-grid .title-row :is(h1,h2) {
+  margin: 0;
+}
+.jump-team {
+  font-size: 13px;
+  padding: 4px 8px;
+}
+.prep-main .panel:has(.eggs) [data-feedback]:not(:empty),
+.prep-grid .advance [data-feedback]:not(:empty) {
+  margin: 8px 0;
+}
+button:focus-visible, select:focus-visible, [tabindex="-1"]:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+[id^=offer-]:focus-visible, .ally .name:focus-visible {
+  outline-offset: 2px;
+}
+
 .record summary,
 .species summary {
   padding: 10px 0;
@@ -459,47 +678,10 @@ footer {
   color: var(--muted);
 }
 .layout {
-  grid-template-columns: minmax(260px, 1fr) minmax(290px, 420px) minmax(246px, 1fr);
-  grid-template-areas: 'team field controls';
   align-items: start;
-  gap: 12px;
-}
-.team-panel {
-  grid-area: team;
-  padding: 12px;
-}
-.info-panel {
-  grid-area: controls;
-  padding: 12px;
-}
-.info-panel p,
-.info-panel small,
-.info-panel [data-act='menu'] {
-  display: block;
-  margin: 10px 0 0;
-}
-.info-panel .boss {
-  color: var(--gold);
-}
-#battleStatus {
-  font-variant-numeric: tabular-nums;
-}
-.view-battle .ally {
-  grid-template-columns: 43px minmax(0, 1fr) 55px;
-  padding: 7px;
-  margin-top: 6px;
-}
-.view-battle .actionrow {
-  grid-column: 3;
-  flex-direction: column;
-  align-items: stretch;
-}
-.view-battle .actionrow button {
-  font-size: 12px;
 }
 .field {
-  grid-area: field;
-  width: min(100%, max(280px, calc((100svh - 210px) * 0.63157)));
+  width: min(100%, var(--arena-max, 360px));
   margin: 0 auto;
   border: 1px solid #658b83;
   border-radius: 14px;
@@ -509,7 +691,7 @@ footer {
 canvas {
   width: 100%;
   display: block;
-  aspect-ratio: 360/570;
+  height: auto;
   touch-action: manipulation;
 }
 .forest {
@@ -536,29 +718,80 @@ canvas {
     linear-gradient(var(--sky), var(--ground));
 }
 dialog {
-  width: min(94vw, 530px);
-  max-height: 88svh;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  width: min(94vw, 550px);
+  max-width: calc(100vw - 20px);
+  max-height: 90svh;
+  overflow: hidden;
   border: 1px solid #628390;
   border-radius: 16px;
-  padding: 18px;
+  padding: 0;
   background: #122331;
   color: var(--text);
   overflow-wrap: anywhere;
 }
+dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+#closeModal {
+  flex: none;
+  align-self: flex-end;
+  margin: 8px 12px;
+  min-height: 44px;
+}
+#modalContent {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px clamp(12px, 3vw, 24px) 18px;
+  border-top: 1px solid var(--border);
+}
+#closeModal[hidden] + #modalContent {
+  border: none;
+  padding-top: 22px;
+}
 dialog::backdrop {
   background: #020810ce;
 }
-dialog input,
-dialog button {
-  margin: 3px 3px 3px 0;
+#modalContent :is(input,button) {
+  margin: 4px 4px 4px 0;
 }
-dialog input,
-dialog label,
-dialog textarea {
+#modalContent input:not([type=checkbox]),
+#modalContent label,
+#modalContent textarea {
   width: 100%;
   max-width: 100%;
+}
+#modalContent input[type=checkbox] {
+  min-height: 20px;
+  width: 20px;
+  height: 20px;
+  vertical-align: middle;
+  accent-color: var(--accent);
+}
+#modalContent label {
+  display: block;
+  padding: 5px 0;
+}
+#modalContent [role=alert]:not(:empty) {
+  border-left: 3px solid var(--danger);
+  background: #381d28;
+  color: #ffe8e6;
+  padding: 9px;
+}
+#modalContent [role=status]:not(:empty) {
+  color: var(--gold);
+  font-weight: 650;
+}
+.confirm-actions {
+  display: grid;
+  align-items: start;
+  gap: 10px;
+}
+#modalContent .danger-action {
+  background: #4b2331;
+  border-color: var(--danger);
+  color: #ffdedb;
+  justify-self: end;
 }
 textarea {
   height: 118px;
@@ -585,23 +818,29 @@ textarea {
 .danger {
   color: var(--danger);
 }
-#gameEvent {
-  position: fixed;
-  z-index: 5;
-  bottom: max(12px, env(safe-area-inset-bottom));
-  left: 50%;
-  transform: translateX(-50%);
-  width: max-content;
-  max-width: calc(100vw - 24px);
-  padding: 8px 14px;
+.sr-only {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+[data-feedback] {
+  display: block;
+}
+[data-feedback]:empty {
+  display: none;
+}
+.gain-note {
   color: var(--accent);
-  background: #071720f5;
-  border: 1px solid #419b87;
-  border-radius: 10px;
-  box-shadow: 0 4px 20px #0008;
-  text-align: center;
-  pointer-events: none;
-  font-size: 14px;
+  font-weight: 650;
+}
+.ally-feedback {
+  grid-column: 1/-1;
+}
+#gameEvent {
+  overflow-wrap: anywhere;
 }
 #saveStatus {
   display: block;
@@ -615,39 +854,6 @@ textarea {
 }
 
 @media (max-width: 900px) {
-  .layout {
-    grid-template-columns: 1fr 1fr;
-    grid-template-areas: 'controls controls' 'field team';
-  }
-  .info-panel {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    padding: 5px 9px;
-    margin-bottom: 0;
-    gap: 4px;
-  }
-  .info-panel h2,
-  .info-panel [data-act='menu'] {
-    display: none;
-  }
-  .info-panel small,
-  .info-panel p {
-    margin: 0;
-    font-size: 13px;
-  }
-  .info-panel .row {
-    flex-wrap: nowrap;
-    gap: 6px;
-  }
-  .info-panel button {
-    padding: 4px 9px;
-    font-size: 13px;
-  }
-  .field {
-    width: min(100%, max(230px, calc((100svh - 255px) * 0.63157)));
-  }
   .prep-grid {
     grid-template-columns: 1fr;
   }
@@ -706,6 +912,44 @@ textarea {
   .hero {
     margin: 0;
   }
+  .home {
+    padding: 0;
+  }
+  .welcome {
+    padding: 22px 16px;
+    background:
+      linear-gradient(90deg,#0b1e2be6,#112a36b3),
+      url('assets/arena.webp') center 46% / cover;
+  }
+  .welcome .row {
+    margin-top: 16px;
+  }
+  .welcome button {
+    padding-inline: 12px;
+  }
+  .stats > div {
+    padding: 10px 3px;
+  }
+  .home-bottom {
+    padding: 14px 16px;
+    gap: 5px;
+  }
+  .offer-title {
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+  }
+  .offer-title img {
+    width: 36px;
+    height: 36px;
+  }
+  .offer-title button {
+    padding-inline: 9px;
+  }
+  .offer .row {
+    gap: 4px;
+  }
+  .offer .row b {
+    font-size: 14px;
+  }
   .hud {
     padding: 6px 9px;
     margin-bottom: 6px;
@@ -730,49 +974,6 @@ textarea {
   }
   .health strong {
     display: block;
-  }
-  .layout {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: 'controls' 'field' 'team';
-    gap: 6px;
-  }
-  .info-panel {
-    padding: 5px 8px;
-    margin-bottom: 0;
-  }
-  .info-panel small {
-    width: 100%;
-    font-size: 12px;
-  }
-  .field {
-    width: min(100%, max(176px, calc((100svh - 235px) * 0.63157)));
-  }
-  .layout:has(.boss) .field {
-    width: min(100%, max(170px, calc((100svh - 275px) * 0.63157)));
-  }
-  .team-panel {
-    padding: 8px;
-  }
-  .team-panel h2 {
-    font-size: 15px;
-    margin: 0;
-  }
-  .ally-list {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px;
-    margin-top: 6px;
-  }
-  .view-battle .ally {
-    margin: 0;
-    grid-template-columns: 34px minmax(0, 1fr);
-    padding: 7px;
-    align-content: start;
-  }
-  .view-battle .actionrow {
-    grid-column: 1/-1;
-    flex-direction: row;
-    align-self: end;
   }
   .choices {
     gap: 7px;
@@ -874,16 +1075,6 @@ textarea {
     padding: 4px 6px;
   }
 
-  .view-battle .ally-list {
-    grid-template-columns: 1fr;
-  }
-  .view-battle .ally {
-    grid-template-columns: 34px minmax(0, 1fr) 53px;
-  }
-  .view-battle .actionrow {
-    grid-column: 3;
-    flex-direction: column;
-  }
   .eggs .card {
     grid-template-columns: 48px minmax(0, 1fr) auto;
   }
@@ -910,24 +1101,12 @@ textarea {
   }
 }
 
-.view-battle ~ #gameEvent {
-  top: max(12px, env(safe-area-inset-top));
-  bottom: auto;
-}
 .record ol {
   padding-left: 22px;
 }
 .record li {
   padding: 6px 0;
 }
-@media (max-width: 680px) {
-  .view-battle ~ #gameEvent {
-    top: var(--flash-y, 240px);
-    max-width: min(94vw, 350px);
-    padding: 6px 10px;
-  }
-}
-
 .prefs,
 .prefs label {
   display: flex;
@@ -980,36 +1159,10 @@ textarea {
 .large-text .view-battle :is(.hud strong, .hud h2) {
   font-size: 16px;
 }
-.large-text .view-battle .actionrow button {
-  padding-inline: 2px;
-}
-.large-text .view-battle .ally-list {
-  grid-template-columns: 1fr;
-}
-.large-text .view-battle .ally {
-  grid-template-columns: 40px minmax(0, 1fr) 60px;
-}
-.large-text .view-battle .actionrow {
-  grid-column: 3;
-  flex-direction: column;
-}
 .large-text .offer .choices {
   grid-template-columns: 1fr;
 }
 @media (max-width: 680px) {
-  .large-text .view-battle .info-panel .row button {
-    padding-inline: 6px;
-    font-size: 15px;
-  }
-  .large-text .view-battle #battleStatus {
-    font-size: 14px;
-  }
-  .large-text .field {
-    width: min(100%, max(165px, calc((100svh - 310px) * 0.63157)));
-  }
-  .large-text .layout:has(.boss) .field {
-    width: min(100%, max(155px, calc((100svh - 350px) * 0.63157)));
-  }
   .large-text .offer .card,
   .large-text .shop .choices,
   .large-text .grid-collection {
@@ -1023,4 +1176,268 @@ textarea {
     grid-row: auto;
     margin: 0;
   }
+}
+
+/* Battle. On small screens the numbered controls share the canvas axis.
+   The longer readouts stay available underneath, without duplicating actions. */
+.layout {
+  grid-template-columns: minmax(324px, 1fr) minmax(220px, 400px) minmax(226px, .84fr);
+  grid-template-areas: "team field controls";
+  gap: 12px;
+}
+.team-panel {
+  grid-area: team;
+  padding: 10px;
+}
+.info-panel {
+  grid-area: controls;
+  padding: 12px;
+}
+.field {
+  grid-area: field;
+}
+.info-panel .row {
+  gap: 6px;
+}
+.info-panel .row button {
+  padding-inline: 9px;
+}
+#battleStatus {
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+  font-weight: 650;
+}
+.battle-note {
+  display: block;
+  min-height: 4.2em;
+  border-left: 2px solid var(--accent);
+  padding: 4px 0 4px 9px;
+  margin-block: 14px;
+}
+.battle-help p {
+  font-size: 14px;
+}
+#aimTitle {
+  margin: 0 0 8px;
+  font-size: 17px;
+}
+.ally-list {
+  display: grid;
+  gap: 6px;
+}
+.view-battle .ally {
+  grid-template-columns: minmax(0, 1fr) 79px;
+  grid-template-areas: "readings target";
+  padding: 6px;
+  margin-top: 0;
+  min-width: 0;
+}
+.ally-data {
+  grid-area: readings;
+  display: grid;
+  align-items: center;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  gap: 7px;
+  min-width: 0;
+}
+.ally-data button {
+  font-size: 12px;
+  padding: 4px 6px;
+}
+.ally-data .name {
+  font-size: 14px;
+  font-weight: 700;
+}
+.ally-data .portrait b {
+  width: 16px;
+  height: 16px;
+  font-size: 11px;
+  left: -4px;
+  bottom: -4px;
+}
+.ally-data .readings {
+  line-height: 1.27;
+}
+.ally-data .readings small {
+  font-size: 11.5px;
+}
+.ally-data .meter:not(.cool) {
+  margin: 3px 0;
+  height: 5px;
+}
+.ally-aim {
+  grid-area: target;
+  align-self: stretch;
+  padding: 4px;
+  font-size: 12px;
+  line-height: 1.2;
+  color: #e3f8f3;
+}
+.ally-aim b {
+  display: block;
+  color: var(--accent);
+  font-size: 14px;
+}
+.ally-aim:hover {
+  border-color: var(--accent);
+}
+.target-short {
+  display: none;
+}
+.ally-list .empty-slot {
+  margin: 0;
+}
+.contrast .welcome, .contrast .stats, .contrast .event, .contrast dialog,
+.contrast .goal, .contrast .chips > span {
+  background: #091221;
+  border-color: var(--border);
+}
+.contrast :is(.home p, .offer .tendency, .ally-aim) {
+  color: white;
+}
+.large-text :is(.ally-data .name, .ally-aim, .ally-data button, .offer .row b, .jump-team) {
+  font-size: 16px;
+}
+
+@media (max-width: 1000px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr) minmax(326px, 1fr);
+    grid-template-areas: "controls controls" "field team";
+    gap: 8px;
+  }
+  .info-panel {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    padding: 5px 10px;
+    margin: 0;
+  }
+  .info-panel h2,
+  .battle-help {
+    display: none;
+  }
+  .info-panel .row {
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+  }
+  .info-panel .row button {
+    font-size: 14px;
+    padding: 4px 8px;
+  }
+  .battle-note {
+    min-height: 0;
+    margin: 0;
+  }
+}
+
+@media (max-width: 680px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "controls" "field" "team";
+    gap: 6px;
+  }
+  .info-panel {
+    display: block;
+    padding: 5px 7px;
+  }
+  .info-panel .row {
+    gap: 5px;
+  }
+  .info-panel .row button {
+    padding-inline: 8px;
+    font-size: 13px;
+  }
+  #battleStatus {
+    margin-left: auto;
+    font-size: 13px;
+  }
+  .battle-note {
+    padding: 0;
+    border: 0;
+    font-size: 12px;
+    min-height: 2.6em;
+    line-height: 1.3;
+    margin-top: 4px;
+  }
+  .team-panel {
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+  #aimTitle {
+    margin: 0 0 4px;
+    font-size: 14px;
+  }
+  .ally-data .readings small {
+    font-size: 13px;
+  }
+  .ally-data button {
+    padding-inline: 12px;
+    font-size: 14px;
+  }
+  .large-text .view-battle .info-panel .row button {
+    padding-inline: 5px;
+    font-size: 14px;
+  }
+  .large-text .view-battle .battle-note {
+    min-height: 3.9em;
+    font-size: 15px;
+  }
+  .large-text .ally-aim {
+    font-size: 15px;
+  }
+  .large-text .ally-aim b {
+    font-size: 16px;
+  }
+  .large-text #aimTitle {
+    font-size: 16px;
+  }
+}
+
+
+/* Use the same compact strip for phones and short desktop windows. */
+.ally-list.compact-aims {
+  grid-template-columns: repeat(var(--slots), minmax(0, 1fr));
+  gap: 6px 4px;
+}
+.ally-list.compact-aims .ally {
+  display: contents;
+}
+.ally-list.compact-aims :is(.ally-aim, .empty-slot) {
+  grid-column: var(--slot);
+  grid-row: 1;
+  display: grid;
+  align-content: center;
+  text-align: center;
+  font-size: 12px;
+  padding: 3px 0;
+  min-height: 46px;
+  border-radius: 8px;
+}
+.ally-list.compact-aims .ally-aim:focus-visible {
+  outline-offset: 0;
+}
+.ally-list.compact-aims .target-full {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.ally-list.compact-aims .target-short {
+  display: block;
+}
+.ally-list.compact-aims .ally-data {
+  grid-row: calc(1 + var(--slot));
+  grid-column: 1/-1;
+  gap: 10px;
+  grid-template-columns: 38px minmax(0,1fr) auto;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  border-radius: var(--edge);
+}
+.large-text .ally-list.compact-aims .ally-aim {
+  font-size: 15px;
 }

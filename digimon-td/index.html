@@ -9,17 +9,19 @@
   </head>
   <body>
     <header>
-      <div><small>DEFESA DIGITAL</small><b>DigiTD</b><span class="tag">GDD · teste 0.3.2</span></div>
-      <nav>
-        <button id="home">Menu</button><button id="collection">Coleção</button
-        ><button id="save">Salvamento</button>
+      <div><small>DEFESA DIGITAL</small><b>Digi<span>TD</span></b><span class="tag">Teste 0.3.3</span></div>
+      <nav aria-label="Navegação principal">
+        <button id="home">Menu</button>
+        <button id="collection">Coleção</button>
+        <button id="save">Salvamento</button>
       </nav>
     </header>
     <main id="main"></main>
-    <dialog id="modal">
-      <div id="modalContent"></div>
+    <dialog id="modal" aria-label="Informações">
       <button id="closeModal">Fechar</button>
+      <div id="modalContent"></div>
     </dialog>
+    <div id="gameAnnouncement" class="sr-only" role="status" aria-atomic="true"></div>
     <footer>Fan game não oficial · Mecânicas em validação · Arte provisória</footer>
     <script type="module" src="game-v3.js"></script>
   </body>
