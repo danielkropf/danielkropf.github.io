@@ -3,9 +3,9 @@ import {spawn} from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import assert from 'node:assert/strict';
-const root=process.cwd(),profile=path.join(root,'.headless-test-profile');
+import os from 'node:os'; const root=process.cwd(),temp=await fs.realpath(os.tmpdir()),profile=await fs.mkdtemp(path.join(temp,'digitd-legacy-'));
 const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.png':'image/png','.webp':'image/webp'};
-const server=createServer(async(req,res)=>{try{const pathname=new URL(req.url,'http://localhost').pathname;const f=path.resolve(root,'.'+(pathname==='/'?'/index.html':pathname));if(!f.startsWith(root+path.sep))throw Error();const body=await fs.readFile(f);res.writeHead(200,{'Content-Type':types[path.extname(f)]||'application/octet-stream'});res.end(body)}catch{res.writeHead(404);res.end()}});
+const server=createServer(async(req,res)=>{try{const pathname=new URL(req.url,'http://localhost').pathname;const f=path.resolve(root,'.'+(pathname==='/'?'/legacy.html':pathname));if(!f.startsWith(root+path.sep))throw Error();const body=await fs.readFile(f);res.writeHead(200,{'Content-Type':types[path.extname(f)]||'application/octet-stream'});res.end(body)}catch{res.writeHead(404);res.end()}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const url='http://127.0.0.1:'+server.address().port;
 const chrome=spawn('C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',['--headless=new','--disable-gpu','--no-first-run','--no-default-browser-check','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore',windowsHide:true});
@@ -57,4 +57,4 @@ try{
   console.log('PASS Chromium viewport',w,h);
  }
  assert.equal(exceptions.length,0,JSON.stringify(exceptions));console.log('PASS browser: selection, 5 slots, start, pause, speed, reward, next wave, exit, no JS exceptions');
-}finally{ws?.close();chrome.kill();server.close();await sleep(1000);assert.equal(path.dirname(profile),root);try{await fs.rm(profile,{recursive:true,force:true,maxRetries:5,retryDelay:500})}catch(e){console.warn('Temporary browser profile cleanup needed:',profile,e.code)}}
+}finally{ws?.close();chrome.kill();server.close();await sleep(1000);assert.equal(path.dirname(await fs.realpath(profile)),temp);assert(path.basename(profile).startsWith('digitd-legacy-'));try{await fs.rm(profile,{recursive:true,force:true,maxRetries:5,retryDelay:500})}catch(e){console.warn('Temporary browser profile cleanup needed:',profile,e.code)}}

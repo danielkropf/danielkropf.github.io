@@ -1,57 +1,825 @@
+import * as ui from './ui-v3.js';
 import * as cloud from './cloud-sync.js';
-import {reconcile,saveFingerprint,saveSummary} from './save-reconcile.js';
-import {Run,SPECIES,BIOMES,WAVES,TARGETS,ITEMS,createProfile,profileEntry,validateProfile,stat,evolutionConditions,eligible} from './engine-v3.js';
-const main=document.querySelector('#main'),modal=document.querySelector('#modal'),modalContent=document.querySelector('#modalContent');
-const KEY='digitd-gdd-v1',esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let stored;try{stored=JSON.parse(localStorage.getItem(KEY)||'null')}catch{}
-let cloudReady=false,cloudStatus='Desconectado',cloudBusy=false,pendingConflict=null,lastSubmitted=null,cloudEpoch=0; let profile=(()=>{try{return validateProfile(stored?.profile)}catch{return createProfile()}})(),run=stored?.run?(()=>{try{return Run.restore(stored.run)}catch{return null}})():null,view='menu',notice='',lastTime=performance.now(),carry=0,frame=0,images=new Map();
-function image(id,egg=false){return '<img src="assets/'+(egg?'eggs':'sprites')+'/'+esc(id)+'.png" alt="" onerror="this.src=\'assets/placeholder.png\'">'}
-const BACKUPS='digitd-save-backups-v1';
-function readBackups(){try{return JSON.parse(localStorage.getItem(BACKUPS)||'[]')}catch{return []}}
-function backup(payload,label){if(!payload)return;let prev=readBackups();if(prev.some(b=>saveFingerprint(b.payload)===saveFingerprint(payload)))return;localStorage.setItem(BACKUPS,JSON.stringify([{label,date:Date.now(),payload},...prev].slice(0,5)))}
-function baselineKey(){return 'digitd-cloud-baseline-v1:'+cloud.accountId()}
-function baseline(){try{return localStorage.getItem(baselineKey())}catch{return null}}
-function setBaseline(payload){try{localStorage.setItem(baselineKey(),saveFingerprint(payload))}catch{}}
-function snapshot(){const state=run?.snapshot()||null;return {profile:state?.profile||profile,run:state,updatedAt:Date.now()}}
-function hasProgress(payload){return !!payload?.run||saveFingerprint(payload)!==saveFingerprint({profile:createProfile(),run:null})}
-function syncPayload(payload,force=false){if(!cloudReady)return Promise.resolve(false);const fp=saveFingerprint(payload);if(!force&&fp===lastSubmitted)return Promise.resolve(true);lastSubmitted=fp;const epoch=cloudEpoch;cloudStatus='Salvando na nuvem…';return cloud.push(payload).then(()=>{if(epoch===cloudEpoch){setBaseline(payload);cloudStatus='Sincronizado';refreshSyncStatus()}return true}).catch(e=>{if(epoch===cloudEpoch){cloudStatus=e.message;cloudReady=false;lastSubmitted=null;refreshSyncStatus()}return false})}
-function persist(){if(run)run.rev++;const payload=snapshot();profile=payload.profile;try{localStorage.setItem(KEY,JSON.stringify(payload));stored=payload}catch{notice='Falha ao salvar neste navegador.'}syncPayload(payload);return payload}
-function refreshSyncStatus(){const el=document.querySelector('#syncStatus');if(el)el.textContent=cloudStatus}
-function downloadSave(payload,filename='DigiTD-save.json'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(payload)],{type:'application/json'}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
-function validateSave(d){if(!d||typeof d!=='object')throw Error('Salvamento inválido');validateProfile(d.profile);if(d.run)Run.restore(d.run);return d}
-function applySave(payload){validateSave(payload);const candidate=payload.run?Run.restore(payload.run):null;localStorage.setItem(KEY,JSON.stringify(payload));stored=payload;run=candidate;profile=candidate?.profile||validateProfile(payload.profile);carry=0;view='menu'}
-function saveDescription(payload){const s=saveSummary(payload);return 'Onda '+s.wave+' · '+s.species+' espécies liberadas · '+s.records+' aventuras'}
-function openDialog(html){modalContent.innerHTML=html;if(!modal.open)modal.showModal()}
-function btn(label,action,args='',extra=''){return '<button data-act="'+action+'" '+args+' '+extra+'>'+label+'</button>'}
-function name(id){return SPECIES[id]?.name||'Desconhecido'}
-function teamHTML(prep=false){return run.team.map((a,i)=>'<article class="ally">'+image(a.species)+'<div><span class="name">'+esc(name(a.species))+'</span><small>Maturidade '+a.maturity+' · '+Math.ceil(a.hp)+'/'+a.maxHp+' HP</small><div class="meter"><i style="width:'+100*a.hp/a.maxHp+'%"></i></div><small>'+esc(TARGETS[a.target])+'</small></div><div class="actionrow">'+btn('Mira','cycle','data-id="'+a.uid+'"')+btn('Dados','details','data-id="'+a.uid+'"')+(prep?btn('↑','order','data-id="'+a.uid+'" data-dir="-1"',i===0?'disabled':'')+btn('↓','order','data-id="'+a.uid+'" data-dir="1"',i===run.team.length-1?'disabled':''):'')+'</div>'+(prep?'<div class="actionrow"><small>'+esc(a.equipment?ITEMS[a.equipment].name:'Sem equipamento')+'</small>'+(a.equipment?btn('Retirar','equip','data-id="'+a.uid+'" data-index="-1"'):'')+(run.inventory.length?'<select data-equip="'+a.uid+'" aria-label="Equipamento"><option value="">Equipar item</option>'+run.inventory.map((id,j)=>'<option value="'+j+'">'+esc(ITEMS[id].name)+'</option>').join('')+'</select>':'')+'</div>':'')+'</article>').join('')}
-function eggsHTML(){return '<div class="choices">'+run.eggOffers.map((id,i)=>'<button class="card" data-act="egg" data-index="'+i+'">'+image(id,true)+'<strong>'+esc(name(id))+'</strong><small>'+esc(SPECIES[id].role)+'</small>Escolher Digiovo</button>').join('')+'</div>'}
-function leaveRun(){const saved=persist();if(run?.phase==='battle')run=Run.restore(saved.run);profile=run?.profile||saved.profile;carry=0;}
-function showMenu(){view='menu';main.innerHTML='<section class="hero panel"><small>AVENTURA ROGUELITE</small><h1>Mundo Digital</h1><p>Escolha um Digiovo, evolua seus parceiros e atravesse biomas. Cada jornada amplia a sua coleção.</p><div class="chips"><span class="chip">Recorde: onda '+profile.records.wave+'</span><span class="chip">Vitórias: '+profile.records.wins+'</span><span class="chip">Espécies liberadas: '+profile.unlocked.length+'</span></div><br><div class="row">'+(run?btn('Retomar aventura','resume','','class="primary"'):'')+btn('Nova aventura','new','',run?'':'class="primary"')+btn('Ver coleção','collection')+'</div><p style="margin-top:12px">O combate é automático. Entre ondas, escolha cartas, evolua naturalmente e organize quem recebe o dano primeiro.</p></section>'}
-function startNew(){if(run&&!['defeat','victory'].includes(run.phase)){openDialog('<h2>Substituir aventura?</h2><p>A aventura em curso será encerrada. Seu progresso permanente já conquistado será preservado.</p>'+btn('Encerrar e começar','new-confirm','','class="primary"'));return}run=new Run(profile);view='run';persist();render()}
-function collection(){view='collection';main.innerHTML='<section class="panel"><div class="title-row"><h1>Coleção digital</h1>'+btn('Voltar','menu')+'</div><p>Descubra caminhos evolutivos e conquiste marcos por espécie. Níveis e marcos permanecem após a aventura.</p><div class="chips"><span class="chip">Moeda de progresso: '+profile.currency+'</span><span class="chip">Runs: '+profile.records.runs+'</span></div></section><div class="grid-collection">'+Object.values(SPECIES).map(s=>{let unlocked=profile.unlocked.includes(s.id),seen=profile.seen.includes(s.id),p=profileEntry(profile,s.id);return '<article class="card">'+(seen||unlocked?image(s.id):'<span style="font-size:42px;text-align:center">?</span>')+'<strong>'+esc(seen||unlocked?s.name:'Espécie desconhecida')+'</strong><small>'+(unlocked?'Liberado':seen?'Descoberto · bloqueado':'A descobrir')+'</small>'+(seen||unlocked?'<small>Nível '+p.level+' · XP '+p.xp+'</small><small>Marcos: '+p.marks.length+'</small>':'')+'</article>'}).join('')+'</div>'}
-function top(){return '<div class="hud"><div><small>'+esc(BIOMES[run.biome].name)+'</small><h2>Onda '+(run.wave||1)+' · '+(run.biomeWave||1)+'/'+WAVES+'</h2></div><div class="health"><small>HP DA EQUIPE</small><strong style="display:block">'+Math.ceil(run.hp)+' / '+run.maxHp+'</strong><div class="meter"><i id="totalHP" style="width:'+100*(run.hp/(run.maxHp||1))+'%"></i></div></div><strong>◈ '+run.coins+'</strong></div>'}
-function render(){if(view!=='run'||!run)return;const r=run;if(r.phase==='egg'){main.innerHTML='<section class="panel"><small>NOVA AVENTURA · '+esc(BIOMES[r.biome].name)+'</small><h1>Escolha seu primeiro Digiovo</h1><p>Escolha um entre três. Novos parceiros aparecem durante a jornada.</p>'+eggsHTML()+'</section>';return}
- if(r.phase==='defeat'||r.phase==='victory'){main.innerHTML='<section class="hero panel"><small>'+esc(BIOMES[r.biome].name)+'</small><h1>'+(r.phase==='victory'?'Aventura concluída!':'A equipe foi derrotada')+'</h1><p>O progresso permanente já conquistado foi salvo. Explore novos caminhos na próxima jornada.</p><div class="chips"><span class="chip">Onda '+r.wave+'</span><span class="chip">'+r.kills+' inimigos derrotados</span><span class="chip">Rotas: '+r.route.map(x=>BIOMES[x].name).join(' → ')+'</span></div><br><div class="row">'+(r.phase==='victory'?btn('Continuar endless','endless','','class="primary"'):'')+btn('Coleção','collection')+btn('Voltar ao menu','menu')+'</div></section>';return}
- if(r.phase==='battle'){main.innerHTML=top()+'<div class="layout"><section class="panel team-panel"><h2>Equipe e ordem de dano</h2><div class="ally-list" id="allyList">'+teamHTML()+'</div><small>O primeiro aliado recebe dano antes dos demais.</small></section><div class="field"><canvas id="arena" width="360" height="570" aria-label="Campo de batalha"></canvas></div><section class="panel info-panel"><h2>Combate automático</h2><div class="row">'+btn(r.paused?'Continuar':'Pausar','pause')+btn('Velocidade '+r.speed+'×','speed')+'</div><p id="battleStatus" style="margin-top:10px">Inimigos chegando...</p><p>Toque o retrato no campo ou Mira para mudar o alvo. Sair salva o início desta onda.</p>'+btn('Salvar e sair','menu')+'</section></div>';return}
- let next=r.biomeWave>=WAVES?BIOMES[r.biome].next:[],blocked=r.eggOffers||r.team.some(a=>a.pending);
- let cards=r.offers.map(o=>{let a=r.team.find(a=>a.uid===o.uid);if(!a)return '';return '<article class="panel"><div class="row"><h3>'+esc(name(a.species))+' · '+a.pending+' melhoria(s)</h3>'+btn('Reroll · 8◈','reroll','data-id="'+a.uid+'"',r.coins<8?'disabled':'')+'</div><div class="choices">'+o.cards.map((c,i)=>'<button class="card" data-act="card" data-id="'+a.uid+'" data-index="'+i+'"><strong>'+esc(c.name)+'</strong><span>'+esc(c.desc)+'</span><small class="bonus">Herança: '+esc(c.inherit)+'</small><small>'+SPECIES[a.species].next.map((id,j)=>profile.seen.includes(id)?esc(name(id))+' '+(c.aff[j%2]>=0?'+':'')+c.aff[j%2]+' afinidade':c.aff[j%2]?'Tendência '+(c.aff[j%2]>0?'+':'−')+Math.abs(c.aff[j%2]):'').filter(Boolean).join(' · ')+'</small></button>').join('')+'</div></article>'}).join('');
- main.innerHTML=top()+'<div class="prep-grid"><div><section class="panel"><small>PAUSA ESTRATÉGICA</small><h1>Preparação</h1><p>Escolha as melhorias individuais. Evoluções são resolvidas automaticamente após as escolhas, antes da próxima onda.</p>'+(r.history.length?'<div class="event">'+esc(r.history.slice(-3).join(' · '))+'</div>':'')+'</section>'+(r.eggOffers?'<section class="panel"><div class="row"><h2>'+ (r.replacements?'Reposição de aliado':'Novo aliado')+'</h2>'+btn('Reroll · 8◈','reroll','',r.coins<8?'disabled':'')+'</div>'+eggsHTML()+'</section>':'')+cards+(r.shop?'<section class="panel"><h2>Loja do bioma</h2><p>Compre cura, equipamentos ou escolha de rota.</p><div class="choices">'+Object.entries(ITEMS).map(([id,i])=>btn(esc(i.name)+' · '+i.cost+'◈','buy','data-item="'+id+'"',r.coins<i.cost?'disabled':'')).join('')+btn('Cura 35% · 12◈','buy','data-item="heal"',r.coins<12?'disabled':'')+(next.length>1?btn('Escolher rota · 18◈','buy','data-item="route"',r.coins<18||r.routeChoice?'disabled':''):'')+'</div></section>':'')+'<section class="panel"><h2>'+(next.length?'Próximo bioma':r.shop&&!next.length&&!r.endless?'Conclusão':'Próxima onda')+'</h2>'+(next.length>1&&r.routeChoice?'<div class="choices">'+next.map(id=>btn(esc(BIOMES[id].name),'advance','data-route="'+id+'"',blocked?'disabled':'class="primary"')).join('')+'</div>':btn(r.shop&&!next.length&&!r.endless?'Concluir aventura':next.length?'Avançar por rota sorteada':'Iniciar onda','advance','',blocked?'disabled':'class="primary"'))+(blocked?'<p>Conclua as escolhas pendentes.</p>':'')+'</section></div><aside class="panel"><h2>Parceiros</h2><p>Ordene a fila para proteger seus aliados.</p>'+teamHTML(true)+'<small>Inventário: '+r.inventory.map(id=>ITEMS[id].name).join(', ')+'</small></aside></div>';
+import { reconcile, saveFingerprint, saveSummary } from './save-reconcile.js';
+import { Run, createProfile } from './engine-v3.js';
+const main = document.querySelector('#main'),
+  modal = document.querySelector('#modal'),
+  modalContent = document.querySelector('#modalContent');
+import { SaveStore, validateSave, hasProgress } from './save-store.js';
+const esc = (s) =>
+  String(s ?? '').replace(
+    /[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
+  );
+let cloudReady = false,
+  cloudStatus = 'Desconectado',
+  cloudBusy = false,
+  pendingConflict = null,
+  lastSubmitted = null,
+  cloudEpoch = 0;
+let profile = createProfile(),
+  run = null,
+  view = 'menu',
+  notice = '',
+  lastTime = performance.now(),
+  carry = 0,
+  frame = 0,
+  images = new Map();
+let store,
+  guestOffer = null,
+  localError = '',
+  pendingWrites = 0,
+  scopeChanged = false;
+const statusButton = document.createElement('button');
+statusButton.id = 'saveStatus';
+statusButton.setAttribute('aria-live', 'polite');
+statusButton.hidden = true;
+statusButton.onclick = () => {
+  if (!cloudBusy) saveDialog();
+};
+main.before(statusButton);
+
+function refreshSyncStatus() {
+  const el = document.querySelector('#syncStatus');
+  if (el) el.textContent = cloudStatus;
+  const msg = localError || (cloud.connected() && !cloudReady ? cloudStatus : '') || notice;
+  statusButton.textContent = msg;
+  statusButton.hidden = !msg;
 }
-function info(uid){const a=run.team.find(a=>a.uid===uid);if(!a)return;const sp=SPECIES[a.species],s=stat(a),known=sp.next.filter(id=>profile.seen.includes(id)||profile.unlocked.includes(id));openDialog('<h2>'+esc(sp.name)+'</h2><div style="width:100px;margin:auto">'+image(sp.id)+'</div><p>'+esc(sp.skill)+' · '+esc(sp.element)+' · '+esc(sp.type)+'</p><div class="chips"><span class="chip">HP '+Math.ceil(a.hp)+'/'+a.maxHp+'</span><span class="chip">ATQ '+s.attack+'</span><span class="chip">DEF '+s.def+'</span><span class="chip">Recarga '+s.cd.toFixed(2)+'s</span><span class="chip">Alcance '+s.range+'</span></div><h3>Evoluções em descoberta</h3>'+known.map(id=>{const e=evolutionConditions(a,id),revealed=profile.seen.includes(id);return '<div class="event"><b>'+esc(revealed?name(id):'Caminho disponível')+'</b><br>'+ (revealed?'Maturidade '+e.threshold+' · KP '+e.kp+'/'+e.required+' · Afinidade '+(a.affinity[id]||0):'Requisitos a descobrir')+'<br>'+(!profile.unlocked.includes(id)?'Bloqueada':eligible(a,profile,id)?'Elegível':'Condições ainda não cumpridas')+'</div>'}).join('')+(known.length<sp.next.length?'<p>Há caminhos ainda desconhecidos.</p>':'')+(sp.next.length===0?'<p>Forma final.</p>':'')+'<p>Prioridade: '+esc(TARGETS[a.target])+'</p>')}
-function saveDialog(){const value=JSON.stringify(persist());const backups=readBackups();let account=cloud.enabled()?('<section class="panel"><h3>Conta e sincronização</h3><p id="syncStatus">'+esc(cloudStatus)+'</p>'+(cloud.connected()?btn('Sincronizar agora','cloud-load')+btn('Sair da conta','cloud-logout'):'<input id="cloudEmail" type="email" placeholder="E-mail" autocomplete="email"><input id="cloudPassword" type="password" placeholder="Senha" autocomplete="current-password">'+btn('Entrar','cloud-login')+btn('Criar conta','cloud-signup'))+'</section>'):'<p>Sincronização automática ainda aguardando configuração. Transferência manual disponível.</p>';openDialog('<h2>Salvamento</h2><p>Salvamento local automático entre ondas. Ao trocar de aparelho, aguarde a confirmação de sincronização.</p>'+account+'<div class="row">'+btn('Exportar arquivo','export')+'<label>Importar arquivo<input id="importFile" type="file" accept="application/json,.json"></label></div>'+ (backups.length?'<h3>Cópias de segurança</h3>'+backups.map((b,i)=>btn(esc(b.label)+' · '+esc(saveDescription(b.payload)),'backup-export','data-index="'+i+'"')).join(''):'')+'<textarea id="saveText" aria-label="Código de salvamento">'+esc(value)+'</textarea>'+btn('Importar código','import'))}
-function conflictDialog(local,remote){pendingConflict={local,remote};openDialog('<h2>Dois salvamentos diferentes</h2><p>Você tem progresso diferente neste aparelho e na nuvem. Escolha qual continuar. A outra versão ficará numa cópia de segurança exportável neste aparelho.</p><article class="panel"><h3>Neste aparelho</h3><p>'+esc(saveDescription(local))+'</p>'+btn('Continuar com este aparelho','cloud-choose-local','','class="primary"')+'</article><article class="panel"><h3>Na nuvem</h3><p>'+esc(saveDescription(remote))+'</p>'+btn('Continuar com a nuvem','cloud-choose-remote','','class="primary"')+'</article>'+btn('Exportar as duas cópias','cloud-export-both'))}
-async function chooseCloud(localChoice){if(!pendingConflict||cloudBusy)return;cloudBusy=true;const {local,remote}=pendingConflict;pendingConflict=null;try{const current=snapshot();backup(current,'Progresso deste aparelho antes da conciliação');backup(remote,'Progresso da nuvem antes da conciliação');cloudReady=false;if(localChoice){cloudReady=true;lastSubmitted=null;const ok=await syncPayload(current,true);if(!ok)throw Error(cloudStatus)}else{applySave(remote);setBaseline(remote);cloudReady=true;lastSubmitted=saveFingerprint(remote)}cloudStatus='Sincronizado';if(modal.open)modal.close();showMenu()}catch(e){cloudStatus=e.message;cloudReady=false;saveDialog()}finally{cloudBusy=false}}
-async function cloudLoad(){if(cloudBusy)return;cloudBusy=true;try{cloudReady=false;pendingConflict=null;lastSubmitted=null;cloudStatus='Consultando nuvem…';openDialog('<h2>Sincronização</h2><p>Conferindo seu progresso local e na nuvem…</p>');const remote=await cloud.pull();if(remote)validateSave(remote);const local=snapshot(),meaningful=hasProgress(local)?local:null,decision=reconcile(meaningful,remote,baseline());if(decision==='choose'){cloudStatus='Escolha necessária: dois saves diferentes';conflictDialog(local,remote);return}if(decision==='download'){if(meaningful)backup(local,'Progresso local anterior');applySave(remote);setBaseline(remote);lastSubmitted=saveFingerprint(remote);cloudReady=true;cloudStatus='Sincronizado';if(modal.open)modal.close();showMenu();return}if(decision==='same'){setBaseline(remote);lastSubmitted=saveFingerprint(remote);cloudReady=true;cloudStatus='Sincronizado';if(modal.open)modal.close();showMenu();return}cloudReady=true;await syncPayload(local,true);saveDialog()}catch(e){cloudStatus=e.message;cloudReady=false;saveDialog()}finally{cloudBusy=false}}
-async function cloudAuth(signup){if(cloudBusy)return;try{let email=document.querySelector('#cloudEmail').value,password=document.querySelector('#cloudPassword').value;if(!email||password.length<6)throw Error('Informe e-mail e senha com pelo menos 6 caracteres.');cloudBusy=true;cloudReady=false;cloudEpoch++;const result=await cloud.authenticate(email,password,signup);cloudBusy=false;if(result.confirmation){cloudStatus='Confirme seu e-mail pelo link recebido, volte a esta página e entre.';saveDialog();return}await cloudLoad()}catch(e){cloudBusy=false;cloudStatus=e.message;saveDialog()}}
-function loadSave(text){try{const d=validateSave(JSON.parse(text));backup(snapshot(),'Progresso anterior à importação');if(d.run){const candidate=Run.restore(d.run);if(run&&candidate.id===run.id&&(candidate.wave<run.wave||candidate.rev<run.rev))throw Error('Este arquivo é mais antigo que a aventura local.');run=candidate;profile=run.profile}else{profile=d.profile;run=null}persist();modal.close();showMenu()}catch(e){openDialog('<h2>Não foi possível importar</h2><p>'+esc(e.message)+'</p>')}}
-document.addEventListener('change',e=>{if(e.target.matches('[data-equip]')&&e.target.value!==''){run.equip(+e.target.dataset.equip,+e.target.value);persist();render()}if(e.target.id==='importFile'){const f=e.target.files[0];if(f)f.text().then(loadSave)}});
-document.addEventListener('click',e=>{let b=e.target.closest('[data-act]');if(!b)return;const {act,id,index,dir,item,route}=b.dataset;let changed=false;
- switch(act){case 'cloud-login':cloudAuth(false);return;case 'cloud-signup':cloudAuth(true);return;case 'cloud-load':cloudLoad();return;case 'cloud-choose-local':chooseCloud(true);return;case 'cloud-choose-remote':chooseCloud(false);return;case 'cloud-export-both':if(pendingConflict){downloadSave(snapshot(),'DigiTD-local.json');downloadSave(pendingConflict.remote,'DigiTD-nuvem.json')}return;case 'backup-export':{const b=readBackups()[+index];if(b)downloadSave(b.payload,'DigiTD-backup.json');return}case 'cloud-logout':cloudReady=false;cloudEpoch++;lastSubmitted=null;pendingConflict=null;cloud.logout().then(()=>{cloudStatus='Desconectado';saveDialog()});return;case 'new':startNew();return;case 'new-confirm':if(run&&!['victory','defeat'].includes(run.phase))run.settle(false);profile=run.profile;run=null;modal.close();startNew();return;case 'menu':leaveRun();showMenu();return;case 'collection':leaveRun();collection();return;case 'resume':view='run';render();return;case 'details':info(+id);return;case 'egg':changed=run.selectEgg(+index);break;case 'order':changed=run.order(+id,+dir);break;case 'cycle':changed=run.cycle(+id);break;case 'card':changed=run.takeCard(+id,+index);break;case 'reroll':changed=run.reroll(id?+id:null);break;case 'equip':changed=run.equip(+id,+index);break;case 'buy':changed=run.buy(item);break;case 'advance':changed=run.finishPrep(route);break;case 'endless':changed=run.continueEndless();break;case 'pause':run.paused=!run.paused;render();return;case 'speed':run.speed=run.speed===1?2:run.speed===2?4:1;render();return;case 'export':downloadSave(persist());return;case 'import':loadSave(document.querySelector('#saveText').value);return;}
- if(changed){if(run.phase!=='battle'||act==='advance'||act==='endless')persist();render()}});
-document.querySelector('#home').onclick=()=>{leaveRun();showMenu()};document.querySelector('#collection').onclick=()=>{leaveRun();collection()};document.querySelector('#save').onclick=saveDialog;document.querySelector('#closeModal').onclick=()=>modal.close();
-function drawImage(ctx,id,x,y,size){let im=images.get(id);if(!im){im=new Image();im.src='assets/sprites/'+id+'.png';images.set(id,im)}if(im.complete&&im.naturalWidth)ctx.drawImage(im,x-size/2,y-size/2,size,size);else{ctx.fillStyle='#89d9bd';ctx.fillRect(x-10,y-10,20,20)}}
-function draw(){let c=document.querySelector('#arena');if(!c)return;let ctx=c.getContext('2d');const color={forest:['#193a35','#233d29'],ice:['#31516a','#29434b'],ruins:['#3a303b','#4e333b'],core:['#38264c','#532f5e']}[run.biome];let grad=ctx.createLinearGradient(0,0,0,570);grad.addColorStop(0,color[0]);grad.addColorStop(1,color[1]);ctx.fillStyle=grad;ctx.fillRect(0,0,360,570);ctx.strokeStyle='#ffffff13';for(let y=0;y<510;y+=32){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(360,y);ctx.stroke()}ctx.fillStyle='#89d9bd44';ctx.fillRect(0,508,360,3);for(const e of run.enemies){let sz=e.boss?65:38;drawImage(ctx,e.name.toLowerCase().replace(/[^a-z0-9]/g,''),e.x,e.y,sz);ctx.fillStyle='#101b21';ctx.fillRect(e.x-sz/2,e.y+sz/2,sz,4);ctx.fillStyle=e.boss?'#ffcc76':'#fa9d87';ctx.fillRect(e.x-sz/2,e.y+sz/2,sz*e.hp/e.maxHp,4)}for(const p of run.projectiles){ctx.fillStyle='#e9ffe4';ctx.beginPath();ctx.arc(p.x,p.y,3,0,Math.PI*2);ctx.fill()}for(const f of run.fx){ctx.fillStyle=f.color;ctx.font='bold 12px system-ui';ctx.fillText(f.text,f.x,f.y)}run.team.forEach((a,i)=>{let x=36+i*72;drawImage(ctx,a.species,x,535,49);ctx.fillStyle='#0b1920';ctx.fillRect(x-22,560,44,5);ctx.fillStyle='#81ecaf';ctx.fillRect(x-22,560,44*a.hp/a.maxHp,5);ctx.fillStyle='#fff';ctx.font='11px system-ui';ctx.fillText(''+(i+1),x-3,505)});c.onclick=e=>{const b=c.getBoundingClientRect(),x=(e.clientX-b.left)*360/b.width,y=(e.clientY-b.top)*570/b.height;if(y>500){const a=run.team[Math.floor(x/72)];if(a){run.cycle(a.uid);{const list=document.querySelector('#allyList');if(list&&document.activeElement?.closest('#allyList')===null)list.innerHTML=teamHTML()}}}}}
-function loop(now){let dt=Math.min(.1,(now-lastTime)/1000);lastTime=now;if(view==='run'&&run?.phase==='battle'&&!run.paused&&!modal.open){carry+=dt*run.speed;while(carry>=1/30&&run.phase==='battle'){run.step(1/30);carry-=1/30}if(run.phase!=='battle'){persist();render();carry=0}else{draw();if(++frame%10===0){let hp=document.querySelector('#totalHP');if(hp){hp.style.width=100*run.hp/run.maxHp+'%';hp.parentElement.previousElementSibling.textContent=Math.ceil(run.hp)+' / '+run.maxHp}document.querySelector('#battleStatus').textContent='Restantes: '+(run.queue.length+run.enemies.length)+' · Derrotados: '+run.kills;{const list=document.querySelector('#allyList');if(list&&document.activeElement?.closest('#allyList')===null)list.innerHTML=teamHTML()}}}}else if(view==='run'&&run?.phase==='battle')draw();requestAnimationFrame(loop)}
-window.addEventListener('pagehide',persist);
-showMenu();if(cloud.connected())cloudLoad();requestAnimationFrame(loop);
+function readBackups() {
+  try {
+    return store.backups();
+  } catch {
+    notice = 'Falha ao ler cópias locais. Os arquivos foram preservados.';
+    refreshSyncStatus();
+    return [];
+  }
+}
+function backup(payload, label) {
+  store.backup(payload, label);
+}
+function baselineKey() {
+  return 'digitd-cloud-baseline-v1:' + store.uid;
+}
+function baseline() {
+  try {
+    return localStorage.getItem(baselineKey());
+  } catch {
+    return null;
+  }
+}
+function setBaseline(payload) {
+  try {
+    localStorage.setItem(baselineKey(), saveFingerprint(payload));
+  } catch {
+    notice =
+      'Não foi possível registrar a última sincronização. Confira as cópias antes de trocar de aparelho.';
+  }
+}
+function snapshot() {
+  const state = run?.snapshot() || null;
+  return { profile: state?.profile || profile, run: state, updatedAt: Date.now() };
+}
+function switchScope() {
+  cloudEpoch++;
+  cloudReady = false;
+  pendingConflict = guestOffer = null;
+  lastSubmitted = null;
+  pendingWrites = 0;
+  store = new SaveStore(cloud.accountId());
+  profile = createProfile();
+  run = null;
+  carry = 0;
+  view = 'menu';
+  notice = localError = '';
+  scopeChanged = false;
+  cloudStatus = store.uid ? 'Aguardando sincronização' : 'Desconectado';
+  try {
+    const data = store.read();
+    if (!store.uid && data && data.owner === undefined)
+      notice =
+        'Progresso antigo deste navegador, sem conta identificada. Confira a partida antes de associá-la.';
+    if (store.uid) {
+      const raw = localStorage.getItem('digitd-gdd-v1');
+      if (raw) {
+        try {
+          if (JSON.parse(raw).owner === undefined)
+            notice = 'Há uma cópia anterior separada. Saia da conta para consultá-la como visitante.';
+        } catch {}
+      }
+    }
+    if (data) {
+      run = data.run ? restoreRun(data.run) : null;
+      profile = run?.profile || data.profile;
+    }
+  } catch {
+    store.blocked = true;
+    localError = 'Salvamento ilegível ou incompatível. Original protegido. Abrir recuperação.';
+  }
+  refreshSyncStatus();
+}
+function syncPayload(payload, force = false) {
+  if (!cloudReady || scopeChanged || store.blocked || store.uid !== cloud.accountId())
+    return Promise.resolve(false);
+  const fp = saveFingerprint(payload);
+  if (!force && fp === lastSubmitted) return Promise.resolve(true);
+  lastSubmitted = fp;
+  const epoch = cloudEpoch;
+  pendingWrites++;
+  cloudStatus = 'Salvando na nuvem…';
+  refreshSyncStatus();
+  return cloud
+    .push(payload)
+    .then(() => {
+      if (epoch !== cloudEpoch) return false;
+      setBaseline(payload);
+      if (cloudReady) cloudStatus = pendingWrites > 1 ? 'Salvando na nuvem…' : 'Sincronizado';
+      return true;
+    })
+    .catch((e) => {
+      if (epoch === cloudEpoch && cloudReady) {
+        cloudStatus = 'Sincronização pendente. ' + e.message + ' Use Sincronizar agora.';
+        cloudReady = false;
+        lastSubmitted = null;
+      }
+      return false;
+    })
+    .finally(() => {
+      if (epoch === cloudEpoch) {
+        pendingWrites--;
+        refreshSyncStatus();
+      }
+    });
+}
+function persist() {
+  if (store.blocked || scopeChanged) return snapshot();
+  if (run) run.rev++;
+  const payload = snapshot();
+  profile = payload.profile;
+  try {
+    store.write(payload);
+    localError = '';
+  } catch (e) {
+    localError = 'Falha ao salvar neste navegador. ' + e.message + ' Exporte antes de sair.';
+    refreshSyncStatus();
+    return payload;
+  }
+  refreshSyncStatus();
+  syncPayload(payload);
+  return payload;
+}
+function restoreRun(raw) {
+  const restored = Run.restore(raw);
+  if (restored.phase === 'prep') restored.refreshOffers();
+  return restored;
+}
+function applySave(payload) {
+  validateSave(payload);
+  const candidate = payload.run ? restoreRun(payload.run) : null;
+  store.write(payload);
+  run = candidate;
+  profile = candidate?.profile || payload.profile;
+  carry = 0;
+  view = 'menu';
+  localError = '';
+}
+function saveDescription(payload) {
+  const s = saveSummary(payload);
+  return 'Onda ' + s.wave + ' · ' + s.species + ' espécies liberadas · ' + s.records + ' aventuras';
+}
+function recoveryDialog() {
+  openDialog(
+    '<h2>Recuperar salvamento</h2><p>' +
+      esc(localError) +
+      '</p><p>Exporte o arquivo para análise. Reiniciar guarda o original neste navegador antes de liberar o espaço de jogo.</p>' +
+      btn('Exportar original', 'recover-export') +
+      btn('Guardar e reiniciar', 'recover-reset') +
+      (cloud.connected() ? btn('Sair da conta', 'cloud-logout') : ''),
+  );
+}
+function downloadRaw(raw, filename) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([raw], { type: 'application/json' }));
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+function downloadSave(payload, filename = 'DigiTD-save.json') {
+  downloadRaw(JSON.stringify(payload), filename);
+}
+function saveDialog() {
+  if (store.blocked) {
+    recoveryDialog();
+    return;
+  }
+  if (scopeChanged) {
+    openDialog(
+      '<h2>Sessão alterada em outra aba</h2><p>Exporte esta cópia antes de recarregar.</p>' +
+        btn('Exportar arquivo', 'export'),
+    );
+    return;
+  }
+  if (pendingConflict) {
+    conflictDialog(pendingConflict.local, pendingConflict.remote);
+    return;
+  }
+  if (guestOffer) {
+    offerGuest();
+    return;
+  }
+  const value = JSON.stringify(snapshot()),
+    backups = readBackups();
+  const account = cloud.enabled()
+    ? '<section class="panel"><h3>Conta e sincronização</h3><p id="syncStatus">' +
+      esc(cloudStatus) +
+      '</p>' +
+      (cloud.connected()
+        ? btn('Sincronizar agora', 'cloud-load') + btn('Sair da conta', 'cloud-logout')
+        : '<p>Você está jogando como visitante. A conta tem um espaço separado.</p><input id="cloudEmail" type="email" aria-label="E-mail" placeholder="E-mail" autocomplete="email"><input id="cloudPassword" type="password" aria-label="Senha" placeholder="Senha" autocomplete="current-password">' +
+          btn('Entrar', 'cloud-login') +
+          btn('Criar conta', 'cloud-signup')) +
+      '</section>'
+    : '';
+  const recovered = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k?.startsWith(store.key + ':recovery:')) recovered.push(k);
+    }
+  } catch {}
+  openDialog(
+    '<h2>Salvamento</h2><p>As decisões ficam neste aparelho. Aguarde “Sincronizado” antes de trocar de dispositivo.</p><p role="status">' +
+      esc(localError || notice) +
+      '</p>' +
+      (notice ? btn('Entendi', 'dismiss-notice') : '') +
+      (localError ? btn('Tentar salvar novamente', 'retry-save') : '') +
+      account +
+      '<div class="row">' +
+      btn('Exportar arquivo', 'export') +
+      '<label>Importar arquivo<input id="importFile" type="file" accept="application/json,.json"></label></div>' +
+      (backups.length
+        ? '<h3>Cópias de segurança</h3>' +
+          backups
+            .map((b, i) =>
+              btn(
+                esc(b.label) + ' · ' + esc(saveDescription(b.payload)),
+                'backup-export',
+                'data-index="' + i + '"',
+              ),
+            )
+            .join('')
+        : '') +
+      recovered
+        .map((k, i) =>
+          btn('Exportar original preservado ' + (i + 1), 'recovery-file', 'data-key="' + esc(k) + '"'),
+        )
+        .join('') +
+      '<textarea id="saveText" aria-label="Código de salvamento">' +
+      esc(value) +
+      '</textarea>' +
+      btn('Importar código', 'import'),
+  );
+}
+
+function openDialog(html) {
+  modalContent.innerHTML = html;
+  if (!modal.open) modal.showModal();
+}
+function btn(label, action, args = '', extra = '') {
+  return '<button data-act="' + action + '" ' + args + ' ' + extra + '>' + label + '</button>';
+}
+
+function teamHTML(prep = false) {
+  return ui.team(run, prep);
+}
+function eggsHTML() {
+  return ui.eggs(run);
+}
+function leaveRun() {
+  const saved = snapshot();
+  if (run?.phase === 'battle') run = Run.restore(saved.run);
+  profile = run?.profile || saved.profile;
+  carry = 0;
+}
+function showMenu() {
+  view = 'menu';
+  ui.mount(main, ui.home(run, profile), 'menu');
+}
+function startNew() {
+  if (localError) {
+    saveDialog();
+    return;
+  }
+  if (run && !['defeat', 'victory'].includes(run.phase)) {
+    openDialog(
+      '<h2>Substituir aventura?</h2><p>Só as ondas concluídas contam para o progresso ao encerrar. Sair antes de vencer a primeira onda não rende recompensas.</p>' +
+        btn('Encerrar e começar', 'new-confirm', '', 'class="primary"'),
+    );
+    return;
+  }
+  run = new Run(profile);
+  view = 'run';
+  persist();
+  render();
+}
+function collection() {
+  view = 'collection';
+  ui.mount(main, ui.collection(profile), 'collection');
+}
+function top() {
+  return ui.hud(run);
+}
+function render() {
+  if (view !== 'run' || !run) return;
+  const r = run;
+  let html;
+  switch (r.phase) {
+    case 'egg':
+      html = ui.intro(eggsHTML());
+      break;
+    case 'defeat':
+    case 'victory':
+      html = ui.results(r);
+      break;
+    case 'battle':
+      html = top() + ui.battle(r, teamHTML());
+      break;
+    case 'prep':
+      html = top() + ui.preparation(r, teamHTML(true), r.eggOffers ? eggsHTML() : '');
+      break;
+    default:
+      return;
+  }
+  ui.mount(main, html, r.phase, r);
+  if (r.phase === 'battle') {
+    draw();
+    ui.updateBattle(r);
+  }
+}
+function info(uid) {
+  const a = run.team.find((a) => a.uid === uid);
+  if (a) openDialog(ui.details(run, a));
+}
+function conflictDialog(local, remote) {
+  pendingConflict = { local, remote };
+  openDialog(
+    '<h2>Dois salvamentos diferentes</h2><p>Você tem progresso diferente neste aparelho e na nuvem. Escolha qual continuar. A outra versão ficará numa cópia de segurança exportável neste aparelho.</p><article class="panel"><h3>Neste aparelho</h3><p>' +
+      esc(saveDescription(local)) +
+      '</p>' +
+      btn('Continuar com este aparelho', 'cloud-choose-local', '', 'class="primary"') +
+      '</article><article class="panel"><h3>Na nuvem</h3><p>' +
+      esc(saveDescription(remote)) +
+      '</p>' +
+      btn('Continuar com a nuvem', 'cloud-choose-remote', '', 'class="primary"') +
+      '</article>' +
+      btn('Exportar as duas cópias', 'cloud-export-both'),
+  );
+}
+function offerGuest() {
+  openDialog(
+    '<h2>Conta sem aventura</h2><p>Existe uma partida de visitante neste navegador. Copie apenas se ela for sua. A versão de visitante ficará separada.</p><p>' +
+      esc(saveDescription(guestOffer)) +
+      '</p>' +
+      btn('Copiar visitante para esta conta', 'guest-copy') +
+      btn('Começar com conta vazia', 'guest-skip'),
+  );
+}
+async function finishSync(payload, upload) {
+  if (scopeChanged) throw Error('Conta alterada em outra aba.');
+  cloudReady = true;
+  if (upload) {
+    lastSubmitted = null;
+    if (!(await syncPayload(payload, true))) throw Error(cloudStatus);
+  } else {
+    setBaseline(payload);
+    lastSubmitted = saveFingerprint(payload);
+    cloudStatus = 'Sincronizado';
+  }
+  if (modal.open) modal.close();
+  refreshSyncStatus();
+  showMenu();
+}
+function syncFailed(error) {
+  cloudReady = false;
+  lastSubmitted = null;
+  cloudStatus = 'Sincronização pendente. ' + error.message;
+  refreshSyncStatus();
+  saveDialog();
+}
+async function chooseGuest(copy) {
+  if (!guestOffer || cloudBusy) return;
+  cloudBusy = true;
+  try {
+    if (copy) applySave(guestOffer);
+    guestOffer = null;
+    await finishSync(snapshot(), true);
+  } catch (error) {
+    syncFailed(error);
+  } finally {
+    cloudBusy = false;
+  }
+}
+async function chooseCloud(localChoice) {
+  if (!pendingConflict || cloudBusy) return;
+  cloudBusy = true;
+  const { remote } = pendingConflict;
+  try {
+    const current = snapshot();
+    backup(current, 'Progresso deste aparelho antes da conciliação');
+    backup(remote, 'Progresso da nuvem antes da conciliação');
+    pendingConflict = null;
+    if (!localChoice) applySave(remote);
+    await finishSync(localChoice ? current : remote, localChoice);
+  } catch (error) {
+    syncFailed(error);
+  } finally {
+    cloudBusy = false;
+  }
+}
+async function cloudLoad() {
+  if (cloudBusy || !store.uid || store.blocked || scopeChanged) return;
+  cloudBusy = true;
+  cloudReady = false;
+  pendingConflict = guestOffer = null;
+  lastSubmitted = null;
+  const epoch = ++cloudEpoch;
+  pendingWrites = 0;
+  try {
+    cloudStatus = 'Consultando nuvem…';
+    openDialog('<h2>Sincronização</h2><p>Conferindo seu progresso local e na nuvem…</p>');
+    const remote = await cloud.pull();
+    if (epoch !== cloudEpoch || scopeChanged) return;
+    if (remote) validateSave(remote);
+    const local = snapshot(),
+      meaningful = hasProgress(local) ? local : null;
+    const decision = reconcile(meaningful, remote, baseline());
+    if (decision === 'choose') {
+      cloudStatus = 'Escolha necessária entre dois salvamentos';
+      conflictDialog(local, remote);
+      return;
+    }
+    if (decision === 'new') {
+      let guest;
+      try {
+        guest = new SaveStore(null).read();
+      } catch {
+        notice = 'Arquivo de visitante protegido. Saia da conta para recuperá-lo.';
+      }
+      if (hasProgress(guest)) {
+        guestOffer = guest;
+        cloudStatus = 'Escolha como começar nesta conta.';
+        offerGuest();
+        return;
+      }
+    }
+    if (decision === 'download') {
+      backup(local, 'Progresso local anterior');
+      applySave(remote);
+    }
+    if (decision === 'upload' && localError) {
+      store.write(local);
+      localError = '';
+    }
+    await finishSync(decision === 'download' ? remote : local, ['new', 'upload'].includes(decision));
+  } catch (error) {
+    if (epoch === cloudEpoch) syncFailed(error);
+  } finally {
+    cloudBusy = false;
+    refreshSyncStatus();
+  }
+}
+async function cloudAuth(signup) {
+  if (cloudBusy) return;
+  try {
+    const email = document.querySelector('#cloudEmail').value.trim(),
+      password = document.querySelector('#cloudPassword').value;
+    if (!email || password.length < 6) throw Error('Informe e-mail e senha com pelo menos 6 caracteres.');
+    if (localError) throw Error('Exporte ou recupere o progresso local antes de trocar de conta.');
+    cloudBusy = true;
+    const result = await cloud.authenticate(email, password, signup);
+    if (result.confirmation) {
+      cloudStatus = 'Confirme seu e-mail pelo link recebido, volte e entre.';
+      saveDialog();
+      return;
+    }
+    switchScope();
+    showMenu();
+    cloudBusy = false;
+    if (store.blocked) recoveryDialog();
+    else await cloudLoad();
+  } catch (error) {
+    cloudStatus = error.message;
+    saveDialog();
+  } finally {
+    cloudBusy = false;
+  }
+}
+async function signOut() {
+  if (cloudBusy) return;
+  if (localError && !store.blocked && !confirm('Houve falha ao salvar. Sair mesmo assim?')) return;
+  cloudBusy = true;
+  cloudReady = false;
+  cloudEpoch++;
+  try {
+    await cloud.logout();
+    switchScope();
+    showMenu();
+    saveDialog();
+  } catch (error) {
+    localError = error.message;
+    refreshSyncStatus();
+  } finally {
+    cloudBusy = false;
+  }
+}
+function loadSave(text) {
+  try {
+    const d = validateSave(JSON.parse(text));
+    if (run && d.run && d.run.id === run.id && (d.run.wave < run.wave || d.run.rev < run.rev))
+      throw Error('Este arquivo é mais antigo que a aventura local.');
+    if (
+      hasProgress(snapshot()) &&
+      saveFingerprint(snapshot()) !== saveFingerprint(d) &&
+      !confirm('Importar e substituir o progresso atual? Uma cópia ficará neste navegador.')
+    )
+      return;
+    backup(snapshot(), 'Progresso anterior à importação');
+    applySave(d);
+    persist();
+    modal.close();
+    showMenu();
+  } catch (error) {
+    openDialog('<h2>Não foi possível importar</h2><p>' + esc(error.message) + '</p>');
+  }
+}
+function handleStorageAction(b) {
+  switch (b.dataset.act) {
+    case 'dismiss-notice':
+      notice = '';
+      refreshSyncStatus();
+      saveDialog();
+      break;
+    case 'retry-save':
+      persist();
+      saveDialog();
+      break;
+    case 'guest-copy':
+      chooseGuest(true);
+      break;
+    case 'guest-skip':
+      chooseGuest(false);
+      break;
+    case 'cloud-logout':
+      signOut();
+      break;
+    case 'recover-export':
+      downloadRaw(store.last ?? '', 'DigiTD-original.json');
+      break;
+    case 'recovery-file':
+      if (b.dataset.key.startsWith(store.key + ':recovery:'))
+        downloadRaw(localStorage.getItem(b.dataset.key), 'DigiTD-original.json');
+      break;
+    case 'recover-reset':
+      if (confirm('Guardar o arquivo original e reiniciar este espaço?')) {
+        try {
+          store.quarantine();
+          switchScope();
+          modal.close();
+          showMenu();
+          if (store.uid) cloudLoad();
+        } catch (error) {
+          localError = error.message;
+          refreshSyncStatus();
+          recoveryDialog();
+        }
+      }
+      break;
+    case 'export':
+      downloadSave(snapshot());
+      break;
+    default:
+      return false;
+  }
+  return true;
+}
+window.addEventListener('storage', (event) => {
+  if (event.key === 'digitd-cloud-session-v1') {
+    let uid = null;
+    try {
+      uid = JSON.parse(event.newValue)?.user?.id ?? null;
+    } catch {}
+    if (uid === store.uid) return;
+  } else if (event.key !== null && event.key !== store.key) return;
+  scopeChanged = true;
+  cloudReady = false;
+  cloudEpoch++;
+  localError = 'Sessão ou progresso alterado em outra aba. Exporte sua cópia e recarregue.';
+  refreshSyncStatus();
+});
+window.addEventListener('online', () => {
+  if (store.uid && !cloudReady && !modal.open && view === 'menu' && !pendingConflict && !guestOffer)
+    cloudLoad();
+});
+modal.addEventListener('cancel', (e) => {
+  if (cloudBusy) e.preventDefault();
+});
+
+document.addEventListener('change', (e) => {
+  if (cloudBusy || store.blocked || scopeChanged) return;
+  if (e.target.matches('[data-equip]') && e.target.value !== '') {
+    run.equip(+e.target.dataset.equip, +e.target.value);
+    persist();
+    render();
+  }
+  if (e.target.id === 'importFile') {
+    const f = e.target.files[0];
+    if (f) {
+      const active = store;
+      f.text().then((t) => {
+        if (active === store && !cloudBusy && !scopeChanged) loadSave(t);
+      });
+    }
+  }
+});
+document.addEventListener('click', (e) => {
+  let b = e.target.closest('[data-act]');
+  if (!b || !b.isConnected || cloudBusy) return;
+  if (e.detail > 1 && ['buy', 'card', 'reroll', 'egg'].includes(b.dataset.act)) return;
+  if (handleStorageAction(b)) return;
+  if (scopeChanged) {
+    saveDialog();
+    return;
+  }
+  if (store.blocked) {
+    recoveryDialog();
+    return;
+  }
+  if ((pendingConflict || guestOffer) && !b.dataset.act.startsWith('cloud-')) {
+    saveDialog();
+    return;
+  }
+  const { act, id, index, dir, item, route } = b.dataset;
+  let changed = false;
+  switch (act) {
+    case 'cloud-login':
+      cloudAuth(false);
+      return;
+    case 'cloud-signup':
+      cloudAuth(true);
+      return;
+    case 'cloud-load':
+      cloudLoad();
+      return;
+    case 'cloud-choose-local':
+      chooseCloud(true);
+      return;
+    case 'cloud-choose-remote':
+      chooseCloud(false);
+      return;
+    case 'cloud-export-both':
+      if (pendingConflict) {
+        downloadSave(snapshot(), 'DigiTD-local.json');
+        downloadSave(pendingConflict.remote, 'DigiTD-nuvem.json');
+      }
+      return;
+    case 'backup-export': {
+      const b = readBackups()[+index];
+      if (b) downloadSave(b.payload, 'DigiTD-backup.json');
+      return;
+    }
+    case 'new':
+      startNew();
+      return;
+    case 'new-confirm':
+      if (run && !['victory', 'defeat'].includes(run.phase)) run.abandon();
+      profile = run.profile;
+      run = null;
+      modal.close();
+      startNew();
+      return;
+    case 'menu':
+      leaveRun();
+      showMenu();
+      return;
+    case 'collection':
+      leaveRun();
+      collection();
+      return;
+    case 'resume':
+      view = 'run';
+      render();
+      return;
+    case 'details':
+      info(+id);
+      return;
+    case 'egg':
+      changed = run.selectEgg(+index);
+      break;
+    case 'order':
+      changed = run.order(+id, +dir);
+      break;
+    case 'cycle':
+      changed = run.cycle(+id);
+      break;
+    case 'card':
+      changed = run.takeCard(+id, +index);
+      break;
+    case 'reroll':
+      changed = run.reroll(id ? +id : null);
+      break;
+    case 'equip':
+      changed = run.equip(+id, +index);
+      break;
+    case 'buy':
+      changed = run.buy(item);
+      break;
+    case 'advance':
+      changed = run.finishPrep(route);
+      break;
+    case 'endless':
+      changed = run.continueEndless();
+      break;
+    case 'pause':
+      run.paused = !run.paused;
+      render();
+      return;
+    case 'speed':
+      run.speed = run.speed === 1 ? 2 : run.speed === 2 ? 4 : 1;
+      persist();
+      render();
+      return;
+    case 'import':
+      loadSave(document.querySelector('#saveText').value);
+      return;
+  }
+  if (changed) {
+    if (run.phase !== 'battle' || act === 'advance' || act === 'endless') persist();
+    render();
+  }
+});
+document.querySelector('#home').onclick = () => {
+  leaveRun();
+  showMenu();
+};
+document.querySelector('#collection').onclick = () => {
+  leaveRun();
+  collection();
+};
+document.querySelector('#save').onclick = () => {
+  if (!cloudBusy) saveDialog();
+};
+document.querySelector('#closeModal').onclick = () => {
+  if (!cloudBusy) modal.close();
+};
+function drawImage(ctx, id, x, y, size) {
+  let im = images.get(id);
+  if (!im) {
+    im = new Image();
+    im.src = 'assets/sprites/' + id + '.png';
+    images.set(id, im);
+    im.onload = () => {
+      if (view === 'run' && run?.phase === 'battle' && run.paused) draw();
+    };
+  }
+  if (im.complete && im.naturalWidth) ctx.drawImage(im, x - size / 2, y - size / 2, size, size);
+  else {
+    ctx.fillStyle = '#89d9bd';
+    ctx.fillRect(x - 10, y - 10, 20, 20);
+  }
+}
+function draw() {
+  ui.renderArena(run, drawImage);
+}
+function loop(now) {
+  const dt = Math.min(0.1, (now - lastTime) / 1000);
+  lastTime = now;
+  if (
+    view === 'run' &&
+    run?.phase === 'battle' &&
+    !run.paused &&
+    !modal.open &&
+    !pendingConflict &&
+    !guestOffer &&
+    !scopeChanged
+  ) {
+    carry += dt * run.speed;
+    while (carry >= 1 / 30 && run.phase === 'battle') {
+      run.step(1 / 30);
+      carry -= 1 / 30;
+    }
+    if (run.phase !== 'battle') {
+      persist();
+      render();
+      carry = 0;
+    } else {
+      draw();
+      if (++frame % 6 === 0) ui.updateBattle(run);
+    }
+  }
+  requestAnimationFrame(loop);
+}
+
+switchScope();
+showMenu();
+if (cloud.connected() && !store.blocked) cloudLoad();
+requestAnimationFrame(loop);

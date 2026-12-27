@@ -1,1 +1,18 @@
-{"type":"module","scripts":{"test":"node test-v3.mjs","test:browser":"node browser-v3.mjs","test:legacy":"node test.mjs","test:sync":"node cloud-sync-test.mjs && node save-reconcile-test.mjs","test:sync:browser":"node browser-cloud-v3.mjs"}}
+{
+  "type": "module",
+  "scripts": {
+    "test": "node test-v3.mjs && node rules-v3-test.mjs && node save-integrity-test.mjs",
+    "test:browser": "node browser-v3.mjs",
+    "test:legacy": "node test.mjs",
+    "test:sync": "node cloud-sync-test.mjs && node save-reconcile-test.mjs",
+    "test:sync:browser": "node browser-cloud-v3.mjs",
+    "test:journeys": "node browser-v3.mjs --journeys",
+    "test:isolation": "node browser-isolation-test.mjs",
+    "test:balance": "node balance-v3.mjs 100 && node balance-v3.mjs 25 shop && node balance-v3.mjs 25 random",
+    "test:legacy:browser": "node browser-test.mjs",
+    "test:local": "npm test && npm run test:sync && npm run test:legacy && npm run test:isolation && npm run test:browser && npm run test:journeys",
+    "start": "node serve.mjs"
+  },
+  "version": "0.3.2",
+  "private": true
+}
