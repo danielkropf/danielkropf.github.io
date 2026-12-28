@@ -107,8 +107,10 @@ const DigiArt = (() => {
     const lx = W * (mobile ? 0.5 : 0.735),
       sy = H * (mobile ? 0.43 : 0.31),
       sx = W * (mobile ? 0.78 : 0.72);
+    // A entrada reserva espaço para os comandos abaixo da grama. Outras cenas
+    // e o catálogo preservam a altura original do terreno.
     const line = Math.round(H * 0.54),
-      land = Math.round(H * 0.755);
+      land = Math.round(H * (Number(css.getPropertyValue('--entry-floor')) || 0.755));
     gr(0, line, [
       [0, 'zenith'],
       [0.32, 'cobalt'],

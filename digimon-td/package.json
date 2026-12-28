@@ -17,6 +17,6 @@
     "test:local": "npm test && npm run test:preview && npm run test:sync && npm run test:legacy && npm run test:isolation && npm run test:recovery && npm run test:browser && npm run test:controls && npm run test:journeys && npm run test:ui",
     "start": "node serve.mjs"
   },
-  "version": "0.3.4",
+  "version": "0.3.5",
   "private": true
 }

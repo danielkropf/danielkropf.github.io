@@ -1,288 +1,251 @@
-// A geometria do combate pertence ao motor. A moldura, o HUD e a base são escaláveis.
+// A cena projeta o campo lógico do motor. O DOM mantém cada gesto vinculado
+// ao mesmo indivíduo, mesmo quando o dano remove os primeiros postos da fila.
 import * as E from '../engine-v3.js';
 import {
-  esc,
-  name,
-  localized,
-  format,
-  duration,
-  count,
-  icon,
-  flag,
-  btn,
-  number,
-  bar,
-  hp,
-  coin,
-  coinLabel,
-  sprite,
-  inspect,
-  identity,
-  allyLabel,
-  priority,
-  hpReading,
-  boss,
-  bossReport,
-  percent,
-  book,
-  options,
-  save,
-} from './base.js';
-const { BIOMES, TARGETS, MAX_TEAM, WAVES, WALL, COMBAT } = E;
-const height = WALL + COMBAT.teamHeight;
-const shortTargets = ['Perto', 'Longe', '↑ %HP', '↓ %HP', '↑ HP', '↓ HP', 'Rápido'];
-const remaining = (n) => `<b>${format(n)}</b> <span>${n === 1 ? 'restante' : 'restantes'}</span>`;
+  esc, format, duration, count, icon, btn, bar, coin, coinLabel, inspect,
+  identity, priority, hpReading, boss, bossReport, percent, book,
+} from './base.js?v=0.3.5';
+import { equipeCampo, targetLabel, targetText } from './campo.js?v=0.3.5';
+
+const { BIOMES, TARGETS, WAVES, WALL, COMBAT } = E;
 const remainingLabel = (n) => count(n, 'inimigo restante', 'inimigos restantes');
-const cooldown = (a) => (a.cooldown > 0 ? 'Recarga · ' + duration(a.cooldown) : 'Golpe pronto');
-const label = (r, a) => 'Mudar alvo do ' + allyLabel(r, a) + '. Atual · ' + TARGETS[a.target];
-function circuitArt() {
-  // Trilhas, pequenas placas e a abertura do Núcleo. SVG sob o campo útil.
-  const circuit = [0, 1]
-    .map(
-      (side) => `<g transform="${side ? 'translate(360) scale(-1 1)' : ''}">
-      <path d="M0 10h90l30 30h32m-93-40 21 22h16m-79 40v48l-10 10v96m-5 6 18 18v71l-9 9v104l9 9v46M0 80l7-7V17m21 126v35l-9 10v40M0 284l12 12v60M0 410l27 27v28l-8 8M0 490h36l18 18" fill="none" stroke="var(--field-edge)" stroke-width="2" opacity=".45"/>
-      <path d="M0 5h91l31 31h28M15 112l-9 10v43M1 223l18 18v32M11 384v42l9 9v11" fill="none" stroke="var(--field-signal)" stroke-width="2" opacity=".75"/>
-      ${[38, 130, 248, 362, 457]
-        .map(
-          (y, i) => `<g transform="translate(0 ${y})">
-        <path d="M0 0h9v8h6v27H8v7H0Z" fill="var(--field-deep)" stroke="var(--field-glow)" stroke-width="2"/>
-        <path d="M0 7h6v5h4v14H6v6H0Z" fill="var(--field-glow)"/>
-        <path d="M3 12h4v14H3Z" fill="${i % 2 ? 'var(--field-signal)' : 'var(--ui-info)'}"/>
-        <path d="M21 0h4v4h-4zm5 9h3v3h-3z" fill="var(--field-signal)" opacity=".7"/>
-      </g>`,
-        )
-        .join('')}
-    </g>`,
-    )
-    .join('');
-  return `<svg class="circuit" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 570" aria-hidden="true">
-      <g opacity=".54" fill="none" stroke="var(--field-edge)" stroke-width="2">
-      <path d="M180 202l59 59-59 59-59-59Z M180 217l44 44-44 44-44-44Z" opacity=".28"/>
-      <path d="M174 245h12v10h10v12h-10v10h-12v-10h-10v-12h10Z" opacity=".2"/></g>
-      ${circuit}
-      <path d="M101 0h158l-17 18h-18l-16 16h-56l-16-16h-18Z" fill="var(--field-glow)" stroke="var(--field-edge)" stroke-width="2"/>
-      <path d="M130 0h100l-18 16h-64Z" fill="var(--field-deep)"/>
-      <path d="M145 0h70l-10 9h-50Z" fill="var(--field-edge)"/>
-      <path d="M160 0h40l-6 5h-28Z" fill="var(--ref-white)"/>
-      <path d="M0 505h36l8 5h270l10-5h36" stroke="var(--ui-life)" stroke-width="2" fill="none"/>
-    </svg>`;
-}
-const circuit = circuitArt();
-function target(r, a, i) {
-  return `<button type="button" class="btn aim ally-aim" data-act="cycle" data-id="${a.uid}"
-    aria-label="${label(r, a)}">
-    <span class="aim-id">${number(i + 1)}<span class="aim-name">${name(a.species)}</span>
-      <span class="mat">M${a.maturity}</span></span>
-    <span class="aim-now"><span class="short">${shortTargets[a.target]}</span>
-      <span class="long" data-priority>${esc(priority(a))}</span></span></button>`;
-}
-function targets(r) {
-  return `<div class="aim-title"><h2 id="aimTitle" tabindex="-1">Mudar alvo</h2>${icon('aim')}</div>
-    ${r.team.map((a, i) => target(r, a, i)).join('')}
-    ${r.wave === 1 && !r.profile.records.runs ? '<p class="mini aim-tip">' + icon('aim') + '<span>Toque no número para mudar o alvo.</span></p>' : ''}`;
-}
-function roster(r, inDialog = false) {
-  return r.team
-    .map((a) => {
-      const stats = E.stat(a),
-        cd = stats.cd;
-      const skill =
-        !inDialog && r.team.length <= 2
-          ? `<span class="role-summary"><b>${esc(E.SPECIES[a.species].skill)}</b>
-        <span class="mini">${localized(E.effectInfo(a).slice(0, 2).join(' '))}</span>
-        <span class="mini">ATQ ${format(stats.attack)} · DEF ${format(stats.def)}</span></span>`
-          : '';
-      const status = inDialog
-        ? `<span class="mini team-reading">
-           <span>${icon('aim')}<span class="sr-only">Alvo · </span>${esc(priority(a))}</span>
-           ${a.cooldown > 0 ? '<span class="blue"><span class="sr-only">Recarga </span>' + duration(a.cooldown) + '</span>' : '<span class="gold">' + icon('lightning') + '<span class="sr-only">Golpe pronto</span></span>'}
-          </span>`
-        : `<span class="cadence">${cooldown(a)}</span>`;
-      const caption = bar(cd - a.cooldown, cd, 'charge') + status + skill;
-      return `<article class="partner" data-uid="${a.uid}">
-      ${identity(r, a, inspect(r, a, inDialog ? 'team' : 'field'), caption, inDialog)}
-    </article>`;
-    })
-    .join('');
-}
-function left(r) {
-  return `<div class="between"><h2>Fila de dano</h2>${flag(r.team.length + '/' + MAX_TEAM, 'team')}</div>${roster(r)}`;
-}
-function base(r) {
-  return Array.from({ length: MAX_TEAM }, (_, i) => {
-    const a = r.team[i];
-    if (!a) return `<div class="vacant">${number(i + 1)}</div>`;
+const speedLabel = (r) => 'Velocidade atual ' + r.speed + '×. Mudar velocidade';
+
+function roster(r) {
+  return r.team.map((a) => {
     const cd = E.stat(a).cd;
-    return `<div>${sprite(a.species)}${number(i + 1)}<span class="ready-mark" ${a.cooldown > 0 ? 'hidden' : ''}>${icon('lightning')}</span>${bar(a.hp, a.maxHp)}${bar(cd - a.cooldown, cd, 'charge')}</div>`;
+    const state = a.cooldown > 0
+      ? '<span class="blue"><span class="sr-only">Recarga </span>' + duration(a.cooldown) + '</span>'
+      : '<span class="gold">' + icon('lightning') + '<span class="sr-only">Golpe pronto</span></span>';
+    const caption = bar(cd - a.cooldown, cd, 'charge') +
+      `<span class="mini team-reading"><span>${icon('aim')}<span class="sr-only">Alvo </span>${esc(priority(a))}</span>${state}</span>`;
+    return `<article class="partner" data-uid="${a.uid}">
+      ${identity(r, a, inspect(r, a, 'team'), caption, true)}
+    </article>`;
   }).join('');
 }
 export function showTeam(r) {
+  const foe = r.biomeWave === WAVES ? boss(r) : null;
   return `<h2>Equipe</h2>
+    <p class="mini">${esc(BIOMES[r.biome].name)} · Onda ${r.wave} (${r.biomeWave}/${WAVES} no bioma)${r.endless ? ' · Endless' : ''}</p>
+    ${foe ? `<p class="mini gold">Chefe · ${esc(foe.name)} (${esc(foe.type)}) · ${esc(E.BOSSES[r.biome].action)}</p>` : ''}
     <p class="mini team-key">M · Maturidade <span class="blue"><span class="sr-only">Barra azul · </span>${bar(1, 1, 'charge')} Recarga</span> <span class="gold">${icon('lightning')} Golpe pronto</span></p>
-    <div class="stack team-data">${roster(r, true)}</div>
+    <div class="stack team-data">${roster(r)}</div>
     ${!r.paused ? book() : ''}
     ${btn('close-panel', r.paused ? 'Voltar à pausa' : 'Retomar', 'back', 'quiet')}`;
 }
 export function pause(r) {
-  return `<div class="dialog-inner">
-    <header><div>${flag('Onda ' + r.wave + ' · ' + esc(BIOMES[r.biome].name), 'pause')}
-      <h2 id="pauseHeading">Em pausa</h2></div>
-      ${options()}</header>
-
-    <div class="dialog-actions">
-      ${btn('pause', 'Retomar', 'play', 'primary', 'aria-pressed="true" autofocus')}
-      ${btn('team-data', 'Equipe', 'team', '', 'aria-haspopup="dialog"')}
-      ${book()}<p class="notice gold mini" role="status" data-save-notice hidden></p>${save()}
+  return `<div class="pause-scene">
+    <div class="pause-heading">${icon('pause')}<h2 id="pauseHeading">Em pausa</h2>
+      <p class="mini">${r.endless ? 'Endless · ' : ''}Onda ${r.wave}</p></div>
+    ${btn('pause', 'Retomar', 'play', 'primary', 'aria-pressed="true" autofocus')}
+    <div class="pause-options">
+      <div>${btn('team-data', 'Equipe', 'team', '', 'aria-haspopup="dialog"')}${book()}</div>
+      <div>${btn('save', 'Salvar', 'save', '', 'id="save" aria-label="Salvamento" aria-haspopup="dialog"')}
+        ${btn('settings', 'Opções', 'options', '', 'aria-label="Acessibilidade e opções" aria-haspopup="dialog"')}</div>
     </div>
-    <p class="notice mini">Voltar ao menu reinicia esta onda.</p>
-    ${btn('menu', 'Menu', 'home', 'quiet', 'id="home"')}
+    <p class="notice mini gold" role="status" data-save-notice hidden></p>
+    <div class="pause-exit">
+      ${btn('menu', 'Menu', 'home', 'quiet', 'id="home" aria-describedby="pauseExit"')}
+      <p class="mini" id="pauseExit">Voltar ao menu reinicia esta onda.</p>
+    </div>
   </div>`;
 }
 export function battle(r) {
-  const foe = boss(r);
-  const header = `<header class="battle-hud hud">
-    <div class="mission">${flag((r.endless ? 'Endless · ' : '') + 'Onda ' + r.wave + ' · ' + r.biomeWave + '/' + WAVES, 'mountain')}
-      <h1 aria-label="${esc(BIOMES[r.biome].name)}"><span class="region">${esc(BIOMES[r.biome].name)}</span><span class="battle-event" hidden></span></h1></div>
-    <div class="team-health"><div class="between"><span>Equipe</span>${hp(r, 'id="totalValue"')}</div>${bar(r.hp, r.maxHp)}</div>
-    <div class="remaining">${icon('sword')}<div id="battleStatus" role="img" aria-label="${remainingLabel(r.queue.length + r.enemies.length)}">${remaining(r.queue.length + r.enemies.length)}</div></div>
-    ${coin(r.coins)}
-  </header>`;
-  const arena = `<div class="area-slot">
-    <div class="field">${circuit}
-      <canvas id="arena" width="${COMBAT.width}" height="${height}" aria-label="Combate automático. Use os botões de alvo por parceiro."></canvas>
-      <div class="defenders" aria-hidden="true">${base(r)}</div>
+  const remaining = r.queue.length + r.enemies.length;
+  const wave = (r.endless ? 'Endless · ' : '') + 'Onda ' + format(r.wave);
+  const area = esc(BIOMES[r.biome].name);
+  return `<div class="field-world battle ${esc(r.biome)}">
+    <header class="field-hud battle-hud hud battle-controls">
+      ${btn(r.paused ? 'paused' : 'pause', '', 'pause', 'pause', 'aria-label="Pausar combate" aria-pressed="false" aria-haspopup="dialog"' + (r.paused ? ' disabled' : ''))}
+      <div class="mission">
+        <h1 aria-label="${wave} · ${area}" title="${area}"><span class="region">${wave}</span><span class="battle-event" hidden></span></h1>
+        <div class="field-summary">
+          <span class="field-foes">${icon('sword')}<span id="battleStatus" role="img" aria-label="${remainingLabel(remaining)}">${format(remaining)}</span></span>
+          ${coin(r.coins)}
+        </div>
+      </div>
+      ${btn('speed', r.speed + '×', 'forward', 'speed', 'aria-label="' + speedLabel(r) + '"')}
+    </header>
+    <div class="field-content field-play">
+      <canvas class="field-canvas" id="arena" aria-label="Combate automático. Use cada parceiro para mudar o alvo."></canvas>
     </div>
+    ${equipeCampo(r)}
   </div>`;
-  const targetPanel = `<section id="allyList" class="aims" aria-label="Mira por parceiro">${targets(r)}</section>`;
-  const bossInfo =
-    r.biomeWave === WAVES
-      ? `<section class="boss-info">${sprite(foe.id)}<div>${flag('Chefe · ' + esc(foe.type), '', 'gold')}
-        <h2>${esc(foe.name)}</h2><p class="mini">${esc(E.BOSSES[r.biome].action)}</p></div></section>`
-      : '';
-  const controls = `<div class="battle-controls">
-    ${btn(r.paused ? 'paused' : 'pause', 'Pausar', 'pause', 'pause', 'aria-label="Pausar combate" aria-pressed="false"' + (r.paused ? ' disabled' : ''))}
-    ${btn('speed', r.speed + '×', 'forward', 'speed', 'aria-label="Velocidade atual ' + r.speed + '×. Mudar velocidade"')}
-    ${btn('team-data', 'Dados', 'team', 'see-team', 'aria-label="Pausar e ver dados da equipe" data-inspect aria-haspopup="dialog"')}
-  </div>`;
-  return `<div class="battle ${esc(r.biome)}"><div class="battle-shell">
-    ${header}${arena}<section class="roster stack" aria-label="Dados da equipe">${left(r)}</section>
-    ${targetPanel}${bossInfo}${controls}
-  </div></div>`;
 }
 
-// Somente a camada visual é substituída quando a equipe perde alguém.
-// Mudanças de alvo e velocidade preservam o controle que recebeu o gesto.
 let ui = null;
-const text = (node, value) => {
+function text(node, value) {
   if (node.textContent !== value) node.textContent = value;
-};
-const width = (node, value, limit) => {
-  const newValue = percent(value, limit);
-  if (node.style.getPropertyValue('--valor') !== newValue) node.style.setProperty('--valor', newValue);
-};
+}
 export function readTheme() {
   const style = getComputedStyle(document.documentElement);
   const read = (key) => style.getPropertyValue('--ui-' + key).trim();
   return {
-    dark: read('dark'),
-    hp: read('loss'),
-    boss: read('boss'),
-    focus: read('focus'),
-    support: read('life'),
-    info: read('info'),
-    gold: read('gold'),
-    text: read('ink'),
-    team: read('action'),
+    dark: read('dark'), hp: read('loss'), boss: read('boss'), focus: read('focus'),
+    support: read('life'), info: read('info'), gold: read('gold'), text: read('ink'),
     font: style.getPropertyValue('--font-display').trim(),
+    size: parseFloat(style.fontSize),
   };
 }
-function bindTeam(r) {
-  const partners = ui.list.querySelectorAll('.partner');
-  const aims = ui.aims.querySelectorAll('.ally-aim');
-  ui.rows = r.team.map((a, i) => {
-    const item = partners[i],
-      base = ui.base.children[i],
-      aim = aims[i];
-    return {
-      uid: a.uid,
-      aim,
-      ready: base.querySelector('.ready-mark'),
-      caption: aim.querySelector('.mat'),
-      rank: aim.querySelector('.short'),
-      long: aim.querySelector('.long'),
-      hp: item.querySelector('[data-hp]'),
-      maturity: item.querySelector('[data-maturity]'),
-      cd: item.querySelector('.cadence'),
-      life: [item, base].map((x) => x.querySelector('.meter.life span')),
-      charge: [item, base].map((x) => x.querySelector('.meter.charge span')),
-    };
-  });
+export function refreshArena() {
+  if (!ui) return;
+  ui.colors = readTheme();
+  renderArena(ui.run);
 }
 export function prepareArena(r, announce) {
   const canvas = document.querySelector('#arena');
-  const n = (ui = {
-    run: r,
-    canvas,
-    ctx: canvas.getContext('2d'),
-    colors: readTheme(),
-    announce,
+  const world = canvas.closest('.field-world');
+  const aims = world.querySelectorAll('.ally-aim');
+  const n = ui = {
+    run: r, world, canvas, announce, ctx: canvas.getContext('2d'), colors: readTheme(),
     reduced: matchMedia('(prefers-reduced-motion:reduce)'),
-    base: document.querySelector('.defenders'),
-    list: document.querySelector('.roster'),
-    aims: document.querySelector('#allyList'),
-    speed: document.querySelector('[data-act=speed]'),
-    coins: document.querySelector('.hud .money'),
-    total: document.querySelector('#totalValue'),
-    life: document.querySelector('.team-health .meter span'),
-    status: document.querySelector('#battleStatus'),
+    speed: world.querySelector('[data-act=speed]'),
+    coins: world.querySelector('.money'),
+    total: world.querySelector('#totalValue'),
+    life: world.querySelector('.team-health .meter span'),
+    status: world.querySelector('#battleStatus'),
+    notice: world.querySelector('.battle-event'),
+    shield: world.querySelector('.field-shield'),
+    hint: world.querySelector('.field-hint'),
+    rows: r.team.map((a, i) => ({ a, hp: a.hp, target: a.target, aim: aims[i] })),
     bossUses: r.lastWave?.bossMove?.uses || 0,
-  });
-  bindTeam(r);
-  canvas.onclick = (e) => {
-    if (r.paused || document.querySelector('dialog[open]')) return;
-    const b = canvas.getBoundingClientRect();
-    if (((e.clientY - b.top) * height) / b.height < WALL - 10) return;
-    const index = Math.floor(((e.clientX - b.left) * MAX_TEAM) / b.width);
-    if (r.team[index]?.uid === n.rows[index]?.uid) n.rows[index]?.aim.click();
+    cooldowns: new WeakMap(r.enemies.map((e) => [e, e.cooldown])),
+    heals: new WeakSet(r.fx),
+    contacts: new Map(),
   };
-  const observer = new ResizeObserver(([entry]) => {
-    n.logicalPixel = COMBAT.width / Math.max(120, entry.contentRect.width);
-    if (ui === n) renderArena(r);
-  });
+  const resize = () => {
+    if (ui !== n) return;
+    const { width, height, left, right, top, bottom } = canvas.getBoundingClientRect();
+    if (!width || !height) return;
+    // Preservar a resolução em telas densas sem alocar um buffer 4K por quadro.
+    const dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(3000000 / (width * height)));
+    // O navegador alinha as duas bordas à grade física. Arredondar só a
+    // largura pode criar um pixel de diferença e borrar toda a camada.
+    canvas.width = Math.max(1, Math.round(right * dpr) - Math.round(left * dpr));
+    canvas.height = Math.max(1, Math.round(bottom * dpr) - Math.round(top * dpr));
+    n.ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
+    n.projection = project(width, height);
+    renderArena(r);
+  };
+  const observer = new ResizeObserver(resize);
   observer.observe(canvas);
+  resize();
   return () => {
     observer.disconnect();
-    ui = null;
+    if (r.phase === 'defeat' && !r.hp) collapse(n);
+    if (ui === n) ui = null;
   };
 }
 
+// A simulação resolve primeiro. Comparar os mesmos objetos após cada passo
+// identifica o atacante (recarga reiniciada) e todos que absorveram o excesso.
+export function observeBattleStep(r) {
+  const n = ui;
+  if (!n || n.run !== r) return;
+  if (n.hint && r.time > 8) {
+    n.hint.remove();
+    n.hint = null;
+  }
+  for (const [enemy, record] of n.contacts) {
+    if (enemy.dead || r.time - record.time > .28 * r.speed) record.remove();
+  }
+  let hit = false, healed = false;
+  for (const f of r.fx) {
+    if (f.y <= WALL || !String(f.text).startsWith('+') || n.heals.has(f)) continue;
+    n.heals.add(f);
+    const row = n.rows.find((_, i) => E.allyX(i) === f.x);
+    if (row) {
+      row.hp += Number(f.text);
+      healed = true;
+    }
+  }
+  for (const row of n.rows) {
+    if (row.a.hp < row.hp) {
+      hit = true;
+      showHit(row);
+    }
+    row.hp = row.a.hp;
+  }
+  for (const e of r.enemies) {
+    if (hit && e.cooldown > n.cooldowns.get(e)) contact(n, e);
+    n.cooldowns.set(e, e.cooldown);
+  }
+  if (!r.team.length) health(n, r);
+  else if (hit || healed || r.enemies.length + r.queue.length !== n.count) updateBattle(r);
+}
+function contact(n, enemy) {
+  if (!n.projection) return;
+  n.contacts.get(enemy)?.remove();
+  const mark = document.createElement('span');
+  mark.className = 'field-contact';
+  const { projection: v } = n;
+  const x = v.points.get(enemy)?.x ?? v.x(enemy.x);
+  mark.style.setProperty('--hit-x', percent(x, v.width));
+  n.shield.append(mark);
+  if (!n.reduced.matches) mark.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 280, fill: 'forwards' });
+  const remove = () => {
+    clearTimeout(timer);
+    n.contacts.delete(enemy);
+    mark.remove();
+  };
+  const timer = setTimeout(remove, 280);
+  n.contacts.set(enemy, { time: n.run.time, remove });
+}
+function showHit(row) {
+  const aim = row.aim;
+  aim.classList.add('field-hit');
+  clearTimeout(row.release);
+  row.release = setTimeout(() => aim.classList.remove('field-hit'), 300);
+}
+function collapse(n) {
+  if (n.reduced.matches) return;
+  // A derrota e seu salvamento são imediatos. O último quadro permanece
+  // apenas como transição visual, sem IDs, atalhos ou controles acionáveis.
+  const world = n.world;
+  renderArena(n.run);
+  text(n.status, format(n.run.queue.length + n.run.enemies.filter((e) => !e.dead).length));
+  n.hint?.remove();
+  world.inert = true;
+  world.setAttribute('aria-hidden', 'true');
+  world.classList.add('field-loss');
+  for (const el of world.querySelectorAll('[id]:not(pattern), [data-act]')) {
+    if (el.matches('button')) el.disabled = true;
+    el.removeAttribute('id');
+    el.removeAttribute('data-act');
+  }
+  document.body.append(world);
+  n.shield.animate([{ transform: 'scaleY(1)' }, { transform: 'scaleY(0)', opacity: 0 }],
+    { duration: 220, easing: 'ease-in', fill: 'forwards' });
+  world.animate([{ opacity: 1, offset: .42 }, { opacity: 0 }], { duration: 330, fill: 'forwards' });
+  setTimeout(() => world.remove(), 340);
+}
+function removeFallen(n, r) {
+  const lost = n.rows.splice(0, n.rows.length - r.team.length);
+  const moveFocus = lost.some((row) => row.aim === document.activeElement);
+  for (const row of lost) row.aim.remove();
+  for (const row of n.rows) row.aim.title = row.aim.ariaLabel = targetLabel(r, row.a);
+  if (moveFocus) (n.rows[0]?.aim || n.speed).focus({ preventScroll: true });
+  const names = lost.map(({ a }) => E.SPECIES[a.species].name).join(', ');
+  n.announce('Baixa · ' + names, lost.length === 1 ? names + ' caiu' : count(lost.length, 'baixa'));
+}
+function health(n, r) {
+  text(n.total, r.team.length ? hpReading(r) : '0 HP');
+  const value = percent(r.hp, r.maxHp);
+  if (n.life.style.getPropertyValue('--valor') !== value) n.life.style.setProperty('--valor', value);
+}
 export function updateBattle(r, targetId = null) {
   const n = ui;
-  if (!n) return;
+  if (!n || n.run !== r) return;
   if (r.lastWave?.bossMove?.uses > n.bossUses) {
     n.bossUses = r.lastWave.bossMove.uses;
     n.announce(E.bossLabel(r.biome) + ' · ' + bossReport(r), E.BOSSES[r.biome].action);
   }
-  if (n.rows.length !== r.team.length) {
-    const active = document.activeElement;
-    const uid = Number(active.dataset.id);
-    const lost = r.fallen.slice(r.team.length - n.rows.length);
-    n.list.innerHTML = left(r);
-    n.aims.innerHTML = targets(r);
-    n.base.innerHTML = base(r);
-    bindTeam(r);
-    if (uid) {
-      const selector = '[data-act="' + active.dataset.act + '"][data-id="' + uid + '"]';
-      const parent = active.dataset.act === 'cycle' ? n.aims : n.list;
-      (parent.querySelector(selector) || parent.querySelector('button') || n.speed).focus({ preventScroll: true });
-    }
-    n.announce('Baixa · ' + lost.map((a) => E.SPECIES[a.species].name).join(', '), count(lost.length, 'baixa'));
-  }
-  text(n.total, hpReading(r));
-  width(n.life, r.hp, r.maxHp);
+  if (n.rows.length !== r.team.length) removeFallen(n, r);
+  health(n, r);
   const leftCount = r.queue.length + r.enemies.length;
   if (n.count !== leftCount) {
-    n.status.innerHTML = remaining(leftCount);
+    text(n.status, format(leftCount));
     n.status.setAttribute('aria-label', remainingLabel(leftCount));
     n.count = leftCount;
   }
@@ -294,33 +257,23 @@ export function updateBattle(r, targetId = null) {
   if (n.speedValue !== r.speed) {
     n.speedValue = r.speed;
     text(n.speed.querySelector('span'), r.speed + '×');
-    n.speed.setAttribute('aria-label', 'Velocidade atual ' + r.speed + '×. Mudar velocidade');
+    n.speed.setAttribute('aria-label', speedLabel(r));
   }
   n.rows.forEach((row, i) => {
-    const a = r.team[i],
-      cd = E.stat(a).cd;
-    text(row.hp, hpReading(a) + ' HP');
-    text(row.maturity, 'Mat. ' + a.maturity);
-    text(row.caption, 'M' + a.maturity);
-    if (row.long.textContent !== priority(a)) {
-      text(row.long, priority(a));
-      text(row.rank, shortTargets[a.target]);
-      row.aim.setAttribute('aria-label', label(r, a));
+    const { a, aim } = row;
+    if (row.target !== a.target) {
+      row.target = a.target;
+      aim.querySelector('.field-caption').innerHTML = targetText(a);
+      aim.title = aim.ariaLabel = targetLabel(r, a);
     }
     if (a.uid === targetId) {
+      n.hint?.remove();
       const short = i + 1 + ' · ' + priority(a);
       n.announce(i + 1 + ' · ' + E.SPECIES[a.species].name + ' · ' + TARGETS[a.target], short);
     }
-    text(row.cd, cooldown(a));
-    if (row.ready.hidden !== a.cooldown > 0) row.ready.hidden = a.cooldown > 0;
-    for (const el of row.life) width(el, a.hp, a.maxHp);
-    for (const el of row.charge) width(el, cd - a.cooldown, cd);
   });
 }
 
-export function refreshArena() {
-  if (ui) ui.colors = readTheme();
-}
 const images = new Map();
 const outlined = new WeakMap();
 // Recortar a luz de contorno pelo alfa do sprite uma vez por imagem e tema.
@@ -357,19 +310,33 @@ function enemyArt(img, ink) {
   outlined.set(img, { sprite, ink });
   return sprite;
 }
-function drawSprite(ctx, enemy, size, r, color) {
-  const id = enemy.enemyId;
+
+// Converter apenas para a exibição. O mesmo espaço de coordenadas serve
+// para inimigos, projéteis e retornos visuais, sem esticar as ilustrações.
+function project(width, height) {
+  const size = Math.max(24, Math.min(96, width * .155, height * .132));
+  const top = size * .64;
+  const travel = Math.max(1, height - top - size * .53 - 5);
+  return {
+    width, height, size, points: new WeakMap(),
+    x: (value) => width * value / COMBAT.width,
+    y: (value) => top + value * travel / WALL,
+  };
+}
+function drawSprite(ctx, id, x, y, size, color) {
   let img = images.get(id);
   if (!img) {
     img = new Image();
+    img.onload = () => {
+      if (ui && (ui.run.paused || document.querySelector('dialog[open]'))) renderArena(ui.run);
+    };
+    img.onerror = () => {
+      img.onerror = null;
+      img.src = 'assets/placeholder.png';
+    };
     img.src = 'assets/sprites/' + id + '.png';
     images.set(id, img);
-    img.onload = () => {
-      if (ui && ui.run === r && (r.paused || document.querySelector('dialog[open]'))) renderArena(r);
-    };
   }
-  const x = enemy.x,
-    y = enemy.y;
   if (img.complete && img.naturalWidth) {
     const side = (size * 128) / 120;
     ctx.drawImage(enemyArt(img, ui.colors.text), x - side / 2, y - side / 2, side, side);
@@ -378,52 +345,82 @@ function drawSprite(ctx, enemy, size, r, color) {
     ctx.fillRect(x - 7, y - 7, 14, 14);
   }
 }
+const bound = (value, min, max) => Math.max(min, Math.min(value, max));
 
-export function renderArena(r) {
-  if (!ui || ui.run !== r) return;
-  const { ctx, colors: c, reduced, logicalPixel: unit = 1 } = ui;
-  ctx.clearRect(0, 0, COMBAT.width, height);
-  const occupied = [];
-  const barHeight = Math.max(5, 3 * unit);
+// Separar silhuetas muito próximas só no eixo lateral. A profundidade da
+// ameaça, a ordem, o alcance e as coordenadas do motor permanecem intactos.
+function layoutEnemies(r, v, barHeight) {
+  const points = [];
   for (const e of r.enemies) {
     if (e.dead) continue;
-    const size = e.boss ? 68 : Math.max(45, 27 * unit);
-    const x = e.x - size / 2,
-      y = e.y + size / 2,
-      color = e.boss ? c.boss : c.hp;
-    ctx.fillStyle = c.dark;
-    ctx.beginPath();
-    ctx.ellipse(e.x, y - 4, size * 0.42, 5, 0, 0, 2 * Math.PI);
-    ctx.fill();
-    drawSprite(ctx, e, size, r, color);
-    ctx.fillStyle = c.dark;
-    ctx.fillRect(x - 1, y - 1, size + 2, barHeight + 2);
-    ctx.fillStyle = color;
-    ctx.fillRect(x, y, (size * Math.max(0, e.hp)) / e.maxHp, barHeight);
-    occupied.push({ x: e.x, y: y + barHeight / 2, w: size, h: barHeight });
-    if (e.boss) {
-      const px = Math.max(12, 12 * unit);
-      ctx.font = '800 ' + px + 'px ' + c.font;
-      const tagWidth = px * 3.8;
-      const top = Math.min(WALL - px - 6, y + barHeight + 2);
-      ctx.fillStyle = c.dark;
-      ctx.fillRect(e.x - tagWidth / 2, top, tagWidth, px + 5);
-      ctx.fillStyle = c.boss;
-      ctx.textAlign = 'center';
-      ctx.fillText('CHEFE', e.x, top + px);
-      occupied.push({ x: e.x, y: top + (px + 5) / 2, w: tagWidth, h: px + 5 });
+    const size = e.boss ? v.size * 1.25 : v.size;
+    const radius = size / 2;
+    const x = bound(v.x(e.x), radius + 1, v.width - radius - 1);
+    const y = bound(v.y(e.y), radius, v.height - radius - barHeight - 1);
+    const point = { e, x, y, size, left: Math.max(radius, x - radius), right: Math.min(v.width - radius, x + radius) };
+    points.push(point);
+    v.points.set(e, point);
+  }
+  // Uma segunda passagem acomoda grupos de três ou mais. O desvio de cada
+  // sprite permanece limitado a meia largura, inclusive junto às bordas.
+  for (let pass = 0; pass < 2; pass++) {
+    let moved = false;
+    for (let i = 0; i < points.length; i++) {
+      const a = points[i];
+      for (let j = i + 1; j < points.length; j++) {
+        const b = points[j];
+        const distance = (a.size + b.size) * .51;
+        const dx = a.x - b.x, dy = a.y - b.y;
+        if (dx * dx + dy * dy >= distance * distance) continue;
+        const gap = Math.sqrt(distance * distance - dy * dy) - Math.abs(dx);
+        const d = Math.sign(dx || a.e.id - b.e.id) * gap * .5;
+        a.x = bound(a.x + d, a.left, a.right);
+        b.x = bound(b.x - d, b.left, b.right);
+        moved = true;
+      }
     }
+    if (!moved) break;
+  }
+  return points;
+}
+
+export function renderArena(r) {
+  if (!ui || ui.run !== r || !ui.projection) return;
+  const { ctx, colors: c, reduced, projection: v } = ui;
+  ctx.clearRect(0, 0, v.width, v.height);
+  const occupied = [];
+  const barHeight = bound(v.size * .08, 3, 7);
+  const points = layoutEnemies(r, v, barHeight);
+  for (const { e, x, y, size } of points) {
+    const bottom = y + size / 2;
+    ctx.fillStyle = c.dark;
+    ctx.globalAlpha = .65;
+    ctx.beginPath();
+    ctx.ellipse(x, bottom - size * .07, size * .37, size * .075, 0, 0, 2 * Math.PI);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    drawSprite(ctx, e.enemyId, x, y, size, e.boss ? c.boss : c.hp);
+    occupied.push({ x, y: bottom + barHeight / 2, w: size * .8, h: barHeight, e });
   }
   for (const p of r.projectiles) {
-    const enemy = r.enemies.find((e) => e.id === p.target);
+    const target = points.find(({ e }) => e.id === p.target);
+    const y = v.y(p.y);
+    let x = v.x(p.x);
+    if (target) {
+      const origin = v.x(target.e.x);
+      const near = bound(1 - Math.hypot(origin - x, target.y - y) / (v.size * 2), 0, 1);
+      x += (target.x - origin) * near;
+    }
     ctx.save();
-    ctx.translate(p.x, p.y);
-    if (enemy) ctx.rotate(Math.atan2(enemy.x - p.x, p.y - enemy.y));
+    ctx.translate(x, y);
+    if (target) ctx.rotate(Math.atan2(target.x - x, y - target.y));
+    const scale = bound(v.size / 54, .7, 1.6);
+    ctx.scale(scale, scale);
     ctx.fillStyle = p.secondary ? c.info : c.gold;
     if (!reduced.matches) {
-      ctx.globalAlpha = 0.32;
+      ctx.globalAlpha = .42;
       ctx.fillRect(-3, 3, 6, 14);
-      ctx.globalAlpha = 0.16;
+      ctx.globalAlpha = .22;
       ctx.fillRect(-2, 17, 4, 7);
       ctx.globalAlpha = 1;
     }
@@ -432,14 +429,36 @@ export function renderArena(r) {
     ctx.fillRect(-2, -2, 4, 4);
     ctx.restore();
   }
-  drawFeedback(ctx, r.fx, occupied, c, unit, reduced.matches);
+  // Manter as barras na frente das ilustrações, inclusive em grupos densos.
+  const bars = occupied.length;
+  for (let i = 0; i < bars; i++) {
+    const { x, y, w, h, e } = occupied[i];
+    const left = x - w / 2, top = y - h / 2;
+    ctx.fillStyle = c.dark;
+    ctx.fillRect(left - 1, top - 1, w + 2, h + 2);
+    ctx.fillStyle = e.boss ? c.boss : c.hp;
+    ctx.fillRect(left, top, w * Math.max(0, e.hp) / e.maxHp, h);
+    if (e.boss) {
+      const px = Math.max(.75 * c.size, Math.round(v.size * .2));
+      ctx.font = '800 ' + px + 'px ' + c.font;
+      const width = ctx.measureText('CHEFE').width + 8;
+      const center = bound(x, width / 2, v.width - width / 2);
+      const y0 = top + h + 2 + px + 5 > v.height ? top - w * 1.6 - px : top + h + 2;
+      ctx.fillStyle = c.dark;
+      ctx.fillRect(center - width / 2, y0, width, px + 5);
+      ctx.fillStyle = c.boss;
+      ctx.textAlign = 'center';
+      ctx.fillText('CHEFE', center, y0 + px);
+      occupied.push({ x: center, y: y0 + (px + 5) / 2, w: width, h: px + 5 });
+    }
+  }
+  if (r.fx.length) drawFeedback(ctx, r.fx, occupied, c, v, reduced.matches, ui.notice.textContent);
 }
 
 // As barras e o título do chefe ficam livres. Habilidades e cura têm prioridade
 // sobre os números de dano. A simulação nunca depende do espaço disponível.
-function drawFeedback(ctx, events, occupied, colors, unit, reduced) {
-  if (!events.length) return;
-  const size = Math.max(15, 13 * unit);
+function drawFeedback(ctx, events, occupied, colors, v, reduced, notice) {
+  const size = Math.max(colors.size * .9, v.size * .28);
   ctx.font = '800 ' + size + 'px ' + colors.font;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -447,18 +466,18 @@ function drawFeedback(ctx, events, occupied, colors, unit, reduced) {
   ctx.lineJoin = 'round';
   ctx.lineWidth = 4;
   const isDamage = (f) => /^\d+$/.test(f.text);
-  const messages = events.filter((f) => !isDamage(f));
+  const messages = events.filter((f) => !isDamage(f) && f.text !== notice);
   if (!reduced) messages.push(...events.filter(isDamage));
-  const max = COMBAT.width - 12;
+  const max = Math.max(1, v.width - 12);
   for (const f of messages) {
     const w = Math.min(max, ctx.measureText(f.text).width) + 6,
       h = size + 5;
-    const x = Math.max(w / 2, Math.min(COMBAT.width - w / 2, f.x));
-    const origin = Math.min(WALL - h / 2 - 3, Math.max(h / 2 + 3, f.y - size / 2));
+    const x = bound(v.x(f.x), w / 2, v.width - w / 2);
+    const origin = bound(v.y(f.y) - v.size * .6, h / 2 + 3, v.height - h / 2 - 3);
     const shifts = isDamage(f) ? [0, -1, 1, -2, 2] : [0, -1, 1, -2, 2, -3, 3, -4, 4];
     for (const shift of shifts) {
       const y = origin + shift * h;
-      if (y < h / 2 || y > WALL - h / 2) continue;
+      if (y < h / 2 || y > v.height - h / 2) continue;
       if (occupied.some((box) => Math.abs(x - box.x) * 2 < w + box.w && Math.abs(y - box.y) * 2 < h + box.h))
         continue;
       occupied.push({ x, y, w, h });

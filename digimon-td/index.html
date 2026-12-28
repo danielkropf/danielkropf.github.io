@@ -1,16 +1,21 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-tema="campo">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-    <meta name="theme-color" content="#09131f" />
+    <meta name="theme-color" content="#091f1a" />
     <title>DigiTD</title>
     <link rel="preload" href="ui/fonts/Oxanium.ttf" as="font" type="font/ttf" crossorigin />
     <link rel="license" href="ui/fonts/OFL.txt" title="Oxanium · SIL Open Font License" />
-    <link rel="stylesheet" href="ui/tokens.css" />
-    <link rel="stylesheet" href="ui/componentes.css" />
-    <link rel="stylesheet" href="v3.css" />
-    <link rel="stylesheet" href="ui/jogo.css" />
+    <link rel="stylesheet" href="ui/tokens.css?v=0.3.5" />
+    <link rel="stylesheet" href="ui/componentes.css?v=0.3.5" />
+    <link rel="stylesheet" href="v3.css?v=0.3.5" />
+    <link rel="stylesheet" href="ui/jogo.css?v=0.3.5" />
+    <link rel="stylesheet" href="ui/direcao.css?v=0.3.5" />
+    <link rel="stylesheet" href="ui/arena.css?v=0.3.5" />
+    <link rel="stylesheet" href="ui/entrada.css?v=0.3.5" />
+    <link rel="stylesheet" href="ui/album.css?v=0.3.5" />
+    <link rel="stylesheet" href="ui/preparo.css?v=0.3.5" />
   </head>
   <body>
     <main id="main"></main>
@@ -19,9 +24,9 @@
     </dialog>
     <dialog id="pauseMenu" aria-labelledby="pauseHeading"></dialog>
     <div id="gameAnnouncement" class="sr-only" role="status" aria-atomic="true"></div>
-    <template id="version">Teste 0.3.4</template>
+    <template id="version">Teste 0.3.5</template>
     <noscript>Ative o JavaScript para jogar DigiTD.</noscript>
-    <script src="ui/arte.js"></script>
-    <script type="module" src="game-v3.js"></script>
+    <script src="ui/arte.js?v=0.3.5"></script>
+    <script type="module" src="game-v3.js?v=0.3.5"></script>
   </body>
 </html>

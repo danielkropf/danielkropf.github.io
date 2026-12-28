@@ -17,6 +17,8 @@ const manifest = [];
 try {
   const { version } = JSON.parse(await readFile(new URL('./package.json', import.meta.url), 'utf8'));
   const visited = new Set();
+  const active = new Set();
+  const visual = /^(?:ui\/.*\.(?:css|js)|v3\.css|(?:game|controls|ui)-v3\.js)$/;
   const dependencies = async (name) => {
     if (visited.has(name)) return;
     visited.add(name);
@@ -31,7 +33,12 @@ try {
     }[extname(name)];
     if (pattern) {
       for (const [, path] of body.matchAll(pattern)) {
-        const next = posix.join(posix.dirname(name), path);
+        const resource = new URL(path, url + name);
+        const next = posix.join(posix.dirname(name), path.split(/[?#]/,1)[0]);
+        if (visual.test(next)) {
+          assert.equal(resource.search, '?v=' + version, 'Update visual release in '+name+' → '+next);
+          active.add(next);
+        }
         if (extname(next) in types && !['.webp', '.png'].includes(extname(next))) await dependencies(next);
         else assert(previewFiles.includes(next), 'Missing asset ' + next);
       }
@@ -44,7 +51,7 @@ try {
   for (const id of babies) assert(previewFiles.includes('assets/eggs/' + id + '.png'), id);
   for (const path of previewFiles) {
     if (!path.startsWith('assets/')) assert(visited.has(path), 'Unreferenced file ' + path);
-    const response = await fetch(url + path);
+    const response = await fetch(url + path + (active.has(path) ? '?v=' + version : ''));
     assert.equal(response.status, 200, path);
     assert(response.headers.get('content-type').startsWith(types[extname(path)]));
     assert(response.headers.get('content-security-policy').includes("connect-src 'none'"));

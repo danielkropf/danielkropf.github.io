@@ -48,6 +48,7 @@ export async function journeys({ cdp, js, fresh, reload, shot }) {
         if(turn.from)for(const id of turn.eggs)action('egg','[data-egg="'+id+'"]');
         for(const [uid,id] of turn.cards)action('card','[data-id="'+uid+'"][data-card="'+id+'"]');
         for(const item of turn.purchases)action('buy','[data-item="'+item+'"]');
+        if(q("#shop"))stage("decisions");
         const buttons=all('[data-act=advance]').map(b=>b.dataset.route || null);
         const rng=run().rngState;
         advance(turn.button);
@@ -79,7 +80,17 @@ export async function journeys({ cdp, js, fresh, reload, shot }) {
       const move = await js("run().lastWave?.bossMove");
       if (move) {
         const label = BOSSES[turn.destination].action;
-        assert(await js(`q('#main').innerText.includes(${JSON.stringify(label)})`), 'Missing boss move ' + label);
+        const report = await js(`(() => {
+          if(q('[data-act=prep-menu]')) {
+            action('prep-menu');
+            const text=q('#modal').innerText;
+            click('#closeModal');
+            return text;
+          }
+          q('.result details')?.querySelector('summary')?.click();
+          return q('#main').textContent;
+        })()`);
+        assert(report.includes(label), 'Missing boss move ' + label);
         seenBossMoves.add(turn.destination);
       }
     }
@@ -121,10 +132,10 @@ export async function journeys({ cdp, js, fresh, reload, shot }) {
       assert.equal(pending.run.endless, true);
       assert.deepEqual(pending.run.offers, run.offers);
       assert.deepEqual(pending.profile, profile);
-      assert(await js("!!q('[data-act=advance]:disabled')"));
+      assert(await js("!q('[data-act=advance]:enabled') && !!q('[data-act=card]:disabled')"));
       await check('endless preparation ' + w);
       await shot('endless-' + w + '-' + seed);
-      await js("while(q('[data-act=egg]'))action('egg');action('card')");
+      await js("while(run().eggOffers)action('egg');action('card')");
       const partial = await reopen();
       assert.equal(partial.run.team.reduce((n, a) => n + a.pending, 0), expected.reserved - 1);
       await js("settle();advance()");

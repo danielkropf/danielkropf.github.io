@@ -64,7 +64,7 @@ export async function controls({ cdp, js, fresh, reload, sleep, shot, downloads 
   // must not be able to dispatch a leftover button after cancellation.
   for (const [w, h] of [[1366, 660], [320, 568], [390, 844]]) {
     const original = await shop(w, h);
-    await js("click('#home')");
+    await js("action('menu')");
     if (w === 320) {
       await js(`action('settings');click('[data-pref=large-text]');click('#closeModal');scrollTo(0,56)`);
       assert(await js("document.body.classList.contains('large-text')"));
@@ -78,7 +78,7 @@ export async function controls({ cdp, js, fresh, reload, sleep, shot, downloads 
     console.log('PASS protected double activation and F5', w, h);
   }
   let before = await shop();
-  await js("click('#home')");
+  await js("action('menu')");
   await hold('[data-act=new]');
   assert(await js("q('dialog').open && document.activeElement.dataset.act==='new-cancel'"));
   assert.deepEqual(await state(), before);
@@ -100,23 +100,29 @@ export async function controls({ cdp, js, fresh, reload, sleep, shot, downloads 
 
   // Regression 06. Repeated keydown was previously routed to the next control.
   before = await shop();
+  await js("stage('shop')");
   await hold('[data-item=heal]');
+  assert.deepEqual(await state(), before);
+  await hold('[data-act=buy]');
   after = await state();
   assert.equal(after.run.coins, before.run.coins - SERVICES.heal);
   assert.equal(after.run.rev, before.run.rev + 1);
   assert.deepEqual(after.run.inventory, []);
   await hold('[data-item=claw]');
+  assert.deepEqual(await state(), after);
+  await hold('[data-act=buy]');
   let current = await state();
   assert.equal(current.run.coins, after.run.coins - ITEMS.claw.cost);
   assert.equal(current.run.rev, after.run.rev + 1);
   assert.deepEqual(current.run.inventory, ['claw']);
-  await js(`{ const s=q('select[data-equip="1"]');s.selectedIndex=1;s.dispatchEvent(new Event('change',{bubbles:true})); }`);
+  await js(`stage('partners');{ const s=q('select[data-equip="1"]');s.selectedIndex=1;s.dispatchEvent(new Event('change',{bubbles:true})); }`);
   assert.equal((await state()).run.team[0].equipment, 'claw');
   await hold('[data-act=equip][data-id="1"]');
   after = await state();
   assert.equal(after.run.team[0].equipment, null);
   assert.deepEqual(after.run.inventory, ['claw']);
   assert.equal(pending(after), pending(before));
+  await js("stage('decisions');pick('card')");
   await hold('[data-act=card]');
   current = await state();
   assert.equal(pending(current), pending(before) - 1);
@@ -130,6 +136,8 @@ export async function controls({ cdp, js, fresh, reload, sleep, shot, downloads 
   console.log('PASS held Enter on heal, purchase, removal, card, reroll and reload');
 
   before = await shop();
+  await hold('[data-kind=card]',space);
+  assert.deepEqual(await state(),before);
   await hold('[data-act=card]', space);
   after = await state();
   assert.equal(pending(after), pending(before) - 1);
@@ -140,11 +148,15 @@ export async function controls({ cdp, js, fresh, reload, sleep, shot, downloads 
 
   for (const [width, height] of [[390, 844], [1280, 720]]) {
     before = await shop(width, height);
+    await js("stage('shop')");
     await pair('[data-item=claw]', width < 600);
+    assert.deepEqual(await state(),before);
+    await pair('[data-act=buy]', width < 600);
     after = await state();
     assert.deepEqual(after.run.inventory, ['claw']);
     assert.equal(after.run.rev, before.run.rev + 1);
     await sleep(450);
+    await js("stage('decisions');pick('card')");
     await pair('[data-act=card]', width < 600);
     current = await state();
     assert.equal(pending(current), pending(after) - 1);
@@ -155,8 +167,11 @@ export async function controls({ cdp, js, fresh, reload, sleep, shot, downloads 
   // Regression 13. A new offer can occupy the same spot within a click series.
   before = await shop(390, 844);
   const selector = '[data-act=card][data-id="1"]';
+  await press(await center('[data-kind=card][data-id="1"]'), true);
   const id1 = await js(`q('${selector}').dataset.card`);
   await press(await center(selector), true);
+  assert(await js("q('[data-act=card]').disabled"));
+  await press(await center('[data-kind=card][data-id="1"]'), true);
   const id2 = await js(`q('${selector}').dataset.card`);
   assert.notEqual(id1, id2);
   const point = await center(selector);
@@ -177,14 +192,14 @@ export async function controls({ cdp, js, fresh, reload, sleep, shot, downloads 
   before = await state();
   assert.equal(battle[1], 'true');
   assert(+battle[3] > 0);
-  await js("click('#collection');tick(300);action('species','[data-id=botamon]')");
+  await js("click('#collection');tick(300);click('.shelf [data-id=botamon]');action('species','[data-id=botamon]')");
   assert(await js("q('dialog').open && q('#modalContent').textContent.includes('Botamon')"));
   assert.equal(await js("q('dialog').scrollTop"), 0);
   await shot('collection-entry');
   await js("click('#closeModal');action('back-to-run');tick(300)");
   assert.deepEqual(await reading(), battle);
   assert.deepEqual(await state(), before);
-  await js("action('pause');action('team-data');click('#collection');tick(300);action('back-to-run')");
+  await js("action('team-data');action('details');tick(300);click('#closeModal');action('pause')");
   assert.equal((await reading())[0], battle[0]);
   assert.equal((await reading())[1], 'false');
   await js("action('pause');click('#home');action('resume')");
@@ -196,7 +211,7 @@ export async function controls({ cdp, js, fresh, reload, sleep, shot, downloads 
   await mkdir(downloads, { recursive: true });
   await cdp('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: downloads });
   await shop();
-  await js("action('card'); click('#save')");
+  await js("action('card'); action('save')");
   const saved = await state();
   await press(await center('[data-act=export]'), false);
   const filename = 'DigiTD-save.json';
@@ -207,7 +222,7 @@ export async function controls({ cdp, js, fresh, reload, sleep, shot, downloads 
   assert.deepEqual(copy.run, saved.run);
   assert.deepEqual(copy.profile, saved.profile);
   await fresh(390, 844);
-  await js("prep(2,'botamon',1); click('#save')");
+  await js("prep(2,'botamon',1); action('save')");
   const existing = await state();
   const { root } = await cdp('DOM.getDocument');
   const { nodeId } = await cdp('DOM.querySelector', { nodeId: root.nodeId, selector: '#importFile' });

@@ -85,6 +85,7 @@ try {
   };
   const click = (selector) => js('document.querySelector(' + JSON.stringify(selector) + ').click()');
   const signin = async () => {
+    if (await js('!!document.querySelector("[data-act=prep-menu]")')) await click('[data-act=prep-menu]');
     await click('#save');
     await wait('!!document.querySelector("#cloudEmail")');
     await js(
@@ -131,6 +132,7 @@ try {
   await click('#closeModal');
   await clean();
   await click('[data-act=new]');
+  await click('[data-kind=egg]');
   await click('[data-act=egg]');
   const local = await js('JSON.parse(localStorage.getItem("digitd-gdd-v1"))');
   assert.notEqual(local.run.id, remote.run.id);

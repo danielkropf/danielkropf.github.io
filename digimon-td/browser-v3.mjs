@@ -131,10 +131,13 @@ try {
       await fresh(w, h, mobile);
       await js('document.querySelector("[data-act=new]").click()');
       await sleep(150);
-      assert.equal(await js('document.querySelectorAll("[data-act=egg]").length'), 3);
+      assert.equal(await js('document.querySelectorAll("[data-kind=egg]").length'), 3);
       assert.equal(await js('document.documentElement.scrollWidth<=innerWidth+1'), true);
-      await js('document.querySelector("[data-act=egg][data-egg=botamon]").click()');
-      assert.equal(await js('document.querySelectorAll(".ally").length'), 1);
+      assert(await js('document.querySelector("[data-act=egg]").disabled'));
+      await js('document.querySelector("[data-kind=egg][data-egg=botamon]").click()');
+      assert(await js('!!document.querySelector("[data-act=egg][data-egg=botamon]:enabled")'));
+      await js('document.querySelector("[data-act=egg]").click()');
+      assert.equal(await js('document.querySelectorAll(".field-unit").length'), 1);
       await js('document.querySelector("[data-act=advance]").click()');
       await sleep(300);
       assert.equal(await js('!!document.querySelector("#arena")'), true);
@@ -145,15 +148,14 @@ try {
         true,
       );
       await js(`{
-        const details = document.querySelector('[data-act=details]');
-        if (details.getClientRects().length) details.click();
-        else {
-          document.querySelector('[data-act=team-data]').click();
-          document.querySelector('#modal [data-act=details]').click();
-        }
+        document.querySelector('[data-act=pause]').click();
+        document.querySelector('#pauseMenu [data-act=team-data]').click();
+        document.querySelector('#modal [data-act=details]').click();
       }`);
       assert.equal(await js('document.querySelector("dialog").open'), true);
       await js('document.querySelector("#closeModal").click()');
+      assert(await js('document.querySelector("#pauseMenu").open'));
+      await js('document.querySelector("#pauseMenu [data-act=pause]").click()');
       await js(
         'document.querySelector("[data-act=speed]").click();document.querySelector("[data-act=speed]").click()',
       );
@@ -163,8 +165,7 @@ try {
           await sleep(350);
         assert(await js('!!document.querySelector("[data-act=card]")'), 'first wave did not offer card');
         await shot(cdp, 'prep');
-        while (await js('!!document.querySelector("[data-act=card]")'))
-          await js('document.querySelector("[data-act=card]").click()');
+        await js('document.querySelector("[data-kind=card]").click();document.querySelector("[data-act=card]").click()');
         await js('document.querySelector("[data-act=advance]").click()');
         await sleep(300);
       }

@@ -166,7 +166,21 @@ function driver({ js, send, exceptions }, desktop) {
     await wait(node + ' && !' + node + '.disabled');
     await js(node + '.click()');
   };
-  const act = (action) => click('[data-act=' + action + ']');
+  const act = async (action, attrs = '') => {
+    const exists = (selector) => js('!!'+el(selector));
+    const jump = dest => click('[data-act=jump][data-jump='+dest+']');
+    if (action === 'cycle' && !await exists('[data-act=cycle]')) await jump('partners');
+    if (['egg','card','buy'].includes(action)) {
+      if (await exists('#partners') || (action!=='buy' && await exists('#shop'))) await jump('decisions');
+      if (action==='egg' && await exists('[data-jump=eggs]')) await jump('eggs');
+      if (action==='buy' && !await exists('#shop')) await jump('shop');
+      const selector = '[data-act=preview][data-kind=' + action + ']' + attrs;
+      await click(selector);
+      assert(await exists(selector+'[aria-pressed=true]'));
+      return click('[data-act='+action+']');
+    }
+    return click('[data-act=' + action + ']'+attrs);
+  };
   const read = (uid = '', backup = false) => {
     const key = (backup ? 'digitd-save-backups-v1' : 'digitd-gdd-v1') + (uid ? ':' + uid : '');
     return js('JSON.parse(localStorage.getItem(' + JSON.stringify(key) + '))');
@@ -174,6 +188,8 @@ function driver({ js, send, exceptions }, desktop) {
   const open = async () => {
     if (await js('document.querySelector("#modal").open')) return;
     if (await js('!!document.querySelector("#arena") && !document.querySelector("#pauseMenu").open')) await act('pause');
+    if (await js('!!document.querySelector("#partners")')) await click('#partners [data-jump=decisions]');
+    if (await js('!!document.querySelector("[data-act=prep-menu]")')) await act('prep-menu');
     await click('#save');
   };
   const close = async () => {
@@ -202,10 +218,8 @@ function driver({ js, send, exceptions }, desktop) {
   const newRun = async () => {
     await close();
     await act('new');
-    await wait('document.querySelectorAll("[data-act=egg]").length===3');
-    await js(
-      '[...document.querySelectorAll("[data-act=egg]")].find(b=>b.innerText.includes("Botamon")).click()',
-    );
+    await wait('document.querySelectorAll("[data-kind=egg]").length===3');
+    await act('egg','[data-egg=botamon]');
   };
   const navigate = async (url = desktop) => {
     await send('Page.navigate', { url: 'about:blank' });

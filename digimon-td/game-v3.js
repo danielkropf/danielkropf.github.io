@@ -1,10 +1,11 @@
-import * as ui from './ui-v3.js';
+import * as ui from './ui-v3.js?v=0.3.5';
 import * as cloud from './cloud-sync.js';
-import { installControls } from './controls-v3.js';
+import { installControls } from './controls-v3.js?v=0.3.5';
 import { reconcile, saveFingerprint, saveSummary, restoreKind, sameWrite } from './save-reconcile.js';
 import { Run, createProfile, SPECIES, TARGETS, ITEMS, BIOMES, CARDS } from './engine-v3.js';
 import { SaveStore, prepareSave, hasProgress } from './save-store.js';
 installControls();
+document.addEventListener('keydown', ui.moveCard);
 const main = document.querySelector('#main'),
   modal = document.querySelector('#modal'),
   modalContent = document.querySelector('#modalContent');
@@ -78,7 +79,7 @@ function refreshSyncStatus() {
   statusButton.textContent = msg;
   statusButton.hidden = !msg;
   // Durante a onda o aviso fica no comando de pausa. O texto completo abre na pausa.
-  const pause = main.querySelector('.battle-controls .pause');
+  const pause = main.querySelector('.battle-hud .pause');
   if (pause) {
     pause.toggleAttribute('data-warning',!!msg);
     pause.setAttribute('aria-label', msg ? 'Pausar combate. Aviso de salvamento. ' + msg : 'Pausar combate');
@@ -426,6 +427,7 @@ function saveDialog() {
 function openDialog(html, tag = '', glyph = 'info') {
   modalContent.innerHTML = html;
   ui.prepareDialog(modal, tag, glyph);
+  ui.bindDetails(modal);
 }
 function busy(value) {
   cloudBusy = value;
@@ -498,13 +500,16 @@ function startNew() {
 
 function collection() {
   if (view === 'collection') return;
-  returnToRun = view === 'run' && run ? { run, y: window.scrollY } : null;
+  returnToRun = view === 'run' && run ? {
+    run, y: window.scrollY, prepMenu: run.phase==='prep' && modal.open,
+  } : null;
   if (modal.open) {
     modal.close();
     modalContent.replaceChildren();
   }
   view = 'collection';
   ui.mount(main, ui.collection(run?.profile || profile, returnToRun?.run.phase), 'collection');
+  ui.bindCollection(main, run?.profile || profile);
 }
 function render() {
   if (view !== 'run' || !run) return;
@@ -836,6 +841,7 @@ function handleStorageAction(b) {
       try {
         const current = snapshot();
         writeLocal(current);
+        refreshSyncStatus();
         if (store.uid && !cloudReady) {
           cloudLoad(true);
           break;
@@ -979,6 +985,10 @@ document.addEventListener('click', (e) => {
     return;
   }
   const { act, id, index, dir, item, route } = b.dataset;
+  if (['egg','card','buy'].includes(act) && (view!=='run' || !ui.consumePreview(run,b))) {
+    render();
+    return;
+  }
   let changed = false;
   switch (act) {
     case 'settings':
@@ -990,25 +1000,26 @@ document.addEventListener('click', (e) => {
     case 'records':
       openDialog(ui.records(run?.profile || profile));
       return;
+    case 'preview':
+      if (view!=='run' || !ui.preview(run,b)) return;
+      ui.announce(b.closest('[data-choice]').querySelector('.confirm-choice').getAttribute('aria-label'));
+      return;
+    case 'prep-menu':
+      if (view==='run' && run?.phase==='prep') openDialog(ui.prepMenu(run));
+      return;
     case 'select-offer':
       ui.selectOffer(run,+id);
       render();
       return;
     case 'jump':
-      ui.jump(b.dataset.jump);
+      if (view==='run' && ui.openSection(run,b.dataset.jump)) {
+        if (modal.open) modal.close();
+        render();
+        const heading = main.querySelector('#teamTitle, #shop h2, #decisions h2') || main.querySelector('.field-hud h1');
+        heading?.focus({preventScroll:true});
+        window.scrollTo({top:0,behavior:'instant'});
+      }
       return;
-    case 'page':
-    case 'filter': {
-      if(view!=='collection')return;
-      const shelf=document.querySelector('#prateleira');
-      const page=act==='page'?Number(b.dataset.page):0;
-      const filter=b.dataset.filter || shelf.querySelector('[aria-pressed=true]').dataset.filter;
-      shelf.innerHTML=ui.shelf(run?.profile || profile,filter,page);
-      const next=shelf.querySelector(act==='page' ? '.shelf' : '[aria-pressed=true]');
-      next.focus({preventScroll:true});
-      if(act==='page')shelf.scrollIntoView({block:'start',behavior:'instant'});
-      return;
-    }
     case 'cloud-login':
       cloudAuth(false);
       return;
@@ -1055,6 +1066,7 @@ document.addEventListener('click', (e) => {
       startNew();
       return;
     case 'menu': {
+      if (modal.open) modal.close();
       const fromBook = view === 'collection';
       leaveRun();
       showMenu();
@@ -1066,15 +1078,17 @@ document.addEventListener('click', (e) => {
       return;
     case 'back-to-run':
       if (view === 'collection' && returnToRun?.run === run && run) {
-        const { y } = returnToRun;
+        const { y, prepMenu } = returnToRun;
         returnToRun = null;
         view = 'run';
         render();
         window.scrollTo({ top: y, behavior: 'instant' });
-        const teamButton = main.querySelector('[data-act=team-data]');
-        const destination = run.paused ? pauseMenu.querySelector('#collection') :
-          main.querySelector('#collection') ||
-          (teamButton?.getClientRects().length ? teamButton : main.querySelector('[data-act=pause]'));
+        if (prepMenu) {
+          main.querySelector('[data-act=prep-menu]')?.focus({ preventScroll: true });
+          openDialog(ui.prepMenu(run));
+        }
+        const surface = prepMenu ? modal : run.paused ? pauseMenu : main;
+        const destination = surface.querySelector('#collection');
         destination?.focus({ preventScroll: true });
         const bounds = destination?.getBoundingClientRect();
         if (bounds && (bounds.top < 0 || bounds.bottom > innerHeight))
@@ -1133,7 +1147,8 @@ document.addEventListener('click', (e) => {
     case 'speed':
       run.speed = run.speed === 1 ? 2 : run.speed === 2 ? 4 : 1;
       persist();
-      ui.updateBattle(run);
+      if (run.phase==='battle') ui.updateBattle(run);
+      else render();
       return;
     case 'import':
       loadSave(document.querySelector('#saveText').value);
@@ -1151,7 +1166,10 @@ pauseMenu.addEventListener('cancel',event=>{
 });
 document.addEventListener('keydown',event=>{
   if(event.repeat || event.defaultPrevented || event.isComposing) return;
-  if(event.key==='Escape' && view==='run' && run?.phase==='battle' && !modal.open && !pauseMenu.open) {
+  if (event.key==='Escape' && view==='run' && run?.phase==='prep' && !modal.open) {
+    event.preventDefault();
+    main.querySelector('#shop [data-jump=decisions], #partners [data-jump=decisions], [data-act=prep-menu]')?.click();
+  } else if(event.key==='Escape' && view==='run' && run?.phase==='battle' && !modal.open && !pauseMenu.open) {
     event.preventDefault();
     main.querySelector('[data-act=pause]')?.click();
   } else if(event.key==='Enter' && modal.open && event.target.matches('#cloudEmail,#cloudPassword')){
@@ -1177,6 +1195,7 @@ function loop(now) {
     carry += dt * run.speed;
     while (carry >= 1 / 30 && run.phase === 'battle') {
       run.step(1 / 30);
+      ui.observeBattleStep(run);
       carry -= 1 / 30;
     }
     if (run.phase !== 'battle') {

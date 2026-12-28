@@ -1,0 +1,124 @@
+/* Componentes da direção de 28/12. O catálogo original não carrega esta folha. */
+.btn { border-radius: var(--card-radius); }
+.btn.primary:not(:disabled) {
+  background-image: linear-gradient(to bottom, color-mix(in srgb, var(--btn-fill) 90%, white), var(--btn-fill) 64%, color-mix(in srgb, var(--btn-fill) 90%, var(--btn-primary-foot)));
+  text-shadow: none;
+  font-weight: var(--weight-display);
+}
+.btn.primary .coins { color: inherit; }
+.btn.quiet { --btn-fill: color-mix(in srgb, var(--ui-deep) 86%, transparent); }
+button, summary, select { -webkit-user-select: none; user-select: none; }
+button:disabled { cursor: default; }
+select { color-scheme: dark; }
+#modal {
+  background: linear-gradient(155deg, var(--ui-layer), var(--ui-deep) 58%);
+  border-color: var(--ui-seam);
+  border-radius: var(--radius-l);
+  box-shadow: 0 12px 60px var(--ui-shade);
+}
+#modal::backdrop { background: rgb(0 16 11 / .72); }
+#modal .dialog-inner > header h2 { line-height: var(--leading-short); }
+.dialog-inner :is(select,input,textarea):focus-visible { outline-color: var(--ui-focus); }
+.dialog-inner .notice { border-radius: var(--radius-m); }
+.dialog-inner .btn:not(.quiet,:disabled,.primary,.destructive) { --btn-fill: var(--ui-raised); }
+#saveStatus { z-index: var(--layer-hint); position: relative; }
+body:has(#modal[open]) #saveStatus { pointer-events: none; }
+
+/* A mesma moldura identifica espécies, itens, ovos e melhorias. */
+.digi-card {
+  position: relative;
+  min-width: 0;
+  color: var(--ui-ink);
+  border-radius: var(--card-radius);
+  border: 1px solid var(--card-accent, var(--card-edge));
+  background: linear-gradient(155deg, color-mix(in srgb, var(--card-accent, var(--ui-edge)) 13%, var(--card-ground)), var(--card-ground) 86%);
+  box-shadow: var(--card-shadow), inset 0 1px var(--ui-light);
+}
+.digi-card[data-center], .digi-card[aria-pressed='true'] {
+  border-color: var(--ui-action);
+  box-shadow: inset 0 0 0 1px var(--ui-action), 0 0 0 2px var(--ui-dark), var(--card-shadow), var(--card-glow);
+  background: linear-gradient(165deg, var(--card-chosen), var(--card-ground));
+}
+.face {
+  display: flex;
+  flex-direction: column;
+  gap: var(--face-gap, 6px);
+  justify-content: center;
+  align-items: stretch;
+  font-size: var(--type-flag);
+  line-height: 1.2;
+  text-align: center;
+  width: 100%;
+  padding: var(--face-pad, 10px);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.face-name, .face-main {
+  font: var(--weight-display) var(--face-name, 1rem) / 1.14 var(--font-display);
+  text-wrap: balance;
+}
+.face-art {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  flex: 1 0 var(--art-min, 3rem);
+  color: var(--face-color,var(--ui-info));
+}
+.face-art::before {
+  content: '';
+  position: absolute;
+  width: min(96%, var(--art-diameter));
+  height: 94%;
+  max-height: var(--art-diameter);
+  z-index: -1;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, currentColor 17%, transparent);
+  background: radial-gradient(ellipse, color-mix(in srgb, currentColor 21%, transparent), transparent 71%);
+}
+.face-art .icon {
+  width: var(--glyph-size, 2.25rem);
+  height: var(--glyph-size, 2.25rem);
+  max-width: 90%;
+  filter: drop-shadow(0 0 10px color-mix(in srgb,currentColor 32%, transparent));
+}
+.face.power, .face.gear-power { --face-color: var(--ui-gold); }
+.face.skill { --face-color: var(--ui-evolution); }
+.face.heal { --face-color: var(--ui-life); }
+.face-main {
+  display: block;
+  color: var(--ui-info);
+  font-size: var(--face-main, var(--type-body));
+}
+.face .benefit { color: var(--ui-muted); text-wrap: balance; }
+.face-divider {
+  display: grid;
+  gap: var(--sp-1);
+  padding-top: var(--face-gap,6px);
+  border-top: 1px solid var(--ui-seam);
+}
+.face-divider b { color: var(--ui-action-hot); }
+.face-divider .inherit, .face-divider .affinity {
+  display: block;
+  font: inherit;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  line-height: 1.22;
+  text-wrap: balance;
+  color: var(--ui-ink);
+}
+.face-divider .affinity b { color: var(--ui-gold); }
+.catalog-power {
+  min-height: 100%;
+  --face-main: .875rem;
+  --face-name: 1rem;
+  --art-min: 3rem;
+  --face-gap: var(--sp-2);
+}
+@media (forced-colors:active) {
+  .digi-card { border: 1px solid ButtonText; }
+  .digi-card[data-center], .digi-card[aria-pressed='true'] { border: 3px double Highlight; }
+  .face-art .icon { filter: none; }
+}

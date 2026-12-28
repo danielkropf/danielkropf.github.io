@@ -221,4 +221,76 @@
   --art-trail: #428cb4;
   --art-petal: #ffc45c;
   --art-pink: #ff9086;
+  --art-post-halo: #abc98c52;
+  --art-post-edge: #324f34;
+  --art-post: #517a53;
+  --art-ice-shadow: #24638b;
+  --art-ice-light: #a9ecff;
+  --art-ice: #4ca6c7;
+  --art-ice-ray: #ecffff;
+  --art-ice-star: #def9ff;
+  --art-ruins: #302439;
+  --art-ruins-cap: #83604b;
+  --art-ruins-light: #453445;
+  --art-ruins-trace: #ffb962;
+  --art-ruins-glint: #ffe69e;
+  --art-core: #834fc1;
+  --art-core-track: #cbabff;
+  --art-core-shadow: #6e46bb;
+  --art-core-outline: #bf96ff;
+  --art-core-glint: #ecdfff;
+}
+
+/* A floresta da aventura. Manter a paleta original do catálogo histórico. */
+:root[data-tema='campo'] {
+  --ui-world: #0b211c;
+  --ui-dark: #051611;
+  --ui-deep: #0c211b;
+  --ui-panel: #142f24;
+  --ui-layer: #1d3d31;
+  --ui-raised: #264a39;
+  --ui-hover: #31533f;
+  --ui-edge: #94b296;
+  --ui-seam: #446452;
+  --ui-ink: #fff9e8;
+  --ui-muted: #d2e3d7;
+  --ui-faint: #b6d3be;
+  --ui-action: #c4e895;
+  --ui-on-action: #142e1c;
+  --ui-action-hot: #e9ffca;
+  --ui-action-down: #aada83;
+  --ui-life: #b3e57f;
+  --ui-success: var(--ui-action);
+  --ui-info: #a9e8f1;
+  --ui-gold: #ffe0a3;
+  --ui-evolution: #dcb8ff;
+  --ui-focus: #fff5ae;
+  --btn-primary-foot: #83af65;
+  --bevel: 2px;
+  --hit-x: 50%;
+  --art-diameter: 130px;
+  --card-chosen: #305240;
+  --card-ground: #112c21;
+  --card-edge: #88a78e;
+  --card-radius: 11px;
+  --card-glow: 0 0 15px #c1f78138;
+  --card-shadow: 0 5px 12px #00140d99;
+  --text-shadow: 0 2px 3px #031a13, 0 0 8px #071b10;
+  --focus-field: 0 0 0 var(--ring) var(--ui-dark);
+}
+:root[data-tema='campo']:is([data-leitura],[data-contraste]) {
+  --ui-world: var(--ref-black);
+  --ui-dark: #010905;
+  --ui-ink: var(--ref-white);
+  --ui-panel: #04130f;
+  --ui-deep: #03100c;
+  --ui-layer: #0f251a;
+  --ui-muted: var(--ref-snow);
+  --ui-edge: #d7efdf;
+  --ui-seam: #84a78e;
+  --ui-focus: var(--ref-gold-200);
+  --card-chosen: #0b271f;
+  --card-ground: var(--ref-black);
+  --card-edge: var(--ui-edge);
+  --card-glow: none;
 }

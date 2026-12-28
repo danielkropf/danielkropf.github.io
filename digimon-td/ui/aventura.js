@@ -1,187 +1,119 @@
-// Preparação e entrada. Identidade = uid, a posição apenas indica a ordem do dano.
+// Entrada, preparação e loja usam o campo de batalha e as mesmas posições.
+// O estado de navegação é efêmero. Uma nova onda ou uma cópia restaurada
+// não pode herdar a escolha que o jogador estava consultando.
 import * as E from '../engine-v3.js';
 import {
-  esc,
-  name,
-  localized,
-  format,
-  duration,
-  showCard,
-  signed,
-  count,
-  compactList,
-  icon,
-  flag,
-  btn,
-  square,
-  disabled,
-  bar,
-  hp,
-  number,
-  head,
-  coin,
-  scene,
-  sprite,
-  slot,
-  pathName,
-  itemInfo,
-  itemName,
-  bossReport,
-  pending,
-  inspect,
-  identity,
-  hpReading,
-  allyLabel,
-  priority,
-  boss,
-  options,
-  tools,
-} from './base.js';
-const { SPECIES, BIOMES, ITEMS, TARGETS, MAX_TEAM, WAVES, stat } = E;
+  esc, name, format, count, compactList, icon, flag, btn, square, disabled, coin,
+  sprite, itemName, bossReport, pending, inspect, identity, hpReading, allyLabel,
+  priority, boss, options, book,
+} from './base.js?v=0.3.5';
+import { equipeCampo } from './campo.js?v=0.3.5';
+import { fan, confirmation, missingCoins } from './cartas.js?v=0.3.5';
+const { BIOMES, ITEMS, TARGETS, MAX_TEAM, WAVES, stat } = E;
 
-const eggStyles = {
-  area: ['flame', 'spark', 'Dano em área'],
-  slow: ['frost', 'aim', 'Lentidão'],
-  multi: ['nature', 'lightning', 'Disparo rápido'],
-  chain: ['flame', 'lightning', 'Descarga elétrica'],
-  poison: ['nature', 'spark', 'Veneno contínuo'],
-  push: ['frost', 'forward', 'Repulsão em área'],
-  pierce: ['flame', 'sword', 'Disparo perfurante'],
-  heal: ['nature', 'plus', 'Ataque e cura'],
-};
-function eggs(r) {
-  return `<div class="eggs" role="group" aria-label="Escolha um entre ${r.eggOffers.length} parceiros">
-    ${r.eggOffers
-      .map((id, i) => {
-        const s = SPECIES[id];
-        const [tone, glyph, desc] = eggStyles[s.kind] || ['nature', 'spark', s.skill];
-        const attack = s.attack + E.permanentBonus(r.profile, id).attack;
-        return `<button type="button" class="card option egg ${tone}" data-act="egg" data-egg="${esc(id)}" data-index="${i}">
-        <span class="sr-only">Escolher </span>
-        <span class="egg-stage">${sprite(id, true)}<span class="plinth"></span></span>
-        <span class="egg-info"><strong>${name(id)}</strong>
-          <span class="trait">${icon(glyph)}${esc(desc)}</span>
-          <span class="mini">ATQ ${format(attack)} a cada <span class="timing">${duration(s.cd)}</span></span>
-        </span><span class="take">${icon('play')}</span>
-      </button>`;
-      })
-      .join('')}</div>`;
+const views = new WeakMap();
+function state(r) {
+  let selection = views.get(r);
+  if (selection?.wave !== r.wave) {
+    selection = {wave:r.wave, section:'decisions', uid:null, eggs:false};
+    views.set(r, selection);
+  }
+  return selection;
+}
+export function selectOffer(r, uid) {
+  if (r.phase !== 'prep' || !r.team.some(a=>a.uid===uid && a.pending)) return;
+  Object.assign(state(r),{uid, eggs:false, section:'decisions'});
+}
+export function openSection(r, dest) {
+  if (r?.phase !== 'prep' || !['partners','decisions','shop','eggs'].includes(dest)) return false;
+  if ((dest==='shop' && !r.shop) || (dest==='eggs' && !r.eggOffers)) return false;
+  const view = state(r);
+  if (dest==='eggs') view.eggs = true;
+  view.section = dest==='eggs' ? 'decisions' : dest;
+  return true;
+}
+const target = (dest, title, glyph, style='quiet compact') =>
+  btn('jump',title,glyph,style,`data-jump="${dest}"`);
+const returnButton = () => square('jump','Voltar à preparação','back','data-jump="decisions"','quiet');
+const lineupButton = () => target('partners','Fila e itens','team');
+const shopButton = () => target('shop','Loja','coin');
+export function prepMenu(r) {
+  return `<h2>Preparação</h2><div class="prep-links">
+    ${lineupButton()}${r.shop ? shopButton() : ''}${book()}
+    ${btn('save','Salvar','save','quiet','id="save" aria-label="Salvamento" aria-haspopup="dialog"')}
+    ${btn('settings','Opções','options','quiet')}${btn('menu','Menu','home','quiet','id="home"')}
+    </div>${waveReport(r)}
+    ${btn('close-panel','Voltar','back','primary')}`;
+}
+function hud(r, title, hint='', initial=false) {
+  const left = initial ? square('menu','Menu','back','id="home"','quiet')
+    : btn('prep-menu','','pause','pause','aria-label="Pausa e opções" aria-haspopup="dialog"');
+  const right = initial ? options()
+    : btn('speed',r.speed+'×','forward','speed',`aria-label="Velocidade atual ${r.speed}×. Mudar velocidade"`);
+  return `<header class="field-hud battle-controls">${left}<div class="mission">
+    <h1 tabindex="-1"><span class="region">${title}</span></h1>
+    <div class="field-summary">${hint || coin(r.coins)}</div></div>${right}</header>`;
+}
+
+function reroll(r,a) {
+  const cost = E.REROLL_COST;
+  const can = r.canReroll(a?.uid ?? null);
+  const blocked = !a && r.availableEggs().every(id=>r.eggOffers.includes(id));
+  const reason = can ? '' : blocked ? 'Sem outros Digiovos' : r.coins<cost ? missingCoins(cost-r.coins) : 'Sem outras opções';
+  const label = 'Trocar opções ' + (a ? 'do '+allyLabel(r,a) : 'de Digiovos') + ' por '+ count(cost,'moeda');
+  return `<div class="redraw">
+    ${btn('reroll',coin(cost),'redo','quiet compact',
+      (a ? 'data-id="'+a.uid+'" ' : '')+'aria-label="'+label+'" title="'+label+'"'+disabled(!can)+(can?'':' aria-describedby="noReroll"'))}
+    ${reason ? '<span id="noReroll">'+reason+'</span>' : ''}
+  </div>`;
+}
+function choices(r,a=null) {
+  const kind = a ? 'card' : 'egg';
+  const label = a ? 'Melhoria do ' + allyLabel(r,a) : 'Escolha de Digiovo';
+  return `<div class="deck deck-${kind}" data-choice="${kind}" role="group" aria-label="${label}">
+    ${fan(r,kind,a)}<div class="choice-controls">
+      ${r.phase==='prep'?reroll(r,a):''}${confirmation(kind)}
+    </div></div>`;
 }
 export function intro(r) {
-  return scene(`${head('Escolha um Digiovo', '', options())}${eggs(r)}`, 'egg-world');
+  const slots = Array.from({length:MAX_TEAM},(_,i)=>'<span>'+(i===0?icon('plus'):'')+'</span>').join('');
+  return `<div class="field-world prep-field entry-egg ${esc(r.biome)}">
+    ${hud(r,'Escolha seu Digiovo','Primeiro parceiro',true)}
+    <div class="field-content egg-selection">${choices(r)}</div>
+    <div class="vacancies" style="--slots:${MAX_TEAM}" aria-hidden="true">${slots}</div>
+  </div>`;
 }
-
-const cardStyle = {
-  attack: ['sword', 'power'],
-  def: ['shield', 'distance'],
-  cd: ['forward', 'distance'],
-  range: ['aim', 'distance'],
-  hp: ['heart', 'heal'],
-  heal: ['plus', 'heal'],
-  talent: ['spark', 'skill'],
-  global: ['lightning', 'power'],
-  navigation: ['mountain', 'skill'],
-  veteran: ['star', 'power'],
-};
-function upgrade(r, a, c, i) {
-  const s = SPECIES[a.species],
-    [glyph, tone] = cardStyle[c.id] || ['spark', 'skill'];
-  const weights = s.next.map((id) => [id, E.affinityFor(c, a.species, id)]).filter(([, w]) => w);
-  const tendencies = weights.map(([id, w]) => pathName(r.profile, s, id) + ' ' + signed(w)).join(' / ');
-  const raw = E.cardPreview(a, c);
-  const parts = c.id === 'talent' && raw.match(/^(.+ → [\d.,%]+) (.+)$/);
-  const preview =
-    c.id === 'navigation'
-      ? 'Escolha o próximo bioma'
-      : c.id === 'range'
-        ? raw.replace(/^Alcance /, '')
-        : parts
-          ? parts[1]
-          : raw;
-  // Explicitar só o que os valores antes e depois não representam.
-  const benefit = parts
-    ? parts[2]
-    : c.id === 'hp'
-      ? signed(E.CARD_POWER.hp) + ' HP atual'
-      : c.id === 'heal'
-        ? 'Até ' + format(E.CARD_POWER.heal * 100) + '% do HP máximo'
-        : c.id === 'cd'
-          ? '−' + format((1 - E.COMBAT.cooldownFactor) * 100) + '% de recarga'
-          : '';
-  const after = c.id === 'heal' ? 'nenhuma' : c.id === 'navigation' ? 'até a bifurcação' : c.inherit;
-  return `<button type="button" class="card upgrade ${tone}" data-act="card" data-id="${a.uid}"
-      data-index="${i}" data-card="${esc(c.id)}" data-left="${a.pending}">
-    <span class="sr-only">Escolher para ${allyLabel(r, a)}. </span>
-    <span class="upgrade-head"><span class="glyph">${icon(glyph)}</span><strong>${showCard(c)}</strong></span>
-    <span class="effect">${localized(preview)}</span>
-    ${benefit ? '<span class="benefit">' + localized(benefit) + '</span>' : ''}
-    <span class="inherit">${icon('spark')}<span>Herança <b>${localized(after)}</b></span></span>
-    <span class="affinity">${icon(weights.length ? 'up' : 'info')}<span>${tendencies ? 'Afinidade · ' + tendencies : 'Sem afinidade'}</span></span>
-  </button>`;
+function featured(r,a) {
+  return `<div class="spotlight" data-offer="${a.uid}">
+    <button type="button" class="focus-art" data-act="details" data-id="${a.uid}" data-source="offer"
+      aria-haspopup="dialog" aria-label="Dados do ${allyLabel(r,a)}">${sprite(a.species)}</button>
+    <div class="partner-caption">
+      <h2 tabindex="-1">${name(a.species)}</h2>
+      <div class="partner-stats"><span><span class="sr-only">Maturidade </span>M${a.maturity}</span>
+        <span>${icon('heart')}${hpReading(a)} HP</span></div>
+      ${a.pending ? '<b>'+count(a.pending,'carta pendente','cartas pendentes')+'</b>' : ''}
+    </div></div>`;
 }
-const missingCoins = (n) => (n === 1 ? 'Falta ' : 'Faltam ') + count(n, 'moeda');
-function reroll(r, a) {
-  const label =
-    'Trocar opções ' + (a ? 'do ' + allyLabel(r, a) : 'de Digiovos') + ' por ' + count(E.REROLL_COST, 'moeda');
-  const available = r.canReroll(a?.uid ?? null);
-  return btn(
-    'reroll',
-    'Trocar ' + coin(E.REROLL_COST),
-    'redo',
-    'quiet compact',
-    (a ? 'data-id="' + a.uid + '" ' : '') + 'aria-label="' + label + '"' + disabled(!available),
-  );
+function shortcuts(r, onEgg) {
+  return `<nav class="field-shortcuts" aria-label="Ações de preparação">
+    ${lineupButton()}
+    ${!onEgg && r.eggOffers ? target('eggs',r.replacements?'Reposição':'Reforço','plus') : ''}
+    ${r.shop ? shopButton() : ''}
+  </nav>`;
 }
-function rerollHint(r, a) {
-  if (r.canReroll(a?.uid ?? null)) return '';
-  const empty = !a && r.availableEggs().every((id) => r.eggOffers.includes(id));
-  return (
-    '<p class="mini">' +
-    (empty
-      ? 'Sem outros Digiovos'
-      : r.coins < E.REROLL_COST
-        ? missingCoins(E.REROLL_COST - r.coins)
-        : 'Sem outras opções') +
-    '</p>'
-  );
-}
-function offer(r, a) {
-  const choices = r.offers.find((o) => o.uid === a.uid).cards;
-  return `<article class="offer prep-stage" data-offer="${a.uid}" aria-labelledby="offer-${a.uid}">
-    <div class="focus-partner">
-      <div class="hero-art">${sprite(a.species)}</div>
-      <div class="identity">
-        <h2 class="row" id="offer-${a.uid}" tabindex="-1">${number(slot(r, a))}<span>${name(a.species)}</span></h2>
-        <span class="mini vitals"><span>Mat. ${a.maturity}</span><span>${hpReading(a)} HP</span></span>${bar(a.hp, a.maxHp)}
-      </div>${inspect(r, a, 'offer')}
-    </div>
-    <div class="instructions">
-      <h3>${a.pending > 1 ? count(a.pending, 'carta restante', 'cartas restantes') : 'Escolha uma carta'}</h3>
-      ${reroll(r, a)}
-    </div>
-    <div class="offers">${choices.map((c, i) => upgrade(r, a, c, i)).join('')}</div>
-    ${rerollHint(r, a)}
-    ${r.wave === 1 && !r.profile.records.runs ? '<p class="mini note">Cada ponto de maturidade dá uma carta. A afinidade favorece um caminho. Ao evoluir, a herança fica e a afinidade zera.</p>' : ''}
-  </article>`;
-}
-function recruit(r) {
-  const replacement = r.replacements > 0;
-  const amount = replacement ? r.replacements : r.normalEggs;
-  return `<section class="prep-stage recruitment" id="recruits">
-    <div class="instructions"><h2 tabindex="-1">${replacement ? 'Reposição' : 'Reforço'}${amount > 1 ? ' · ' + count(amount, 'Digiovo') : ''}</h2>${reroll(r)}</div>
-    ${
-      replacement
-        ? '<p class="mini">Maturidade 1' +
-          (r.normalEggs ? ' · ' + count(r.normalEggs, 'reforço em seguida', 'reforços em seguida') : '') +
-          '</p>'
-        : r.wave === E.RECRUIT[0] && !r.profile.records.runs
-          ? '<p class="mini">Parceiros da mesma espécie evoluem separadamente.</p>'
-          : ''
-    }
-    ${eggs(r)}${rerollHint(r)}
+function playArea(r,active) {
+  if (active) return `<section id="decisions" class="field-content prep-decisions offer">
+    ${shortcuts(r,false)}${featured(r,active)}${choices(r,active)}
   </section>`;
+  if (r.eggOffers) return `<section id="decisions" class="field-content prep-decisions recruitment">
+    ${shortcuts(r,true)}
+    <div class="recruit-heading"><h2 tabindex="-1">${r.replacements?'Reposição':'Reforço'}</h2>
+      ${r.lastWave?.losses?.length && r.replacements ? '<span>Baixas · '+r.lastWave.losses.map(name).join(', ')+'</span>' : ''}
+      <span>${count(r.replacements+r.normalEggs,'Digiovo')}</span></div>
+    ${choices(r)}
+  </section>`;
+  return ready(r);
 }
-
 function aim(r, a) {
   const current = esc(TARGETS[a.target]);
   return btn(
@@ -190,35 +122,6 @@ function aim(r, a) {
     'aim',
     'compact priority',
     `data-id="${a.uid}" aria-label="Mudar alvo do ${allyLabel(r, a)}. Atual · ${current}"`,
-  );
-}
-
-function firstPartner(r, mission) {
-  const a = r.team[0],
-    stats = stat(a);
-  return scene(
-    `<div id="decisions">${head(mission, '', coin(r.coins))}</div>
-    <section class="prep-stage first-prep" id="partners">
-      <div class="ally first-ally" data-uid="${a.uid}">
-        <div class="hero-art">${sprite(a.species)}</div>
-        <div class="stack">
-          <div class="between"><h2 tabindex="-1">${name(a.species)}</h2>${inspect(r, a, 'start')}</div>
-          <div>${hp(a)}${bar(a.hp, a.maxHp)}</div>
-          <p class="mini">Mat. ${a.maturity} · ATQ ${format(stats.attack)} · DEF ${format(stats.def)}</p>
-          ${aim(r, a)}
-        </div>
-      </div>
-      ${
-        !r.profile.records.runs
-          ? `<div class="notice">
-        <p>O ataque é automático. Use a mira para mudar o alvo.</p>
-        <p>Sem cura automática entre ondas. Com <span class="unit">0 HP</span>, o parceiro sai da aventura.</p>
-      </div>`
-          : ''
-      }
-      ${advance(r, [])}
-    </section>${tools()}`,
-    'prep-world starting',
   );
 }
 
@@ -252,124 +155,17 @@ function prepAlly(r, a, i) {
   </article>`;
 }
 
-const target = (where, text, symbol, style = 'quiet') =>
-  btn('jump', text, symbol, style, 'data-jump="' + where + '"');
-
-function queue(r, current) {
-  return `<aside class="prep-list panel stack" aria-label="Equipe e próximas escolhas">
-    <div class="between"><h2>Equipe ${r.team.length}/${MAX_TEAM}</h2>${hp(r)}</div>
-    <div class="queue">${r.team
-      .map((a) => {
-        const chosen = a.uid === current;
-        const action = a.pending
-          ? btn(
-              'select-offer',
-              count(a.pending, 'carta'),
-              chosen ? 'check' : '',
-              'compact',
-              `data-id="${a.uid}" aria-pressed="${chosen}" aria-label="Ver ${count(a.pending, 'carta')} do ${allyLabel(r, a)}"`,
-            )
-          : inspect(r, a, 'queue');
-        return `<article class="partner" data-clamp>${identity(r, a, action)}</article>`;
-      })
-      .join('')}</div>
-    <div class="queue-links">
-      ${target('partners', 'Fila e itens', 'team')}
-      ${r.shop && current && r.eggOffers ? target('shop', 'Loja', 'coin') : ''}
-      ${r.eggOffers && current ? target('recruits', r.replacements ? 'Reposição' : 'Reforço', 'plus') : ''}
-    </div>
-  </aside>`;
-}
-
 function lineup(r) {
   return `<section id="partners" class="stack line-section" aria-labelledby="teamTitle">
     <div class="between">
       <h2 id="teamTitle" tabindex="-1">Fila e itens</h2>
-      ${target('decisions', 'Preparação', 'up', 'compact')}
+      ${returnButton()}
     </div>
     ${r.team.length > 1 ? '<p class="mini">A posição 1 recebe o dano. O excesso passa ao próximo.</p>' : ''}
     <div class="formation">${r.team.map((a, i) => prepAlly(r, a, i)).join('')}</div>
     ${r.inventory.length ? '<p class="mini">Inventário · ' + compactList(r.inventory.map((id) => esc(ITEMS[id].name))) + '</p>' : ''}
     ${r.team.some((a) => a.equipment) || r.inventory.length ? '<p class="mini">Se o parceiro cair, o item volta ao inventário.</p>' : ''}
-    ${tools()}
-  </section>`;
-}
-
-const itemStyle = {
-  claw: ['sword', 'gold'],
-  shield: ['shield', 'blue'],
-  core: ['lightning', 'violet'],
-  heal: ['plus', 'mint'],
-  route: ['mountain', 'gold'],
-};
-function storeItem(r, id, title, effect, cost) {
-  const [glyph, tone] = itemStyle[id] || ['star', 'gold'];
-  const owned = r.inventory.filter((x) => x === id).length + r.team.filter((a) => a.equipment === id).length;
-  const blocked = !r.canBuy(id);
-  const status =
-    id === 'route' && r.routeChoice
-      ? 'Mapa ativo'
-      : id === 'heal' && r.team.every((a) => a.hp >= a.maxHp)
-        ? 'HP cheio'
-        : r.coins < cost
-          ? missingCoins(cost - r.coins)
-          : '';
-  return `<button type="button" class="option store-item ${tone}" data-act="buy" data-item="${id}" ${disabled(blocked)}>
-    <span class="sr-only">Comprar </span>
-    <span class="glyph">${icon(glyph)}</span>
-    <span class="product"><strong>${esc(title)}</strong><span class="mini">${effect}</span>
-      ${owned ? '<span class="mini mint">Você tem ' + owned + '</span>' : ''}
-      ${status ? '<span class="mini gold">' + status + '</span>' : ''}</span>${coin(cost)}</button>`;
-}
-function shop(r, next) {
-  if (!r.shop) return '';
-  const sale = Object.entries(ITEMS).map(([id, item]) =>
-    storeItem(
-      r,
-      id,
-      item.name,
-      itemInfo(item) +
-        (id === 'shield'
-          ? ' · Na frente, cerca de −' + Math.round(item.def * E.COMBAT.defenseFactor) + ' de dano por golpe'
-          : ''),
-      item.cost,
-    ),
-  );
-  const amount = r.team.reduce(
-    (sum, a) => sum + Math.min(a.maxHp - a.hp, Math.ceil(a.maxHp * E.SHOP_HEAL_FRACTION)),
-    0,
-  );
-  sale.push(
-    storeItem(
-      r,
-      'heal',
-      'Curar equipe',
-      (amount ? '+' + format(amount) + '&nbsp;HP no total · até ' : 'Até ') +
-        Math.round(100 * E.SHOP_HEAL_FRACTION) +
-        '% por parceiro',
-      E.SERVICES.heal,
-    ),
-  );
-  if (next.length > 1)
-    sale.push(storeItem(r, 'route', 'Mapa digital', 'Escolha o próximo bioma', E.SERVICES.route));
-  return `<section class="shop stack" id="shop" aria-label="Loja">
-    <div class="scene-head">${square('jump', 'Voltar à preparação', 'back', 'data-jump="decisions"')}
-      <div><h2 tabindex="-1">Loja</h2></div>${coin(r.coins)}
-    </div>
-    <div class="shop-layout">
-      <div class="shop-list">${sale.join('')}</div>
-      <aside class="panel shop-map stack">
-        ${r.inventory.length ? '<p class="mini">Inventário · ' + compactList(r.inventory.map((id) => esc(ITEMS[id].name))) + '</p>' : ''}
-        ${
-          next.length
-            ? `<div class="route-map">${flag('Próximo bioma', 'mountain')}
-          <h3>${next.map((id) => esc(BIOMES[id].name)).join(' <span>ou</span> ')}</h3></div>`
-            : ''
-        }
-        ${next.length > 1 ? `<p class="mini">${r.routeChoice ? 'Destino à sua escolha' : 'Sem mapa, o destino é sorteado.'}</p>` : ''}
-        ${target('partners', 'Fila e itens', 'team', '')}
-      </aside>
-    </div>
+    <div class="team-actions">${r.shop ? shopButton() : ''}${target('decisions','Voltar à preparação','back')}</div>
   </section>`;
 }
 
@@ -394,97 +190,79 @@ function waveReport(r) {
   </div>`;
 }
 
-function advance(r, next, solo = false) {
-  const left = pending(r),
-    blocked = !!(r.eggOffers || left);
-  const remaining = [r.eggOffers && count(r.replacements + r.normalEggs, 'Digiovo'), left && count(left, 'carta')]
-    .filter(Boolean)
-    .join(' e ');
-  const route = next.length > 1 && r.routeChoice;
-  const controls = route
-    ? next
-        .map((id) =>
-          btn(
-            'advance',
-            esc(BIOMES[id].name),
-            'mountain',
-            'primary',
-            'data-route="' + id + '"' + disabled(blocked),
-          ),
-        )
-        .join('')
-    : btn(
-        'advance',
-        next.length > 1
-          ? 'Sortear e avançar'
-          : next.length
-            ? 'Ir para ' + esc(BIOMES[next[0]].name)
-            : 'Iniciar onda ' + (r.wave + 1),
-        'play',
-        'primary',
-        disabled(blocked),
-      );
-  const upcoming = r.biomeWave === WAVES - 1;
-  const summary = upcoming
-    ? `${sprite(boss(r).id)}<div>${flag('Próximo chefe', '', 'gold')}<b>${esc(boss(r).name)}</b>
-        <p class="mini">${esc(E.BOSSES[r.biome].desc)}</p></div>`
-    : next.length > 1 && !route
-      ? `<div>${flag('Sorteio', 'mountain')}<b>${next.map((id) => esc(BIOMES[id].name)).join(' ou ')}</b></div>`
-      : route
-        ? flag('Escolha a rota', 'mountain')
-        : '';
-  return `<div class="prep-footer">
-    ${summary ? '<div class="wave-summary">' + summary + '</div>' : ''}
-    <section class="advance" aria-label="${route ? 'Escolha a rota' : 'Avançar'}">
-      ${blocked ? '<p class="mini">Falta escolher ' + remaining + '.</p>' : ''}
-      ${solo ? target('partners', 'Fila e itens', 'team', 'compact') : ''}
-      ${r.shop ? target('shop', 'Loja', 'coin', 'compact') : ''}
-      ${controls}
-    </section></div>`;
+function ready(r) {
+  const next = r.biomeWave >= WAVES ? BIOMES[r.biome].next : [];
+  const route = next.length>1 && r.routeChoice;
+  const upcoming = r.biomeWave===WAVES-1;
+  const first = r.wave === 0;
+  const a = r.team[0];
+  const summary = first
+    ? featured(r,a) + aim(r,a) + (!r.profile.records.runs ?
+      '<p class="field-tip">Ataque automático. Em combate, toque no parceiro para mudar o alvo. O HP não se recupera sozinho. A 0 HP, o parceiro cai.</p>' : '')
+    : waveReport(r);
+  const alert = upcoming
+    ? `<div class="next-boss">${sprite(boss(r).id)}<div><b>${esc(boss(r).name)}</b>
+      <p>${esc(E.BOSSES[r.biome].desc)}</p></div></div>`
+    : next.length>1 && !route
+      ? '<p class="field-tip">' + next.map(id=>esc(BIOMES[id].name)).join(' ou ') + ' · Sorteio</p>'
+      : '';
+  const action = route
+    ? next.map(id=>btn('advance',esc(BIOMES[id].name),'mountain','primary',`data-route="${id}"`)).join('')
+    : btn('advance',next.length>1 ? 'Sortear e avançar' : next.length
+      ? 'Ir para '+esc(BIOMES[next[0]].name) : 'Iniciar onda '+(r.wave+1),'play','primary');
+  return `<section id="decisions" class="field-content ready ${first?'first-prep':''}">
+    <div class="report">${summary}${alert}
+      ${!first && !r.profile.records.runs && r.wave===1 ? '<p class="field-tip">Parceiros aptos evoluem ao avançar.</p>':''}
+    </div>
+    <div class="ready-actions">
+      <div class="ready-options">${lineupButton()}${r.shop ? shopButton() : ''}</div>
+      <div class="advance" role="group" aria-label="${route?'Escolha a rota':'Avançar'}">${action}</div>
+    </div>
+  </section>`;
 }
 
-// Guardar o UID em exibição, sem gravar preferências nem trocar o estado dos sorteios.
-let selection = null;
-export function selectOffer(r, uid) {
-  if (r.team.some((a) => a.uid === uid && a.pending)) selection = { game: r, uid };
+function service(r,id,title,detail) {
+  const cost = E.SERVICES[id];
+  const status = id==='route' && r.routeChoice ? 'Mapa ativo' :
+    id==='heal' && r.team.every(a=>a.hp===a.maxHp) ? 'HP cheio' : '';
+  return `<button type="button" data-act="preview" data-kind="buy" data-item="${id}"
+    class="digi-card trade-service" aria-pressed="false" ${disabled(!!status)}>
+    <strong>${icon(id==='heal'?'plus':'mountain')}${title}</strong><span>${status || detail}</span>${coin(cost)}
+  </button>`;
+}
+function shop(r) {
+  const amount = r.team.reduce((total,a)=>total+Math.min(a.maxHp-a.hp,Math.ceil(a.maxHp*E.SHOP_HEAL_FRACTION)),0);
+  const next = BIOMES[r.biome].next;
+  const effect = '+'+format(amount)+' HP · até '+format(E.SHOP_HEAL_FRACTION*100)+'% por parceiro';
+  return `<section id="shop" class="field-content shop" data-choice="buy" aria-label="Loja">
+    <div class="trading-post" aria-hidden="true"><span></span></div>
+    <div class="trade-stock"><h2 tabindex="-1">Equipamentos</h2>${fan(r,'buy')}</div>
+    <div class="trade-service-list">
+      <h2>Serviços</h2><div>
+        ${service(r,'heal','Curar equipe',effect)}
+        ${next.length>1 ? service(r,'route','Mapa digital','Escolher a rota') : ''}
+      </div>
+    </div>
+    <div class="checkout">
+      ${square('jump','Fila e itens','team','data-jump="partners"','quiet')}
+      ${confirmation('buy')}
+      ${square('jump','Voltar à preparação','play','data-jump="decisions"','quiet')}
+    </div>
+  </section>`;
 }
 export function preparation(r) {
-  const next = r.biomeWave >= WAVES ? BIOMES[r.biome].next : [];
-  const mission = esc(BIOMES[r.biome].name) + (r.endless ? ' · Endless' : '');
-  const active =
-    (selection?.game === r && r.team.find((a) => a.uid === selection.uid && a.pending)) ||
-    r.team.find((a) => a.pending);
-  selection = active ? { game: r, uid: active.uid } : null;
-  if (
-    !r.wave &&
-    r.team.length === 1 &&
-    !active &&
-    !r.eggOffers &&
-    !r.shop &&
-    !r.inventory.length &&
-    !r.team[0].equipment
-  )
-    return firstPartner(r, mission);
-  // Na primeira escolha individual o retrato acima das cartas já identifica a equipe inteira.
-  const solo = active && r.team.length === 1 && !r.eggOffers;
-  const focus = active
-    ? offer(r, active)
-    : r.eggOffers
-      ? recruit(r)
-      : `<section class="prep-stage ready">${waveReport(r)}
-          ${r.wave === 1 && !r.profile.records.runs ? '<p class="mini note">Parceiros aptos evoluem ao avançar.</p>' : ''}
-        </section>`;
-  return scene(
-    `<div id="decisions">${head('Preparação', mission + (r.wave && (active || r.eggOffers) ? ' · Onda&nbsp;' + r.wave + '<span class="sr-only"> concluída</span>' : ''), coin(r.coins))}</div>
-    <div class="prep-grid">
-      ${!active && !r.eggOffers ? '<div class="prep-stage run-ready">' + focus + advance(r, next) + '</div>' : focus}
-      ${solo ? '' : queue(r, active?.uid)}
-    </div>
-    ${r.eggOffers && active ? recruit(r) : ''}
-    ${active || r.eggOffers ? advance(r, next, solo) : ''}
-    ${active || r.eggOffers ? waveReport(r) : ''}
-    ${shop(r, next)}
-    ${lineup(r)}`,
-    solo ? 'prep-world solo' : 'prep-world',
-  );
+  const view = state(r);
+  if (!r.eggOffers) view.eggs = false;
+  const shopOpen = r.shop && view.section==='shop';
+  const teamOpen = view.section==='partners';
+  const active = view.eggs || shopOpen ? null :
+    r.team.find(a=>a.uid===view.uid && a.pending) || r.team.find(a=>a.pending);
+  if (active) view.uid=active.uid;
+  const label = shopOpen?'Loja':'Próxima onda '+(r.wave+1);
+  const team = equipeCampo(r,true,active?.uid);
+  if (teamOpen) return `<div class="field-world prep-field team-view ${esc(r.biome)}">${lineup(r)}</div>`;
+  return `<div class="field-world prep-field ${esc(r.biome)} ${shopOpen?'trade-open':''}">
+    ${hud(r,label)}${shopOpen?shop(r):playArea(r,active)}
+    ${shopOpen?'<div class="trading-team" inert aria-hidden="true">'+team+'</div>':team}
+  </div>`;
 }

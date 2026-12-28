@@ -1,0 +1,590 @@
+/* AE e AG partilham a fileira de parceiros e o grupo de comandos. */
+.entry-nav,
+.entry-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(8px, 1.2vh, 12px);
+  width: 100%;
+}
+.entry-pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.entry-nav {
+  container: entry-actions / inline-size;
+}
+@container entry-actions (max-width: 14rem) {
+  .entry-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.entry-nav .btn {
+  min-height: max(var(--target), 48px);
+  padding-inline: var(--sp-2);
+  --icon: 16px;
+}
+.entry-nav .btn:not(.primary, :active, :hover) {
+  --btn-fill: color-mix(in srgb, var(--ui-layer) 92%, transparent);
+  box-shadow: none;
+}
+.entry-nav .btn.primary {
+  font-size: var(--type-action);
+  min-height: 54px;
+  gap: var(--sp-3);
+}
+.entry-nav small {
+  display: block;
+  margin-top: 2px;
+  font: var(--weight-label) var(--type-flag) / var(--leading-short) var(--font-body);
+  text-wrap: balance;
+}
+.entry-line {
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  gap: 2%;
+  pointer-events: none;
+}
+.entry-line > span {
+  position: relative;
+  flex: 0 1 30%;
+  max-width: var(--figure);
+  aspect-ratio: 1;
+  min-width: 0;
+}
+.entry-line > span:nth-child(2):nth-last-child(2) {
+  flex-basis: 36%;
+}
+.entry-line > span:only-child {
+  flex-basis: 100%;
+}
+.entry-line > span::before {
+  content: '';
+  position: absolute;
+  inset: auto 8% 1%;
+  height: 11%;
+  border-radius: 50%;
+  background: var(--ui-shade);
+  filter: blur(3px);
+}
+.entry-line img {
+  position: absolute;
+  object-position: center bottom;
+  filter: drop-shadow(0 4px 3px var(--ui-shade));
+}
+
+/* O gramado, os pés e os comandos seguem a mesma altura de referência.
+   Com texto ampliado, só a área de comandos cresce abaixo do desenho. */
+.entry-screen {
+  --portrait-menu: 1;
+  --entry-floor: .595;
+  --scene-height: max(460px, var(--window));
+  --horizon: calc(var(--scene-height) * var(--entry-floor));
+  --menu-edge: clamp(12px, 4vw, 48px);
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  min-height: var(--window);
+  background: var(--ref-navy-950);
+  padding: 0 calc(var(--menu-edge) + var(--safe-r)) 0 calc(var(--menu-edge) + var(--safe-l));
+}
+.entry-art {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--scene-height);
+  z-index: -1;
+  pointer-events: none;
+  isolation: isolate;
+}
+.entry-art .sky,
+.entry-art::after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+.entry-art .sky {
+  z-index: -2;
+}
+.entry-art::after {
+  content: '';
+  z-index: -1;
+  background: linear-gradient(to bottom, transparent 54%, var(--ui-shade) 86%, var(--ref-navy-950));
+}
+.entry-art .entry-line {
+  --figure: calc(var(--scene-height) * .16);
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% - var(--horizon) - 9px);
+  width: min(89%, calc(var(--scene-height) * .49));
+  transform: translateX(-50%);
+}
+.entry-top {
+  display: flex;
+  gap: var(--sp-2);
+  position: absolute;
+  top: calc(var(--safe-t) + clamp(12px, 2vh, 24px));
+  right: calc(var(--menu-edge) + var(--safe-r));
+}
+.entry-top .btn {
+  --btn-fill: color-mix(in srgb, var(--ref-navy-950) 84%, transparent);
+  --icon: 16px;
+  font-size: var(--type-meta);
+}
+.entry-core {
+  padding-top: calc(var(--horizon) + clamp(16px, 21vh - 103px, 90px));
+}
+.entry-core h1 {
+  position: absolute;
+  width: min(90%, calc(var(--scene-height) * .49));
+  left: 50%;
+  transform: translateX(-50%);
+  top: max(calc(var(--safe-t) + 68px), calc(var(--scene-height) * .11));
+}
+.entry-core .entry-nav {
+  margin-inline: auto;
+  width: min(94%, 28rem);
+}
+.entry-core .entry-nav .btn:not(.primary, :active, :hover) {
+  --btn-fill: var(--ui-panel);
+}
+.entry-foot {
+  margin-top: auto;
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding-block: var(--sp-3) calc(clamp(8px, 2vh, 24px) + var(--safe-b));
+  color: var(--ui-muted);
+  text-shadow: var(--text-shadow);
+  font-size: var(--type-flag);
+  font-weight: var(--weight-label);
+}
+@media (min-width: 600px) and (min-aspect-ratio: 11/10) {
+  .entry-screen {
+    --portrait-menu: 0;
+    --entry-floor: .755;
+    --scene-height: max(340px, var(--window));
+  }
+  .entry-art::after {
+    background:
+      linear-gradient(90deg, var(--ui-shade), color-mix(in srgb, var(--ref-midnight) 75%, transparent) 22%, transparent 60%),
+      linear-gradient(0deg, var(--ref-navy-950), transparent 22%);
+  }
+  .entry-art .entry-line {
+    --figure: calc(var(--scene-height) * .27);
+    width: min(45%, calc(var(--scene-height) * .82));
+    bottom: calc(100% - var(--horizon) - 1.6%);
+    left: 73.5%;
+  }
+  .entry-core {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    gap: clamp(16px, 4vh, 48px);
+    width: min(46%, 46rem);
+    flex: 1;
+    margin-left: max(0px, 20% - 320px);
+    padding-top: calc(var(--safe-t) + 4vh);
+  }
+  .entry-core h1 {
+    position: static;
+    width: 100%;
+    transform: none;
+  }
+  .entry-core .entry-nav {
+    width: min(95%, 30rem);
+  }
+  .entry-nav .btn {
+    font-size: var(--type-action);
+    min-height: 52px;
+  }
+  .entry-nav .btn.primary {
+    min-height: 64px;
+    font-size: clamp(1.25rem, 1.5vw, 1.5rem);
+  }
+  .entry-nav small {
+    font-size: var(--type-meta);
+  }
+}
+@media (max-height: 500px) and (min-width: 600px) {
+  .entry-screen {
+    --menu-edge: 12px;
+  }
+  .entry-core {
+    width: 48%;
+    padding-top: calc(var(--safe-t) + 10px);
+    gap: 12px;
+  }
+  .entry-nav .btn,
+  .entry-nav .btn.primary {
+    font-size: var(--type-body);
+    min-height: var(--target);
+    padding-inline: var(--sp-1);
+  }
+  .entry-nav small {
+    font-size: var(--type-flag);
+  }
+  .entry-foot {
+    padding-top: var(--sp-1);
+  }
+}
+
+/* A arena continua por trás do título e da equipe. O relatório cresce sobre
+   fundo sólido, sem distorcer o campo ao abrir todos os ganhos. */
+.outcome {
+  --scene-gap: clamp(8px, 1.85vh - var(--safe-t) * .15, 24px);
+  --mood: 24%;
+  --outcome-edge: clamp(12px, 5vw, 48px);
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  min-height: var(--window);
+  padding: calc(var(--safe-t) + var(--scene-gap)) calc(var(--safe-r) + var(--outcome-edge))
+    calc(var(--safe-b) + var(--sp-3)) calc(var(--safe-l) + var(--outcome-edge));
+  background: var(--ui-world);
+}
+.outcome::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--window);
+  z-index: -1;
+  background:
+    linear-gradient(180deg, var(--ui-shade), color-mix(in srgb, var(--ui-dark) var(--mood), transparent) 32%,
+      var(--ui-shade) 62%, var(--ui-world)),
+    url('../assets/arena.webp') center top / cover;
+}
+.outcome-loss {
+  --mood: 54%;
+}
+.outcome-loss::before {
+  filter: saturate(.5);
+  mask-image: linear-gradient(black 72%, transparent);
+}
+.outcome-layout,
+.outcome-scene,
+.outcome-info {
+  display: grid;
+  gap: var(--scene-gap);
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  min-width: 0;
+}
+.outcome-layout {
+  max-width: 34rem;
+}
+.outcome-scene {
+  text-align: center;
+  text-shadow: var(--text-shadow);
+}
+.outcome-scene header {
+  display: grid;
+  justify-items: center;
+  gap: var(--sp-2);
+}
+.outcome-scene h1 {
+  font-size: clamp(2rem, 8.8vw, 3rem);
+  text-wrap: balance;
+}
+.outcome-scene .i-trophy {
+  --icon: clamp(34px, 5.5vh, 56px);
+  color: var(--ui-gold);
+}
+.outcome-diamond {
+  width: clamp(18px, 2.6vh, 28px);
+  aspect-ratio: 1;
+  transform: rotate(45deg);
+  border: 3px solid var(--ui-muted);
+  margin-block: var(--sp-3);
+}
+.outcome-status,
+.outcome-record {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--sp-1);
+  flex-wrap: wrap;
+}
+.outcome-status {
+  color: var(--ui-danger);
+  font-size: var(--type-meta);
+  font-weight: var(--weight-bold);
+  column-gap: var(--sp-3);
+  text-wrap: balance;
+}
+.outcome-status:empty {
+  display: none;
+}
+.outcome-record {
+  --icon: 14px;
+  color: var(--ui-gold);
+}
+.outcome-scene .entry-line {
+  --figure: clamp(84px, 16vh, 184px);
+  padding-block: var(--sp-2);
+}
+.outcome-scene .entry-line:has(> span:nth-child(4)) {
+  align-items: center;
+  gap: 0;
+}
+.outcome-scene .entry-line:has(> span:nth-child(4)) > span {
+  flex-basis: 24%;
+  margin-inline: -2%;
+}
+.outcome-scene .entry-line:has(> span:nth-child(4)) > span:nth-child(even) {
+  margin-top: clamp(0px, 13% - var(--safe-t), 7vh);
+  z-index: 1;
+}
+.outcome-loss .entry-line {
+  filter: saturate(.55) brightness(.88);
+}
+.outcome-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, 1.3fr);
+  border-block: 1px solid var(--ui-seam);
+  padding-block: clamp(8px, 1.75vh, 18px);
+  text-wrap: balance;
+}
+.outcome-stats > div {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  line-height: var(--leading-title);
+}
+.outcome-stats dt {
+  font-size: var(--type-flag);
+  font-weight: var(--weight-label);
+}
+.outcome-stats dd {
+  order: -1;
+  font: var(--weight-display) clamp(1.5rem, 3vh, 2rem) / var(--leading-title) var(--font-display);
+}
+.outcome-boss {
+  font-size: var(--type-flag);
+  margin: calc(-1 * var(--scene-gap) + 4px) auto 0;
+}
+.outcome-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-1);
+  color: var(--ui-action);
+}
+.outcome-heading h2 {
+  color: var(--ui-ink);
+}
+.outcome-progress ul {
+  padding: 0;
+  list-style: none;
+}
+.outcome-gains li {
+  display: grid;
+  align-items: center;
+  grid-template-columns: clamp(40px, 6vh, 56px) minmax(0, 1fr);
+  gap: var(--sp-3);
+  padding-block: var(--sp-2);
+  line-height: var(--leading-short);
+  border-bottom: 1px solid color-mix(in srgb, var(--ui-edge) 35%, transparent);
+}
+.outcome-gains img {
+  height: auto;
+  aspect-ratio: 1;
+}
+.outcome-gains li > div > div {
+  margin-top: 2px;
+  font-size: var(--type-flag);
+  color: var(--ui-muted);
+}
+.outcome-gains .i-up {
+  --icon: 12px;
+  vertical-align: middle;
+  color: var(--ui-action);
+  margin-right: var(--sp-1);
+}
+.outcome-progress summary {
+  justify-content: end;
+  font-size: var(--type-meta);
+  color: var(--ui-ink);
+  padding: var(--sp-2);
+  --icon: 12px;
+}
+.outcome-progress summary::before,
+.outcome-progress details:not([open]) summary span + span,
+.outcome-progress details[open] summary span:first-child {
+  display: none;
+}
+.outcome-progress details[open] summary .icon {
+  transform: rotate(90deg);
+}
+.outcome-log {
+  display: grid;
+  gap: var(--sp-4);
+  font-size: var(--type-meta);
+}
+.outcome-log h3 {
+  margin-bottom: var(--sp-1);
+  color: var(--ui-action);
+}
+.outcome-log li + li {
+  margin-top: var(--sp-1);
+}
+.outcome-badges li {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 36px minmax(0, 1fr);
+  gap: var(--sp-3);
+  padding-block: var(--sp-1);
+}
+.outcome-badges .badge-slot {
+  width: 100%;
+}
+.outcome-info .primary {
+  flex-direction: row-reverse;
+}
+.outcome-info .btn.outcome-records:not(:hover, :active) {
+  --btn-fill: transparent;
+  --btn-edge: transparent;
+  --btn-text: var(--ui-muted);
+}
+.outcome-info .btn.outcome-records {
+  font-size: var(--type-meta);
+}
+@media (min-width: 860px) and (min-aspect-ratio: 11/10) {
+  .outcome::before {
+    mask-image: linear-gradient(black 72%, transparent);
+    background:
+      linear-gradient(90deg, transparent 24%, var(--ui-shade) 60%),
+      linear-gradient(180deg, var(--ui-shade), color-mix(in srgb, var(--ui-dark) var(--mood), transparent) 50%, var(--ui-world)),
+      url('../assets/arena.webp') center top / cover;
+  }
+  .outcome-layout {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    gap: clamp(40px, 7vw, 112px);
+    max-width: 1300px;
+    align-items: center;
+  }
+  .outcome-scene h1 {
+    font-size: var(--type-hero);
+  }
+  .outcome-scene .entry-line {
+    --figure: clamp(140px, 27vh, 320px);
+  }
+  .outcome-stats dt,
+  .outcome-gains li > div > div {
+    font-size: var(--type-meta);
+  }
+  .outcome-layout:has(details[open]) {
+    align-items: start;
+  }
+}
+@media (max-height: 670px) {
+  .outcome {
+    --scene-gap: 8px;
+    --outcome-edge: var(--sp-3);
+  }
+  .outcome-scene header {
+    gap: 4px;
+  }
+  .outcome-scene .entry-line {
+    padding-block: 0;
+    --figure: 13vh;
+  }
+  .outcome-scene .entry-line:has(> span:nth-child(4)) > span:nth-child(n) {
+    flex-basis: 20%;
+    margin: 0;
+  }
+  .outcome-gains li {
+    padding-block: var(--sp-1);
+  }
+  .outcome-scene h1 {
+    font-size: 1.75rem;
+  }
+}
+@media (max-height: 500px) and (min-width: 600px) {
+  /* Na horizontal o recorde fica sobre as pedras mais claras da arena. */
+  .outcome-win {
+    --mood: 40%;
+  }
+  @container cena (min-width: 36rem) {
+    .outcome-layout {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--sp-6);
+      max-width: 1100px;
+      align-items: center;
+    }
+    .outcome-scene .entry-line {
+      --figure: 25vh;
+    }
+    .outcome-info .entry-nav .btn:not(.primary) {
+      font-size: var(--type-flag);
+    }
+  }
+}
+@media (max-height: 640px) {
+  @container cena (min-width: 16rem) {
+    .outcome-scene header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: var(--sp-2);
+    }
+    .outcome-diamond {
+      margin: 0 var(--sp-1);
+    }
+    .outcome-status {
+      width: 100%;
+    }
+    .outcome-info .entry-nav {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .outcome-info .entry-pair {
+      display: contents;
+    }
+    .outcome-info .primary {
+      grid-column: 1/-1;
+    }
+    .outcome-info .btn:not(.primary) {
+      font-size: var(--type-meta);
+      padding-inline: var(--sp-1);
+    }
+    .outcome-info .btn:not(.primary) .icon {
+      display: none;
+    }
+  }
+}
+@container cena (max-width: 16rem) {
+  .entry-pair,
+  .outcome-stats,
+  .outcome-gains li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--sp-3);
+  }
+  .entry-foot,
+  .outcome-heading {
+    flex-direction: column;
+    align-items: center;
+  }
+  .entry-nav .btn.primary {
+    font-size: var(--type-body);
+    padding-inline: var(--sp-1);
+    gap: var(--sp-1);
+  }
+  .outcome-gains li {
+    text-align: center;
+    justify-items: center;
+  }
+  .outcome-gains img {
+    width: 56px;
+  }
+}
+@media (forced-colors: active) {
+  .outcome-scene,
+  .entry-foot {
+    text-shadow: none;
+  }
+}

@@ -40,7 +40,7 @@ await runIsolation(async (tab, desktop, mobile) => {
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const capture = async (name) => {
     if (!process.argv.includes('--screenshots')) return;
-    const folder = new URL('./local/ui-034/qa/saves-' + stamp + '/', import.meta.url);
+    const folder = new URL('./local/ui-035/qa/saves-' + stamp + '/', import.meta.url);
     await fs.mkdir(folder, { recursive: true });
     const { data } = await send('Page.captureScreenshot', { format: 'png' });
     await fs.writeFile(new URL(name + '.png', folder), Buffer.from(data, 'base64'));
@@ -441,13 +441,15 @@ await runIsolation(async (tab, desktop, mobile) => {
   [order[0], order[1]] = [moved, front];
   const prompt = shop.run.team[0].pending;
   await load(mobile, server(shop));
-  for (const item of ['claw', 'shield', 'heal']) await click('[data-act=buy][data-item=' + item + ']');
+  for (const item of ['claw', 'shield', 'heal']) await act('buy','[data-item=' + item + ']');
+  await click('#shop [data-jump=decisions]');
   await click('[data-act=reroll][data-id="' + front + '"]');
+  await click('[data-jump=partners]');
   await js('const gear=document.querySelector(\'select[data-equip="' + moved + '"]\');gear.value="0";' +
     'gear.dispatchEvent(new Event("change",{bubbles:true}));');
   await click('[data-act=order][data-dir="-1"][data-id="' + moved + '"]');
   await click('[data-act=cycle][data-id="' + moved + '"]');
-  await click('[data-act=card][data-id="' + front + '"]');
+  await act('card','[data-id="' + front + '"]');
   await wait('mock.rows.a.payload.run.team.find(a=>a.uid===' + front + ').pending===' + (prompt - 1));
   const mobileRows = await rows(), mid = mobileRows.a.payload.run;
   assert.deepEqual(mid, (await current()).run);
@@ -538,11 +540,14 @@ await runIsolation(async (tab, desktop, mobile) => {
         return value;
       };
       const elapsed = [];
+      document.querySelector('[data-jump=eggs]')?.click();
       for (const type of ['egg','card']) {
         let button;
         while ((button = document.querySelector('[data-act="'+type+'"]'))) {
           if (elapsed.length >= 100) throw Error('Choice loop');
           const start = performance.now();
+          document.querySelector('[data-kind="'+type+'"]').click();
+          if (button.disabled) throw Error('Preview failed for '+type);
           button.click();
           elapsed.push(performance.now() - start);
         }
@@ -577,4 +582,3 @@ await runIsolation(async (tab, desktop, mobile) => {
   }
   assert.deepEqual(tab.exceptions, []);
 });
-

@@ -2,7 +2,7 @@
 // Use real page controls for all choices. Never insert a save or expose a debug route.
 import assert from 'node:assert/strict';
 import { fixture, jornada } from './browser-playback.mjs';
-import { SPECIES, TARGETS } from './engine-v3.js';
+import { SPECIES, TARGETS, SERVICES, ITEMS, REROLL_COST } from './engine-v3.js';
 
 export async function testInterface({ cdp, js, fresh, sleep, shot }) {
   await fixture(cdp);
@@ -90,6 +90,12 @@ export async function testInterface({ cdp, js, fresh, sleep, shot }) {
     js(
       "[q('#totalValue').textContent,q('#battleStatus').textContent,q('.hud .money').dataset.value,q('.speed').innerText]",
     );
+  const filter = (key, value) => js(`(() => {
+    const el = q('select[data-${key}]');
+    el.value = ${JSON.stringify(value)};
+    el.dispatchEvent(new Event('change', {bubbles:true}));
+    return el.value;
+  })()`);
   // Copy stays concise without hiding decisions, hazards or native controls.
   for (const [w, h] of [
     [320, 568],
@@ -107,15 +113,19 @@ export async function testInterface({ cdp, js, fresh, sleep, shot }) {
     await press('[data-act=new]');
     assert(
       await js(
-        "all('.egg').length===3 && all('.egg').every(b=>b.querySelector('strong')&&b.querySelector('.trait')&&b.querySelector('.timing'))",
+        "all('.egg-pick').length===3 && all('.egg-pick').every(b=>b.querySelector('strong')&&b.querySelector('.face-main')&&b.querySelector('.cadence-value'))",
       ),
     );
-    assert(await js("all('.egg .sr-only').every(el=>el.textContent.includes('Escolher'))"));
+    assert(await js("!q('.team-health') && !!q('[data-act=egg]:disabled') && all('.vacancies span').length===5"));
     await ax();
+    const egg = await game();
     await press('[data-egg=botamon]');
+    assert.deepEqual(await game(),egg);
+    assert(await js("q('.fan [data-center]').dataset.egg==='botamon'"));
+    await press('[data-act=egg]');
     const starter = (await game()).team[0];
-    assert.equal(await js("all('[data-act=details]').length"), 1);
-    assert.equal(await js("Number(q('.first-ally').dataset.uid)"), starter.uid);
+    assert.equal(await js("all('.first-prep [data-act=details]').length"), 1);
+    assert.equal(await js("Number(q('.first-prep [data-offer]').dataset.offer)"), starter.uid);
     assert(
       await js("q('.first-prep').innerText.includes('0 HP')&&q('.first-prep').innerText.includes('automático')"),
     );
@@ -162,7 +172,7 @@ export async function testInterface({ cdp, js, fresh, sleep, shot }) {
     const initial = await aims();
     assert.equal(initial.length, 5);
     await fits('battle ' + w);
-    assert(await js("q('#arena').width===360 && q('#arena').height===570"));
+    assert(await js("['width','height'].every(k=>Math.abs(q('#arena')[k] - q('#arena').getBoundingClientRect()[k]*Math.min(2,devicePixelRatio))<=1) && !!q('.field-shield')"));
     assert(
       await js(`(()=>{
       const buttons=all('.ally-aim,.battle-controls button').filter(el=>el.getClientRects().length);
@@ -188,11 +198,11 @@ export async function testInterface({ cdp, js, fresh, sleep, shot }) {
       );
     }
     await js("window.originAim=document.activeElement;window.originField=q('#arena')");
-    // Two keyboard activations, four taps/clicks and a final tap on the actual canvas.
+    // Two keyboard activations, four taps/clicks and a tap directly on the fifth portrait. The arena has no duplicate hit zones.
     for (let n = 1; n <= 7; n++) {
       if (n === 1) await key('Enter', 'Enter', 13, '\r');
       else if (n === 2) await key(' ', 'Space', 32, ' ');
-      else if (n === 7) await press('#arena', 0.9, 0.96);
+      else if (n === 7) await press(aim5+' img');
       else await press(aim5);
       const actual = await aims();
       assert.deepEqual(actual.slice(0, 4), initial.slice(0, 4));
@@ -203,14 +213,16 @@ export async function testInterface({ cdp, js, fresh, sleep, shot }) {
     assert.deepEqual(await aims(), initial);
     const before = await reading();
     const teamBtn = '[data-act=team-data]';
-    const inspect = '.roster .partner:last-child [data-act=details]';
-    if (touch) await press(teamBtn);
-    await press(touch ? '#modal .partner:last-child [data-act=details]' : inspect);
+    await press('.battle-controls [data-act=pause]');
+    await press('#pauseMenu '+teamBtn);
+    await press('#modal .partner:last-child [data-act=details]');
     assert(await js("q('#modal').open&&q('#dialogTitle').innerText.startsWith('5')"));
     await js('tick(200)');
     assert.deepEqual(await reading(), before);
     await escape();
-    assert.equal(await label(), touch ? 'team-data' : 'details');
+    assert.equal(await label(), 'team-data');
+    await escape();
+    assert.equal(await label(), 'pause');
     assert.deepEqual(await aims(), initial);
     await press('[data-act=speed]');
     assert.equal((await reading())[3], '1×');
@@ -241,16 +253,16 @@ export async function testInterface({ cdp, js, fresh, sleep, shot }) {
   ]) {
     const press = await setup(w, h);
     await press('#collection');
-    await press('[data-filter=seen]');
-    assert(await js("!q('.shelf button') && q('.shelf .notice').textContent.includes('Digiovo')"));
+    assert.equal(await filter('discovery','seen'),'seen');
+    assert(await js("!q('.shelf .album-card') && q('.shelf .notice').textContent.includes('Digiovo')"));
     await press('[data-act=menu]');
     await seed();
     await js('ateFim(1)');
     assert(
-      await js("q('.offer h2') && !q('.prep-list') && !!q('.advance [data-jump=partners]')"),
+      await js("q('.offer h2') && !q('.prep-list') && !!q('.field-shortcuts [data-jump=partners]')"),
       'A lone partner needs one offer and direct access to the formation',
     );
-    await press('.advance [data-jump=partners]');
+    await press('.field-shortcuts [data-jump=partners]');
     assert.equal(await js('document.activeElement.id'), 'teamTitle');
     await press('#partners [data-jump=decisions]');
     await js('ateFim(5)');
@@ -261,9 +273,11 @@ export async function testInterface({ cdp, js, fresh, sleep, shot }) {
     const select = '[data-act=select-offer][data-id="' + second.uid + '"]';
     await press(select);
     assert.deepEqual(await game(), before);
-    const offer = () => js("q('.offer').dataset.offer");
+    const offer = () => js("q('.offer [data-offer]').dataset.offer");
     assert.equal(Number(await offer()), second.uid);
+    await press('[data-jump=partners]');
     await press('[data-act=order][data-dir="-1"][data-id="' + second.uid + '"]');
+    await press('#partners [data-jump=decisions]');
     const reordered = await game();
     assert.deepEqual(
       reordered.team.slice(0, 2).map((a) => a.uid),
@@ -271,20 +285,30 @@ export async function testInterface({ cdp, js, fresh, sleep, shot }) {
     );
     assert.deepEqual(reordered.offers, before.offers);
     assert.equal(Number(await offer()), second.uid);
-    assert(await js("q('.offer h2 .slot').textContent.endsWith('1')"));
+    assert(await js("q('.offer [data-act=details]').ariaLabel.includes('parceiro 1,')"));
     assert(
       await js(
-        "all('.offer .upgrade').every(el=>el.querySelector('.effect')&&el.querySelector('.inherit')&&el.querySelector('.affinity'))",
+        "all('.offer .power-face').every(el=>el.querySelector('.face-main')&&el.querySelector('.inherit')&&el.querySelector('.affinity'))",
       ),
     );
+    for (let i=0; i<3; i++) {
+      await press('.offer .power-face[data-index="'+i+'"]');
+      assert.deepEqual(await game(), reordered);
+      assert(await js(`q('.offer .power-face[data-center]').dataset.index==='${i}'`));
+      assert(await js(`(()=>{
+        const card=q('.offer [data-center]'), confirm=q('.offer .confirm-choice');
+        const a=card.getBoundingClientRect(), b=confirm.getBoundingClientRect();
+        return Math.abs(card.offsetWidth-b.width)<1.1 && Math.abs((a.left+a.right)-(b.left+b.right))<2;
+      })()`),'Confirmation matches the central card');
+    }
     assert(
-      await js(`all('.offer .upgrade').every(card=>{
+      await js(`all('.offer .power-face[data-center]').every(card=>{
         const at=sel=>card.querySelector(sel).getBoundingClientRect().top;
-        return at('.effect')<at('.inherit')&&at('.inherit')<at('.affinity');
+        return at('.face-main')<at('.inherit')&&at('.inherit')<at('.affinity');
       })`),
       'Keep current effect, inheritance and affinity in reading order',
     );
-    assert(await js("!q('.offer .note') && !!q('.advance [disabled]') && !!q('.advance p')"));
+    assert(await js("!q('.offer .note') && !q('[data-act=advance]:enabled') && !!q('.partner-caption b')"));
     await press('.offer [data-act=details]');
     assert(await js("q('#dialogTitle').textContent.startsWith('1 · ')"));
     await press('#modal .detail-paths + details summary');
@@ -298,69 +322,141 @@ export async function testInterface({ cdp, js, fresh, sleep, shot }) {
     assert.deepEqual(after.team[1], first);
     assert.equal(after.rev, reordered.rev + 1);
     await fits('prep ' + w);
+    await press('[data-act=prep-menu]');
     await press('#collection');
     const initial = await game();
     const p = await js('state().profile');
     const secret = Object.values(SPECIES).filter((s) => !p.seen.includes(s.id) && !p.unlocked.includes(s.id));
     assert(secret.length > 0);
-    await press('[data-filter=seen]');
-    assert(await js("q('[data-filter=seen]').getAttribute('aria-pressed')==='true'"));
+    assert.equal(await filter('discovery','seen'),'seen');
+    assert(await js("q('select[data-discovery]').value==='seen'"));
     const seen = await js("all('.species').map(el=>el.dataset.id)");
     assert.deepEqual(seen.slice().sort(), p.seen.slice().sort());
+    await press('.shelf .species[data-id="' + first.species + '"]');
     await press('[data-act=species][data-id="' + first.species + '"]');
     assert(
       await js("q('#dialogTitle').textContent.includes(" + JSON.stringify(SPECIES[first.species].name) + ')'),
     );
     const paths = SPECIES[first.species].next;
     assert(paths.some((id) => !p.seen.includes(id)));
-    const entries = await js("all('#modal .paths>section').map(el=>[el.outerHTML,!!el.querySelector('li')])");
+    const entries = await js("all('#modal .paths>[data-path]').map(el=>el.outerHTML)");
     assert.equal(entries.length, paths.length);
     const names = await ax();
     for (const [i, id] of paths.entries()) {
-      const [html, criteria] = entries[i];
-      const discovered = p.seen.includes(id);
-      assert.equal(criteria, discovered, 'criteria for a secret path');
+      const html = entries[i], discovered = p.seen.includes(id);
+      await press('#modal .paths>[data-path]:nth-child('+(i+1)+')');
+      assert(await js("!!q('.tree-overlay:not([hidden]) #treeTitle') && q('.tree-stage').hidden"));
+      assert.equal(await js("!!q('.tree-overlay .path-criteria li')"),discovered,'criteria for a secret path');
       if (!discovered) {
         assert(!html.includes(SPECIES[id].name) && !html.includes('/' + id + '.png') && !html.includes(' KP'));
-        assert(!names.includes(SPECIES[id].name));
+        assert(!names.includes(SPECIES[id].name) && !(await ax()).includes(SPECIES[id].name));
       }
+      await press('[data-tree-close]');
+      assert(await js("q('.tree-overlay').hidden && !q('.tree-stage').hidden"));
     }
+    const save = await js('state()');
+    await press('#modal [data-skill]');
+    assert(await js(`q('.skill-gallery').children.length>=3 &&
+      !q('.skill-gallery [data-act]') &&
+      all('.skill-gallery article').every(x=>x.matches('.power-face')&&x.querySelector('.inherit')&&x.querySelector('.affinity'))`));
+    await js("q('.skill-gallery').focus()");
+    await key('ArrowRight','ArrowRight',39);
+    assert(await js("q('.skill-gallery').scrollLeft>0"));
+    await escape();
+    assert(await js("q('#modal').open&&q('.tree-overlay').hidden&&document.activeElement.matches('[data-skill]')"));
     await escape();
     assert.equal(await label(), 'species');
-    assert(await js("q('[data-filter=seen]').getAttribute('aria-pressed')==='true'"));
-    await press('[data-filter=unlocked]');
-    assert(await js("all('.species').every(el=>state().profile.unlocked.includes(el.dataset.id))"));
-    await press('[data-filter=all]');
-    let count = 0,
-      page = 0;
-    for (;;) {
-      const content = await js("q('.shelf').outerHTML");
-      const accessible = await ax();
-      if (await js("!!q('.shelf .unknown')")) {
-        assert.match(await js("q('.shelf-head').innerText"), /Desconhecida/);
-        assert(await js("all('.unknown').every(el=>el.querySelector('.sr-only')?.textContent==='Desconhecida')"));
-      }
-      for (const s of secret) {
-        assert(!content.includes('data-id="' + s.id + '"') && !content.includes('/' + s.id + '.png'));
-        assert(!accessible.split('\n').some((name) => name === s.name || name.startsWith(s.name + ' ')), s.id);
-      }
-      count += await js("q('.shelf').childElementCount");
-      page++;
-      if (!(await js("!!q('.pagination button:last-child:enabled')"))) break;
-      assert(page < 12);
-      await press('.pagination button:last-child');
-      assert(await js("document.activeElement===q('.shelf')"));
-      await fits('collection page ' + page);
+    assert.deepEqual(await js('state()'),save,'Catalog modified the save');
+    assert(await js("q('select[data-discovery]').value==='seen'"));
+    await filter('discovery','unlocked');
+    assert.deepEqual((await js("all('.species').map(el=>el.dataset.id)")).sort(),p.unlocked.slice().sort());
+    await filter('discovery','all');
+    const content = await js("q('.shelf').outerHTML");
+    const accessible = await ax();
+    assert.equal(await js("all('.shelf .unknown').length"), secret.length);
+    assert(await js("all('.unknown').every(el=>el.querySelector('.sr-only')?.textContent==='Desconhecida')"));
+    for (const s of secret) {
+      assert(!content.includes('data-id="' + s.id + '"') && !content.includes('/' + s.id + '.png'));
+      assert(!accessible.split('\n').some((name) => name === s.name || name.startsWith(s.name + ' ')), s.id);
     }
-    assert.equal(count, Object.keys(SPECIES).length);
+    assert.equal(await js("q('.shelf').childElementCount"),Object.keys(SPECIES).length);
+    await js("q('.shelf .album-card[aria-pressed=true]').focus()");
+    await key('End','End',35);
+    assert(await js("document.activeElement===q('.shelf').lastElementChild&&!!q('.album-preview .card-back')&&!q('[data-act=species]')"));
+    await key('Home','Home',36);
+    assert(await js("document.activeElement===q('.shelf').firstElementChild"));
+    await filter('stage',String(SPECIES[first.species].stage));
+    await filter('sort','name');
+    assert(await js("all('.shelf .species').every(x=>x.dataset.stageId===q('[data-stage]').value)&&!q('.unknown')"));
+    await press('[data-search-toggle]');
+    await cdp('Input.insertText',{text:SPECIES[first.species].name});
+    assert.deepEqual(await js("all('.shelf .species').map(x=>x.dataset.id)"),[first.species]);
+    await fits('album '+w);
+    await escape();
     await press('[data-act=back-to-run]');
     assert.deepEqual(await game(), initial);
     assert.equal(await label(), 'collection');
-    console.log(
-      'PASS same species, individual selection and order, card, paths, filters, privacy and pages',
-      w,
-      h,
-      page,
-    );
+    await escape();
+    assert.equal(await label(), 'prep-menu');
+    console.log('PASS repeated partners by ID, order, fan, tree, gallery, filters, privacy, keyboard and return', w,h);
   }
+  // A shop purchase may invalidate a card without changing its slot or its owner.
+  // Both button lifetimes and the engine state are checked, including a saved reference.
+  for (const [w, h] of [[320,568], [390,844], [1280,720]]) {
+    const press=await setup(w,h);
+    await js("start(1,'botamon');ateFim(3)");
+    const r=await game();
+    const uid=r.team[0].uid;
+    const first=g=>g.offers.find(o=>o.uid===uid).cards[0].id;
+    const count=g=>g.team.reduce((n,a)=>n+a.pending,0);
+    assert.equal(first(r),'heal');
+    await press('.fan [data-card=heal]');
+    assert.deepEqual(await game(),r);
+    await js("window.oldCard=q('[data-act=card]');window.oldOption=q('.fan [data-card=heal]');void 0");
+    await press('[data-jump=shop]');
+    assert(await js("!!q('.trading-team[inert]') && !!q('[data-act=buy]:disabled')"));
+    await press('.trade-service[data-item=heal]');
+    assert.deepEqual(await game(),r);
+    await press('[data-act=buy]');
+    const healed=await game();
+    assert.equal(healed.rev,r.rev+1);
+    assert.equal(healed.coins,r.coins-SERVICES.heal);
+    assert.equal(healed.team[0].hp,healed.team[0].maxHp);
+    assert.equal(count(healed),count(r));
+    assert.equal(first(healed),'cd');
+    await press('.fan [data-item=core]');
+    assert(healed.coins < ITEMS.core.cost);
+    assert(await js("q('[data-act=buy]').disabled && q('[data-act=buy]').innerText.includes('Faltam')"));
+    await press('#shop [data-jump=decisions]');
+    await js('oldOption.click();oldCard.click()');
+    assert.deepEqual(await game(),healed);
+    assert(await js("!!q('.fan [data-card=cd][data-index=\"0\"]') && !q('.pick[aria-pressed=true]')&&q('[data-act=card]').disabled"));
+    await press('.fan [data-card=cd]');
+    await js("window.unsent=q('.confirm-choice');void 0");
+    await press('[data-act=reroll]');
+    const after=await game();
+    assert.equal(after.coins,healed.coins-REROLL_COST);
+    assert.equal(after.rev,healed.rev+1);
+    await js('unsent.click()');
+    assert.deepEqual(await game(),after);
+    assert(await js("q('[data-act=card]').disabled"));
+    await fits('stale offer '+w);
+    await js("ateFim(6);stage('shop')");
+    assert(await js("!!q('#shop') && !q('[data-item=route]')"),'No map without a fork');
+    console.log('PASS healed offer invalidation, insufficient funds, reroll and no fork',w);
+  }
+  const press=await setup(390,844);
+  await seed();
+  await js(`window.firstSnapshot=JSON.stringify(state());window.write=Storage.prototype.setItem;
+    Storage.prototype.setItem=function(){throw new DOMException('No space','QuotaExceededError')}`);
+  await press('[data-act=advance]');
+  assert(await js("q('.pause[data-warning]')?.ariaLabel.includes('Sem espaço') && firstSnapshot===JSON.stringify(state())"));
+  await press('.pause[data-warning]');
+  assert(await js("q('[data-save-notice]').innerText.includes('Sem espaço')"));
+  await js('Storage.prototype.setItem=window.write');
+  await press('#pauseMenu #save');
+  await press('[data-act=retry-save]');
+  await press('#closeModal');
+  assert(await js("q('#pauseMenu').open&&!q('.pause[data-warning]')&&q('[data-save-notice]').hidden&&run().phase==='battle'"));
+  console.log('PASS quota warning clears only after saving the checkpoint');
 }

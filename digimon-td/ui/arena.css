@@ -1,0 +1,528 @@
+/* Mesmo palco para o combate e o intervalo entre ondas. A largura útil se
+   mantém alinhada do topo à base, inclusive quando há recortes nas bordas. */
+.field-world {
+  --field-span: min(100%, max(720px, calc(var(--window) * 1.48)), 1620px);
+  --field-pad: clamp(8px, calc(var(--window) * .015), 20px);
+  --field-side: clamp(12px, 3vw, 36px);
+  --field-gap: clamp(6px, calc(var(--window) * .013), 14px);
+  --field-ally: clamp(36px, calc(var(--window) * .077), 88px);
+  --field-wall: clamp(16px, calc(var(--window) * .038), 36px);
+  --field-energy: var(--art-magic);
+  --field-filter: none;
+  --field-earth: var(--ui-world);
+  --field-fade: color-mix(in srgb, var(--field-earth) 95%, transparent);
+  --field-shadow: 0 1px 2px var(--ui-dark), 0 1px 5px var(--ui-dark);
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  grid-template-rows: auto minmax(0,1fr) auto;
+  height: var(--window);
+  padding: calc(var(--safe-t) + var(--field-pad)) calc(var(--safe-r) + var(--field-side))
+    calc(var(--safe-b) + var(--field-pad) + 4px) calc(var(--safe-l) + var(--field-side));
+  background: var(--field-earth);
+}
+.field-world.ice {
+  --field-filter: hue-rotate(64deg) saturate(1.15);
+  --field-earth: var(--ref-dusk);
+  --field-energy: var(--ref-sky-200);
+}
+.field-world.ruins {
+  --field-filter: hue-rotate(-102deg) saturate(1.12);
+  --field-earth: var(--ref-coral-950);
+  --field-energy: var(--ref-gold-200);
+}
+.field-world.core {
+  --field-filter: hue-rotate(129deg) saturate(1.35) brightness(.86);
+  --field-earth: var(--ref-abyss);
+  --field-energy: var(--ref-lilac-200);
+}
+.field-world::before,
+.field-world::after,
+.field-scenery {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.field-world::before {
+  z-index: -3;
+  background: url('../assets/arena.webp') center top / 100% max(100%, 116vw) no-repeat;
+  filter: var(--field-filter);
+}
+.field-world::after {
+  z-index: -1;
+  background:
+    linear-gradient(to bottom, var(--field-fade), transparent calc(104px + var(--safe-t) + 1rem)),
+    linear-gradient(to top, var(--field-fade), color-mix(in srgb, var(--field-earth) 68%, transparent)
+      calc(44px + var(--safe-b)), transparent calc(var(--safe-b) + var(--field-ally) + var(--field-wall) + 108px)),
+    linear-gradient(to right, var(--ui-shade) -24%, transparent 16%, transparent 84%, var(--ui-shade) 124%);
+}
+.field-scenery {
+  z-index: -2;
+}
+.field-scenery svg {
+  position: absolute;
+  width: clamp(17px, 5.8vmin, 64px);
+  filter: drop-shadow(0 3px 2px var(--ui-shade));
+}
+.field-scenery svg:nth-child(1) { top: 17%; left: 0; }
+.field-scenery svg:nth-child(2) { top: 58%; left: 0; transform: scale(.8); transform-origin: left; }
+.field-scenery svg:nth-child(3) { top: 12%; right: 0; transform: translateX(8%) scale(-.84,.84); }
+.field-scenery svg:nth-child(4) { top: 49%; right: 0; transform: scaleX(-1); }
+.field-world > :is(.field-hud,.field-team,.field-play) {
+  width: var(--field-span);
+  min-width: 0;
+  justify-self: center;
+}
+.field-play {
+  position: relative;
+  min-height: 0;
+}
+.field-play .field-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.field-world > .field-hud {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-area: auto;
+  grid-template-columns: var(--touch) minmax(0,1fr) var(--touch);
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+  text-shadow: var(--field-shadow);
+}
+.field-hud .mission {
+  text-align: center;
+  display: grid;
+  justify-items: center;
+  gap: var(--sp-1);
+}
+.field-hud .mission h1 {
+  width: 100%;
+  font-size: clamp(1rem, 1.65vw, 1.55rem);
+  line-height: 1.16;
+  text-wrap: balance;
+}
+.field-hud .mission :is(h1,.field-summary) { min-width: 0; }
+.battle-hud .battle-event {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 100%;
+  padding: 2px var(--sp-2);
+  border-radius: var(--radius-s);
+  background: var(--ui-shade);
+  pointer-events: none;
+  font-size: max(.8125rem, .8em);
+  color: var(--ui-gold);
+}
+.field-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px var(--sp-3);
+  font: var(--weight-bold) clamp(.8125rem, 1.23vw, 1.125rem) / 1.15 var(--font-display);
+  color: var(--ui-ink);
+}
+.field-hud .field-summary .coins { font-size: inherit; }
+.field-summary .icon {
+  --icon: 1em;
+  filter: drop-shadow(0 1px 2px var(--ui-dark));
+}
+.field-hud .field-foes {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+.field-hud .btn:is(.pause,.speed) {
+  display: grid;
+  place-items: center;
+  position: relative;
+  --icon: clamp(22px, 2.3vw, 32px);
+  width: var(--touch);
+  min-height: var(--touch);
+  padding: 0;
+  box-shadow: none;
+  background: none;
+  color: var(--ui-ink);
+  border: 0;
+  text-shadow: var(--field-shadow);
+}
+.field-hud .btn:is(.pause,.speed) .icon {
+  display: block;
+  filter: drop-shadow(0 2px 2px var(--ui-dark));
+}
+.field-hud .speed span,
+.field-hud .pause[data-warning]::after {
+  position: absolute;
+  bottom: 2px;
+  right: 1px;
+  font-size: clamp(.75rem, .9vw, .9375rem);
+  line-height: 1;
+  color: var(--ui-gold);
+  font-weight: var(--weight-display);
+}
+.field-hud .pause[data-warning]::after {
+  content: '!';
+  border-radius: 50%;
+  min-width: 1.4em;
+  line-height: 1.4;
+  background: var(--ui-gold);
+  color: var(--ui-on-action);
+  text-shadow: none;
+}
+.field-hud .btn.speed:has(span) {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+.field-hud .speed span {
+  position: static;
+  margin-inline-start: .8em;
+}
+.field-hud .btn:is(.pause,.speed):active { background-color: var(--ui-shade); }
+@media (hover: hover) {
+  .field-hud .btn:is(.pause,.speed):hover { color: var(--ui-action-hot); background-color: var(--ui-shade); }
+}
+
+/* M — o feixe não representa um segundo recurso. A altura e a cor respondem
+   ao espaço útil e ao bioma. O contato acompanha a origem real do golpe. */
+.field-team {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: var(--field-gap);
+}
+.field-shield {
+  position: relative;
+  height: var(--field-wall);
+  color: var(--field-energy);
+  pointer-events: none;
+}
+.field-energy {
+  position: absolute;
+  inset: 7% 4px;
+  color: color-mix(in srgb, var(--field-energy) 62%, var(--ref-white));
+  background: linear-gradient(
+    color-mix(in srgb, var(--field-energy) 52%, transparent),
+    color-mix(in srgb, var(--field-energy) 13%, transparent) 67%,
+    color-mix(in srgb, var(--field-energy) 43%, transparent));
+  border-block: 2px solid currentColor;
+  box-shadow: 0 0 11px color-mix(in srgb, var(--field-energy) 43%, transparent),
+    inset 0 0 7px color-mix(in srgb, var(--field-energy) 23%, transparent);
+}
+.field-energy svg {
+  display: block;
+  opacity: .38;
+}
+.field-emitter {
+  position: absolute;
+  top: -10%;
+  left: calc(var(--field-wall) * -.17);
+  height: 118%;
+  filter: drop-shadow(0 1px 2px var(--ui-dark));
+}
+.field-emitter:last-of-type { left: auto; right: calc(var(--field-wall) * -.17); transform: scaleX(-1); }
+.field-contact {
+  position: absolute;
+  top: 40%;
+  left: var(--hit-x);
+  transform: translate(-50%, -50%);
+  height: 100%;
+  aspect-ratio: 1;
+  border: 2px solid var(--ref-white);
+  border-radius: 50%;
+  background: radial-gradient(var(--ref-white) 15%, var(--field-energy) 17%, transparent 69%);
+  box-shadow: 0 0 15px var(--field-energy);
+}
+.field-contact::before, .field-contact::after {
+  position: absolute;
+  content: '';
+  inset: -22%;
+  background: linear-gradient(90deg, transparent 47%, var(--ref-white) 47% 53%, transparent 53%),
+    linear-gradient(transparent 47%, var(--ref-white) 47% 53%, transparent 53%);
+}
+.field-contact::after { inset: -3%; transform: rotate(45deg); }
+.field-row {
+  --art-extra: max(0px, var(--field-gap) - 5px);
+  --field-portrait: calc(var(--field-ally) + var(--art-extra));
+  display: grid;
+  margin-inline: -4px;
+  margin-top: calc(-1 * var(--art-extra));
+  grid-template-columns: repeat(var(--field-slots), minmax(0, 1fr));
+  gap: var(--sp-2);
+  align-items: stretch;
+}
+.field-world .field-unit {
+  position: relative;
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  grid-template-columns: minmax(0,1fr);
+  grid-template-rows: var(--field-portrait) auto;
+  justify-self: center;
+  width: min(100%, max(5.5rem, calc(var(--field-portrait) * 1.4)));
+  gap: var(--sp-1);
+  padding: 0;
+  min-width: 0;
+  min-height: var(--touch);
+  max-height: none;
+  border: 0;
+  box-shadow: none;
+  border-radius: var(--radius-m);
+  background: none;
+  color: var(--ui-ink);
+  font: var(--weight-display) clamp(.75rem, 1.23vw, 1rem) / 1.12 var(--font-display);
+  container: field-unit / inline-size;
+}
+.field-unit .art {
+  pointer-events: auto;
+  width: min(100%, var(--field-portrait));
+  height: var(--field-portrait);
+  object-position: center bottom;
+  filter: drop-shadow(0 3px 0 var(--ui-shade)) drop-shadow(0 1px 4px var(--ui-dark));
+}
+.field-caption {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 3px 5px;
+  min-width: min(100%, 3em);
+  max-width: 100%;
+  align-self: start;
+  color: var(--ui-ink);
+  background: color-mix(in srgb, var(--ui-dark) 78%, transparent);
+  border-radius: var(--radius-s);
+  text-shadow: var(--field-shadow);
+}
+.field-unit[data-act='select-offer'] .field-caption {
+  color: var(--ui-action-hot);
+  background: var(--ui-deep);
+}
+.field-unit[aria-pressed='true'] .field-caption {
+  box-shadow: 0 2px 0 var(--ui-action);
+}
+.field-unit[aria-pressed='true'] .art {
+  filter: drop-shadow(0 0 3px var(--ui-action)) drop-shadow(0 3px 0 var(--ui-shade));
+}
+.field-short { display: none; }
+@container field-unit (max-width: 4.125rem) {
+  .field-caption { padding-inline: 2px; }
+  .field-unit[data-act='select-offer'] .field-full { display: none; }
+  .field-unit[data-act='select-offer'] .field-short { display: flex; gap: 3px; align-items: center; }
+  .field-short i { width: .56em; height: .74em; border: 1px solid currentColor; box-shadow: -2px 2px currentColor; }
+}
+@container field-unit (max-width: 3rem) {
+  .field-caption { padding-inline: 0; }
+  .field-caption .field-full { display: none; }
+  .field-caption .field-short { display: block; }
+}
+.field-unit:is(:focus-visible,:active) .field-caption {
+  background: var(--ui-layer);
+  color: var(--ui-action-hot);
+}
+.field-unit:focus-visible { outline-offset: 1px; }
+@media (hover: hover) {
+  .field-unit:hover .field-caption {
+    background: var(--ui-layer);
+    color: var(--ui-action-hot);
+  }
+  .field-unit:hover .art { filter: drop-shadow(0 0 4px var(--ui-action)) drop-shadow(0 3px 0 var(--ui-shade)); }
+}
+.field-world .team-health {
+  display: grid;
+  align-items: center;
+  width: 100%;
+  grid-template-columns: auto minmax(0,1fr) auto;
+  gap: var(--sp-2);
+  padding-block: var(--sp-1);
+  font: var(--weight-display) clamp(.8125rem, 1.3vw, 1.125rem) / 1.1 var(--font-display);
+  text-shadow: var(--field-shadow);
+}
+.team-health .i-heart {
+  --icon: 1em;
+  color: var(--ui-life);
+}
+.team-health .meter, .team-health .meter > span { border-radius: var(--radius-s); }
+.team-health b { white-space: nowrap; font-weight: inherit; }
+.field-hint {
+  grid-column: 2/-1;
+  align-self: center;
+  font-weight: var(--weight-label);
+  color: var(--ui-ink);
+  text-shadow: var(--field-shadow);
+}
+.field-row .field-hit .art {
+  filter: drop-shadow(0 0 4px var(--ui-danger)) drop-shadow(0 0 6px var(--ui-loss));
+}
+.field-hit .field-caption {
+  color: var(--ui-danger);
+  box-shadow: inset 0 -2px var(--ui-danger);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .field-hit .art { animation: field-impact 240ms ease-out; }
+}
+@keyframes field-impact {
+  0% { transform: translateY(0); }
+  35% { transform: translateY(4px); }
+  100% { transform: translateY(0); }
+}
+.field-loss {
+  position: fixed;
+  inset: 0;
+  z-index: var(--layer-hint);
+  pointer-events: none;
+}
+body:not([data-screen='defeat']) .field-loss { display: none; }
+@media (max-width: 374px) {
+  .field-world { --field-side: 8px; }
+  .field-row { margin-inline: 0; }
+}
+@media (max-height: 740px) {
+  .field-world { --field-gap: 8px; }
+}
+@media (max-height: 645px) {
+  .field-world { --field-gap: 6px; }
+}
+@media (max-height: 500px) {
+  .field-world {
+    --field-ally: 33px;
+    --field-wall: 16px;
+    --field-pad: 6px;
+    --field-gap: 4px;
+  }
+  .field-world .team-health { padding-block: 0; }
+  .field-world .field-unit { gap: 1px; }
+  .field-world .field-hud .btn:is(.pause,.speed) .icon { --icon: 20px; }
+}
+
+/* Em pausa, a cena congelada forma o fundo do diálogo nativo. */
+#pauseMenu {
+  --modal-width: 32rem;
+  max-width: none;
+  border: 0;
+  background: none;
+  border-radius: 0;
+  box-shadow: none;
+  container: pause / inline-size;
+}
+#pauseMenu::backdrop {
+  background: color-mix(in srgb, var(--ui-dark) 69%, transparent);
+  backdrop-filter: blur(2px);
+}
+.pause-scene {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: clamp(12px, 2.35vh, 24px);
+  padding: var(--sp-2);
+  justify-items: center;
+  text-align: center;
+  text-shadow: var(--field-shadow, var(--text-shadow));
+}
+.pause-heading, .pause-exit {
+  display: grid;
+  justify-items: center;
+  gap: var(--sp-2);
+}
+.pause-heading .i-pause { --icon: 2.45rem; }
+.pause-heading h2 {
+  font-size: clamp(1.875rem, 3.2vw, 2.75rem);
+  font-weight: var(--weight-display);
+}
+.pause-heading .mini { font-size: var(--type-meta); font-weight: var(--weight-bold); }
+.pause-scene > .primary {
+  width: min(100%, 12.5rem);
+  min-height: var(--touch);
+  font-size: var(--type-action);
+  gap: var(--sp-3);
+}
+.pause-options, .pause-options > div {
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: var(--sp-2);
+}
+.pause-options {
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,8.5rem),1fr));
+}
+.pause-options .btn, .pause-exit .btn {
+  background: color-mix(in srgb, var(--ui-panel) 81%, transparent);
+  box-shadow: none;
+  border-color: color-mix(in srgb, var(--ui-edge) 78%, var(--ui-panel));
+  min-height: var(--touch);
+}
+.pause-options .btn {
+  flex-direction: column;
+  font-size: clamp(.75rem, 1.1vw, .9375rem);
+  padding: var(--sp-2) 1px;
+  min-height: 64px;
+  gap: 6px;
+}
+.pause-options .icon { --icon: 21px; color: var(--ui-action); }
+.pause-exit .btn {
+  min-width: min(8rem, 100%);
+  font-size: var(--type-meta);
+}
+.pause-exit .icon { --icon: 1em; }
+.pause-exit .mini {
+  font-size: clamp(.75rem, 1vw, .875rem);
+  font-weight: var(--weight-label);
+}
+.pause-scene [data-save-notice] {
+  color: var(--ui-gold);
+  padding: var(--sp-2);
+  border-color: currentColor;
+}
+.pause-options .btn:active, .pause-exit .btn:active { background: var(--ui-deep); }
+@media (hover: hover) {
+  .pause-options .btn:hover, .pause-exit .btn:hover {
+    border-color: var(--ui-action);
+    background: var(--ui-hover);
+  }
+}
+@container pause (max-width: 17.25rem) {
+  .pause-scene { gap: var(--sp-3); }
+}
+@container pause (max-width: 10rem) {
+  .pause-heading .i-pause { display: none; }
+  .pause-heading h2 { font-size: 1.3rem; }
+}
+@media (max-height: 500px) {
+  .pause-scene { gap: var(--sp-2); }
+  .pause-heading {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: var(--sp-1) var(--sp-3);
+  }
+  .pause-heading .i-pause { display: none; }
+  .pause-heading h2 { font-size: 1.625rem; }
+  .pause-options .btn { min-height: 54px; gap: var(--sp-1); }
+}
+:root:is([data-leitura],[data-contraste]) .field-caption,
+:root:is([data-leitura],[data-contraste]) .pause-options .btn {
+  background-color: var(--ui-dark);
+}
+:root:is([data-leitura],[data-contraste]) #pauseMenu::backdrop {
+  background: color-mix(in srgb, var(--ref-black) 84%, transparent);
+}
+@media (forced-colors: active) {
+  .field-world::before, .field-world::after, .field-scenery { display: none; }
+  .field-world .field-unit, .field-hud .btn:is(.pause,.speed) { border: 1px solid ButtonText; }
+  .field-unit[aria-pressed='true'] .field-caption { border-bottom: 3px solid Highlight; }
+  .field-energy { border-color: CanvasText; }
+  .field-hit .field-caption { outline: 2px dashed Highlight; }
+  #pauseMenu { background: Canvas; }
+}

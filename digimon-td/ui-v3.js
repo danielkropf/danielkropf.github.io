@@ -2,85 +2,23 @@
 import * as E from './engine-v3.js';
 import {
   esc,
-  plain,
   count,
   groupedCount,
   format,
   icon,
-  marca,
   flag,
   btn,
   square,
-  sky,
-  sprite,
-  pending,
-  book,
-  options,
   desenhar,
-} from './ui/base.js';
-import { prepareArena, refreshArena } from './ui/combate.js';
-export { intro, preparation, selectOffer } from './ui/aventura.js';
-export { collection, shelf, records, results, details, speciesDetails, collectionChanges } from './ui/colecao.js';
-export { battle, pause, showTeam, updateBattle, renderArena } from './ui/combate.js';
-export { icon, flag, showCard, btn, groupedCount, compactList, priority } from './ui/base.js';
+} from './ui/base.js?v=0.3.5';
+import { prepareArena, refreshArena } from './ui/combate.js?v=0.3.5';
+export { intro, preparation, selectOffer, prepMenu, openSection } from './ui/aventura.js?v=0.3.5';
+export { collection, bindCollection, bindDetails, records, details, speciesDetails, collectionChanges } from './ui/colecao.js?v=0.3.5';
+export { battle, pause, showTeam, updateBattle, renderArena, observeBattleStep } from './ui/combate.js?v=0.3.5';
+export { icon, flag, showCard, btn, groupedCount, compactList, priority } from './ui/base.js?v=0.3.5';
 
-const version = document.querySelector('#version').content.textContent;
-function checkpoint(r) {
-  const amount = pending(r);
-  const state = [
-    r.team.length && count(r.team.length, 'parceiro'),
-    r.phase === 'battle' && 'A onda recomeça',
-    r.phase === 'egg' && 'Escolha de Digiovo',
-    r.phase === 'prep' && r.eggOffers && (r.replacements ? 'Reposição' : 'Reforço'),
-    amount && count(amount, 'carta'),
-  ].filter(Boolean);
-  const wave = r.phase === 'battle' ? 'Onda&nbsp;' + r.wave : r.wave ? 'Após a onda&nbsp;' + r.wave : '';
-  return `<div class="continue">
-    <strong><span>${esc(E.BIOMES[r.biome].name)}${r.endless ? ' · Endless' : ''}</span>${wave ? ' <span class="mint">' + wave + '</span>' : ''}</strong>
-    ${state.length ? '<span class="mini">' + state.join(' · ') + '</span>' : ''}
-    <span class="sr-only">${r.team.length ? 'Equipe em ordem. ' + r.team.map((a) => plain(a.species)).join(', ') : ''}</span>
-  </div>`;
-}
-export function home(r, p, connected = false) {
-  const end = r && ['defeat', 'victory'].includes(r.phase);
-  const initial = E.babies.filter((id) => E.SPECIES[id].starter && p.unlocked.includes(id));
-  const party = r?.team.length ? r.team.slice(0, 3).map((a) => a.species) : initial;
-  const focus = r && !end;
-  const trophy = btn('records', 'Recordes', 'trophy', '', 'aria-haspopup="dialog"');
-  const mainAction = focus
-    ? btn('resume', 'Continuar', 'play', 'primary start')
-    : btn('new', 'Nova aventura', 'play', 'primary start');
-  const otherAction = focus
-    ? btn('new', 'Nova', 'plus', '', 'aria-label="Nova aventura"')
-    : end
-      ? btn('resume', 'Resultado', 'trophy')
-      : trophy;
-  return `<div class="home ${focus ? 'has-save' : ''}">
-    <div class="land">${sky}<div class="party" aria-hidden="true">
-      ${party.map((id) => '<div>' + sprite(id) + '</div>').join('')}
-    </div></div>
-    <header class="row end home-top">
-      <div class="row">${btn(
-        'save',
-        connected ? 'Conta' : 'Local',
-        'save',
-        'quiet',
-        'id="save" aria-label="' +
-          (connected ? 'Conta e sincronização' : 'Salvamento local e sincronização') +
-          '" aria-haspopup="dialog"',
-      )}${options()}</div>
-    </header>
-    <div class="home-main">
-      <div class="home-brand"><h1>${marca()}</h1></div>
-      <div class="home-commands">
-        ${focus ? checkpoint(r) : ''}${mainAction}
-        <div class="home-actions">${book()}${otherAction}</div>
-
-      </div>
-    </div>
-    <footer class="home-foot"><span class="tag">${esc(version)}</span><span>Jogo não oficial</span></footer>
-  </div>`;
-}
+export { preview, consumePreview, moveCard } from './ui/cartas.js?v=0.3.5';
+export { home, results } from './ui/entrada.js?v=0.3.5';
 
 export function settings() {
   const option = (key, title) => `<label class="toggle">
@@ -90,9 +28,9 @@ export function settings() {
     <div class="prefs">${option('contrast', 'Alto contraste')}${option('large-text', 'Texto ampliado')}</div>
     <p class="mini">Válidas até recarregar a página.</p>
     <details><summary>Como jogar</summary>
-      <p>O ataque é automático. Use a mira de cada parceiro para mudar o alvo.</p>
-      <p>A posição 1 recebe o dano. O excesso passa ao próximo. Não há cura automática entre ondas.</p>
-      <p>Cada ponto de maturidade dá uma carta. Veja os requisitos de evolução em Dados.</p>
+      <p>O ataque é automático. Toque no parceiro para mudar o alvo. Em pausa, use Equipe para ver sua ficha.</p>
+      <p>A posição 1 recebe o dano. O excesso passa ao próximo. Não há cura automática entre ondas. A 0 HP, o parceiro sai da aventura.</p>
+      <p>Cada ponto de maturidade dá uma carta. Consulte as evoluções na ficha. Escolha as cartas antes de avançar.</p>
       <p>Voltar ao menu reinicia a onda em combate.</p></details>
     ${btn('records', 'Recordes', 'trophy', 'quiet')}
     <p class="mini">DigiTD · Kropf Studios</p>
@@ -136,15 +74,6 @@ document.addEventListener('change', (event) => {
   refreshArena();
 });
 
-export function jump(dest) {
-  const section = document.getElementById(dest);
-  const title = section?.querySelector('h1,h2');
-  if (title) {
-    title.tabIndex = -1;
-    title.focus({ preventScroll: true });
-    section.scrollIntoView({ block: 'start', behavior: 'instant' });
-  }
-}
 let intent = null,
   previous = null,
   release = null,
@@ -157,14 +86,11 @@ export function announce(value, short = value) {
   const mission = document.querySelector('.battle-hud .mission h1');
   if (mission) {
     clearTimeout(timer);
-    const complete = mission.querySelector('.region');
     const event = mission.querySelector('.battle-event');
     if (!short) return;
     event.textContent = short;
-    complete.hidden = true;
     event.hidden = false;
     timer = setTimeout(() => {
-      complete.hidden = false;
       event.hidden = true;
       event.textContent = '';
     }, 2800);
@@ -172,29 +98,31 @@ export function announce(value, short = value) {
 }
 function receipt(main, value, action) {
   if (!value || !action || !main.classList.contains('view-prep')) return;
-  const uid = action.equip || action.id;
-  const partner = uid && main.querySelector('.ally[data-uid="' + uid + '"]');
-  const target =
-    action.act === 'buy'
-      ? main.querySelector('[data-item="' + action.item + '"] .product')
-      : action.act === 'equip' || action.act === 'order'
-        ? partner
-        : action.act === 'cycle'
-          ? null
-          : main.querySelector('.offer .offers, .recruitment .eggs, .ready .wave-log');
-  if (!target) return;
-  const feedback = document.createElement('span');
-  feedback.className = 'mini receipt';
-  feedback.textContent = value;
-  if (target.matches('.offers,.eggs')) target.after(feedback);
-  else target.append(feedback);
+  const id = action.equip || action.id;
+  const ally = id && main.querySelector('.ally[data-uid="'+id+'"]');
+  if (ally && ['order','equip'].includes(action.act)) {
+    const text = document.createElement('span');
+    text.className = 'receipt mini';
+    text.textContent = value;
+    ally.append(text);
+    return;
+  }
+  const title = main.querySelector('.field-hud .region');
+  if (!title) return;
+  const original = title.textContent;
+  title.textContent = value;
+  title.classList.add('decision-receipt');
+  timer = setTimeout(() => {
+    title.classList.remove('decision-receipt');
+    title.textContent = original;
+  }, 1650);
 }
 document.addEventListener(
   'click',
   (e) => {
     if (e.defaultPrevented) return;
     const b = e.target.closest('#main [data-act]');
-    intent = b ? { ...b.dataset, label: b.querySelector('strong')?.textContent || b.textContent } : null;
+    intent = b ? { ...b.dataset, label: b.dataset.label || b.querySelector('strong')?.textContent || b.textContent } : null;
   },
   true,
 );
@@ -224,7 +152,8 @@ function eventMessage(r, act) {
     case 'reroll':
       return 'Troca · −' + groupedCount(previous.coins - r.coins, 'moeda');
     case 'buy': {
-      const change = act.item === 'heal' ? 'Cura · +' + format(r.hp - previous.hp) + ' HP' : act.label;
+      const change = act.item === 'heal' ? 'Cura · +' + format(r.hp - previous.hp) + ' HP'
+        : E.ITEMS[act.item] ? 'Inventário · ' + act.label : act.label;
       return change + ' · −' + groupedCount(previous.coins - r.coins, 'moeda');
     }
     case 'order':
@@ -238,6 +167,7 @@ function eventMessage(r, act) {
 function nextFocus(main, action) {
   const uid = action.equip || action.id;
   const ally = uid && main.querySelector('.ally[data-uid="' + uid + '"]');
+  if (action.act === 'jump') return main.querySelector('#teamTitle,#shop h2,#decisions h2') || main.querySelector('.field-hud h1');
   if (action.act === 'equip') return ally?.querySelector('[data-equip]') || ally?.querySelector('.name');
   if (['card', 'egg', 'select-offer', 'reroll'].includes(action.act)) {
     if (action.act === 'egg' || (action.act === 'reroll' && !uid)) {
@@ -247,9 +177,11 @@ function nextFocus(main, action) {
     return main.querySelector('.offer h2, .recruitment h2, .ready h2, .first-prep h2');
   }
   for (const el of main.querySelectorAll('[data-act]:not(:disabled)')) {
+    if (el.inert || el.closest('[inert]')) continue;
     if (Object.entries(el.dataset).every(([k, v]) => action[k] === v)) return el;
   }
-  if (action.act === 'buy') return main.querySelector('.shop h2');
+  if (action.act === 'buy')
+    return main.querySelector('.shop [data-item="'+action.item+'"]:enabled') || main.querySelector('.shop h2');
   if (action.act === 'order') return ally?.querySelector('.name');
   return null;
 }
