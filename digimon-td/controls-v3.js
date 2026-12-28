@@ -2,10 +2,10 @@
 // button under a held key or an unfinished double tap. Do not debounce aiming.
 const decisions = new Set([
   'new', 'new-confirm', 'advance', 'endless', 'card', 'egg', 'reroll', 'buy', 'equip', 'order',
-  'import', 'backup-restore', 'confirm-import', 'recover-reset', 'guest-copy', 'guest-skip', 'cloud-choose-local', 'cloud-choose-remote',
+  'import', 'backup-restore', 'confirm-import', 'recover-reset', 'recover-apply', 'logout-apply', 'guest-copy', 'guest-skip', 'cloud-choose-local', 'cloud-choose-remote',
 ]);
 const critical = new Set([
-  'new-confirm', 'confirm-import', 'recover-reset', 'guest-copy', 'guest-skip', 'cloud-choose-local', 'cloud-choose-remote',
+  'new-confirm', 'confirm-import', 'recover-reset', 'recover-apply', 'logout-apply', 'guest-copy', 'guest-skip', 'cloud-choose-local', 'cloud-choose-remote',
 ]);
 const sameSpotMs = 400;
 const rapidTapMs = 180;

@@ -23,7 +23,14 @@ function pageTools() {
     if (!b || b.disabled) fail('Missing or disabled ' + selector);
     b.click();
   };
-  const action = (id, attrs = '') => click('[data-act="' + id + '"]' + attrs);
+  const action = (id, attrs = '') => {
+    const selector = '[data-act="' + id + '"]' + attrs;
+    if (id === 'card' && !q(selector)) {
+      const who = attrs.match(/\[data-id="\d+"\]/)?.[0];
+      if (who) click('[data-act="select-offer"]' + who);
+    }
+    click(selector);
+  };
   const start = (seed, id) => {
     const real = Date.now;
     Date.now = () => seed;
@@ -33,13 +40,13 @@ function pageTools() {
   };
   const advance = (route) => {
     action('advance', route ? '[data-route="' + route + '"]' : '');
-    if (!q('canvas')) fail('Failed to start combat');
+    if (!q('#arena')) fail('Failed to start combat');
     if (run().speed === 1) action('speed');
     if (run().speed === 2) action('speed');
   };
   const endBattle = () => {
-    for (let i = 0; i < 1500 && q('canvas'); ++i) tick();
-    if (q('canvas')) fail('Battle failed to end');
+    for (let i = 0; i < 1500 && q('#arena'); ++i) tick();
+    if (q('#arena')) fail('Battle failed to end');
     return run().phase;
   };
   const settle = () => {
@@ -65,9 +72,32 @@ function pageTools() {
     return run().wave;
   };
   const overflow = () => [
-    document.documentElement.scrollWidth - innerWidth,
-    ...all('button, select, .card, .ally, .offer, h1, h2').filter((x) => x.clientWidth &&
+    document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    ...all('button, select, .card, .ally, .offer, h1, h2:not(.sr-only)').filter((x) => x.clientWidth &&
       x.scrollWidth > x.clientWidth + 2).map((x) => [x.tagName, x.className, x.innerText.slice(0, 48)]),
   ];
   Object.assign(window, { tick, q, all, state, run, click, action, start, advance, endBattle, settle, prep, overflow });
+}
+
+// Deterministic browser path shared by the UI tests and local screenshot runner.
+export function jornada(){
+  // Roteiro determinístico pela página. Nenhum save é escrito pelo roteiro.
+  window.prepararUI=()=>{
+    while(q('[data-act=egg]'))action('egg',q('[data-egg=botamon]')?'[data-egg=botamon]':'');
+    for(let i=0;i<80&&q('[data-act=card]');i++){
+      const r=run(),a=r.team.find(x=>x.pending),o=r.offers.find(x=>x.uid===a.uid);
+      let index=o.cards.findIndex(c=>(c.id==='heal'&&a.hp/a.maxHp<0.6)||c.id==='attack'||c.id==='global');
+      action('card','[data-id="'+a.uid+'"][data-index="'+Math.max(0,index)+'"]');
+    }
+    const g=run();
+    if(g.shop&&g.team.reduce((s,a)=>s+a.hp-a.maxHp*.8,0)<0&&q('[data-item=heal]:enabled'))click('[data-item=heal]');
+  };
+  window.ateFim=wave=>{
+    if(q('[data-act=egg]'))action('egg','[data-egg=botamon]');
+    for(let n=run().wave;n<wave;n++){
+      prepararUI();
+      advance();
+      if(endBattle()!=='prep')throw Error('Perfil não atingiu a onda '+wave);
+    }
+  };
 }

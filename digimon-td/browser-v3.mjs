@@ -110,7 +110,11 @@ try {
     throw Error('Reload timeout');
   };
   const harness = { url, cdp, js, sleep, fresh, reload, shot: (name) => shot(cdp, name) };
-  if (process.argv.includes('--controls')) {
+  if (process.argv.includes('--ui')) {
+    const { testInterface } = await import('./browser-ui-v3-test.mjs');
+    await testInterface(harness);
+    assert.deepEqual(exceptions, []);
+  } else if (process.argv.includes('--controls')) {
     const { controls } = await import('./browser-controls-test.mjs');
     await controls({ ...harness, downloads: path.join(profile, 'downloads') });
     assert.deepEqual(exceptions, []);
@@ -133,14 +137,21 @@ try {
       assert.equal(await js('document.querySelectorAll(".ally").length'), 1);
       await js('document.querySelector("[data-act=advance]").click()');
       await sleep(300);
-      assert.equal(await js('!!document.querySelector("canvas")'), true);
+      assert.equal(await js('!!document.querySelector("#arena")'), true);
       assert.equal(await js('document.documentElement.scrollWidth<=innerWidth+1'), true);
       await js('document.querySelector("[data-act=cycle]").click()');
       assert.equal(
         await js('document.querySelector(".ally-aim").getAttribute("aria-label").includes("Inimigo mais distante")'),
         true,
       );
-      await js('document.querySelector("[data-act=details]").click()');
+      await js(`{
+        const details = document.querySelector('[data-act=details]');
+        if (details.getClientRects().length) details.click();
+        else {
+          document.querySelector('[data-act=team-data]').click();
+          document.querySelector('#modal [data-act=details]').click();
+        }
+      }`);
       assert.equal(await js('document.querySelector("dialog").open'), true);
       await js('document.querySelector("#closeModal").click()');
       await js(
@@ -158,13 +169,13 @@ try {
         await sleep(300);
       }
       await shot(cdp, 'battle-' + w);
-      await js('document.querySelector("#home").click()');
+      await js('document.querySelector("[data-act=pause]").click();document.querySelector("#home").click()');
       assert(await js('!!document.querySelector("[data-act=resume]")'));
       await cdp('Page.reload');
       await sleep(350);
       await js('document.querySelector("[data-act=resume]").click()');
-      assert(await js('!!document.querySelector("canvas")'));
-      await js('document.querySelector("#save").click()');
+      assert(await js('!!document.querySelector("#arena")'));
+      await js('document.querySelector("[data-act=pause]").click();document.querySelector("#save").click()');
       assert(await js('!!document.querySelector("#saveText")'));
       await js('document.querySelector("#closeModal").click()');
       console.log('PASS viewport', w, h);

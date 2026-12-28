@@ -172,7 +172,9 @@ function driver({ js, send, exceptions }, desktop) {
     return js('JSON.parse(localStorage.getItem(' + JSON.stringify(key) + '))');
   };
   const open = async () => {
-    if (!(await js('document.querySelector("dialog").open'))) await click('#save');
+    if (await js('document.querySelector("#modal").open')) return;
+    if (await js('!!document.querySelector("#arena") && !document.querySelector("#pauseMenu").open')) await act('pause');
+    await click('#save');
   };
   const close = async () => {
     if (await js('document.querySelector("dialog").open')) await click('#closeModal');
@@ -389,11 +391,13 @@ async function scenarios({ js, send, exceptions, wait, click, act, read, open, c
   );
   await act('recover-export');
   assert.equal(await js('mock.raw'), bad);
-  await js('window.confirm = () => false');
   await act('recover-reset');
+  assert(await js('!!document.querySelector("#modal[open] [data-act=recover-apply]")'));
+  assert(await js('document.activeElement.dataset.act!=="recover-apply"'));
+  await act('cancel-import');
   assert.equal(await js('localStorage.getItem("digitd-gdd-v1")'), bad);
-  await js('window.confirm = () => true');
   await act('recover-reset');
+  await act('recover-apply');
   await wait(
     'Object.keys(localStorage).some(k => k.startsWith("digitd-gdd-v1:recovery:") && localStorage[k]===' +
       JSON.stringify(bad) +

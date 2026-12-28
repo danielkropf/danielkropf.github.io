@@ -8,7 +8,7 @@ import { createPreviewServer, previewFiles } from './preview-server.mjs';
 import { babies, SPECIES, ENEMY_CATALOG } from './engine-v3.js';
 
 const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript',
-  '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp' };
+  '.ttf': 'font/ttf', '.txt': 'text/plain', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp' };
 const server = createPreviewServer().listen(0, '127.0.0.1');
 if (!server.listening) await once(server, 'listening');
 const origin = 'http://127.0.0.1:' + server.address().port;
@@ -21,6 +21,7 @@ try {
     if (visited.has(name)) return;
     visited.add(name);
     assert(previewFiles.includes(name), 'Missing dependency ' + name);
+    if (extname(name) === '.ttf') return;
     const body = await readFile(new URL(name, import.meta.url), 'utf8');
     if (name === 'index.html') assert(body.includes('Teste ' + version + '<'));
     const pattern = {
@@ -58,7 +59,7 @@ try {
     assert.equal((await fetch(entry, { method: 'POST' })).status, 404);
   }
   for (const path of ['README.md', 'AGENTS.md', 'package.json', 'cloud-schema.sql', 'docs/DECISOES.md',
-    'local/qa-033/escopo.txt', 'assets/source/pack.py', 'assets/sprites/unknown.png', 'browser-v3.mjs'])
+    'local/qa-033/escopo.txt', 'assets/source/pack.py', 'ui/fonts/other.txt', 'docs/design/tokens.css', 'assets/sprites/unknown.png', 'browser-v3.mjs'])
     assert.equal((await fetch(url + path)).status, 404, path);
   if (process.argv.includes('--manifest')) console.log(JSON.stringify({ version, files: manifest }, null, 2));
   else console.log('PASS', version, manifest.length, 'files, active and legacy entry points, assets and private exclusions');

@@ -37,9 +37,10 @@ const server = (payload) => ({ a: { user_id: 'a', revision: 1, payload } });
 
 await runIsolation(async (tab, desktop, mobile) => {
   const { js, send, wait, click, act, read, open, close, login, logout, sync } = tab;
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const capture = async (name) => {
     if (!process.argv.includes('--screenshots')) return;
-    const folder = new URL('./local/qa-033/saves/', import.meta.url);
+    const folder = new URL('./local/ui-034/qa/saves-' + stamp + '/', import.meta.url);
     await fs.mkdir(folder, { recursive: true });
     const { data } = await send('Page.captureScreenshot', { format: 'png' });
     await fs.writeFile(new URL(name + '.png', folder), Buffer.from(data, 'base64'));
@@ -209,6 +210,12 @@ await runIsolation(async (tab, desktop, mobile) => {
   assert.deepEqual(await backupFile(2), waveTwo.a.payload);
   await selectFile();
   assert.match(await js('document.querySelector("#modalContent").innerText'), /caminhos diferentes/);
+  const compared = await js('Array.from(document.querySelectorAll(".version-panel"), el => el.innerText)');
+  assert.equal(compared.length, 2);
+  assert.match(compared[0], /1\s+descoberta\b/);
+  assert.match(compared[1], /2\s+descobertas\b/);
+  assert.match(compared[1], /0\s+cartas pendentes/);
+  assert(!compared.some(text => /Recorde · Onda\s+0/.test(text)));
   await capture('S3-previa');
   await act('cancel-import');
   assert.deepEqual((await current()).run, other.run);
@@ -225,6 +232,8 @@ await runIsolation(async (tab, desktop, mobile) => {
   assert.deepEqual((await current()).run, waveTwo.a.payload.run);
   await checkVersions(other, waveTwo.a.payload);
   const previous = await backupFile(1);
+  await click('.save-code summary');
+  assert(await js('document.querySelector("#saveText").getClientRects().length>0'));
   await js('document.querySelector("#saveText").value=' + JSON.stringify(JSON.stringify(previous)));
   await act('import');
   assert.match(await js('document.querySelector("#modalContent").innerText'), /onda anterior/);
@@ -462,8 +471,11 @@ await runIsolation(async (tab, desktop, mobile) => {
   const checkpoint = await rows();
   assert.equal(checkpoint.a.payload.run.time, 0);
   await wait('Number(document.querySelector(".hud .money")?.dataset.value)>' + funds, 450);
-  await act('pause');
+  const priority = () => js('document.querySelector(".ally-aim").getAttribute("aria-label")');
+  const beforePriority = await priority();
   await act('cycle');
+  assert.notEqual(await priority(), beforePriority);
+  await act('pause');
   assert.deepEqual(await rows(), checkpoint);
   await tab.navigate(mobile);
   await installed();

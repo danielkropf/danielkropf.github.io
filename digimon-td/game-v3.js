@@ -25,8 +25,8 @@ let profile = createProfile(),
   notice = '',
   lastTime = performance.now(),
   carry = 0,
-  frame = 0,
-  images = new Map();
+  frame = 0;
+const pauseMenu = document.querySelector('#pauseMenu');
 let store,
   guestOffer = null,
   pendingImport = null,
@@ -42,6 +42,8 @@ const statusButton = document.createElement('button');
 statusButton.id = 'saveStatus';
 statusButton.setAttribute('aria-live', 'polite');
 statusButton.hidden = true;
+statusButton.className = 'btn compact';
+statusButton.setAttribute('aria-haspopup', 'dialog');
 statusButton.onclick = () => {
   if (!cloudBusy) saveDialog();
 };
@@ -49,20 +51,43 @@ main.before(statusButton);
 
 function failureMessage(error) {
   if (error.name === 'QuotaExceededError')
-    return 'Sem espaço neste navegador. Exporte as cópias e libere espaço antes de tentar outra vez.';
-  if (error.name === 'SecurityError') return 'O navegador bloqueou o acesso ao armazenamento.';
+    return 'Sem espaço no navegador. Exporte as cópias antes de liberar espaço.';
+  if (error.name === 'SecurityError') return 'Armazenamento bloqueado pelo navegador.';
+  if (/^(Failed to fetch|NetworkError|Load failed)/i.test(error.message)) return 'Falha de conexão. Tente novamente.';
+  if (/^Invalid login credentials/i.test(error.message)) return 'E-mail ou senha incorretos.';
+  if (/^Email not confirmed/i.test(error.message)) return 'Confirme seu e-mail antes de entrar.';
+  if (/^User already registered/i.test(error.message)) return 'Este e-mail já tem conta. Use Entrar.';
   if (error.name === 'SyntaxError') return 'Arquivo ou código inválido.';
   return error.message;
 }
 function displayStatus() {
   return store?.uid && localError ? 'Aguardando gravação neste aparelho.' : cloudStatus;
 }
+function syncState() {
+  if (displayStatus() === 'Sincronizado') return 'saved';
+  if (store.uid) return 'pending';
+  return cloudStatus === 'Desconectado' || cloudStatus.startsWith('Confirme') ? 'guest' : 'error';
+}
 function refreshSyncStatus() {
   const el = document.querySelector('#syncStatus');
-  if (el) el.textContent = displayStatus();
+  if (el) {
+    el.textContent = displayStatus();
+    el.parentElement.dataset.state = syncState();
+  }
   const msg = localError || (cloud.connected() && (!cloudReady || migrationPending) ? cloudStatus : '') || notice;
   statusButton.textContent = msg;
   statusButton.hidden = !msg;
+  // Durante a onda o aviso fica no comando de pausa. O texto completo abre na pausa.
+  const pause = main.querySelector('.battle-controls .pause');
+  if (pause) {
+    pause.toggleAttribute('data-warning',!!msg);
+    pause.setAttribute('aria-label', msg ? 'Pausar combate. Aviso de salvamento. ' + msg : 'Pausar combate');
+  }
+  const alert = pauseMenu.querySelector('[data-save-notice]');
+  if (alert) {
+    alert.textContent=msg;
+    alert.hidden=!msg;
+  }
 }
 function invalidateScope() {
   if (scopeChanged) return;
@@ -72,9 +97,9 @@ function invalidateScope() {
   pendingConflict = guestOffer = pendingImport = null;
   shownBackups = [];
   shownOriginals = [];
-  localError = 'Sessão ou progresso alterado em outra aba. Exporte sua cópia e recarregue.';
+  localError = 'Sessão alterada em outra aba. Exporte antes de recarregar.';
   refreshSyncStatus();
-  if (modal.open) staleDialog();
+  if (modal.open || (view === 'run' && run?.phase==='battle')) staleDialog();
 }
 function activeScope() {
   if (scopeChanged) return false;
@@ -93,7 +118,7 @@ function readBackups() {
   try {
     return store.backups();
   } catch {
-    notice = 'Falha ao ler cópias locais. Os arquivos foram preservados.';
+    notice = 'Falha ao ler as cópias locais. Arquivos preservados.';
     refreshSyncStatus();
     return [];
   }
@@ -132,13 +157,13 @@ function switchScope() {
     const data = store.read();
     if (!store.uid && data && data.owner === undefined)
       notice =
-        'Progresso antigo deste navegador, sem conta identificada. Confira a partida antes de associá-la.';
+        'Partida antiga sem conta. Confira antes de associar.';
     if (store.uid) {
       const raw = localStorage.getItem('digitd-gdd-v1');
       if (raw) {
         try {
           if (JSON.parse(raw).owner === undefined)
-            notice = 'Há uma cópia anterior separada. Saia da conta para consultá-la como visitante.';
+            notice = 'Há uma cópia de visitante. Saia da conta para acessá-la.';
         } catch {}
       }
     }
@@ -147,14 +172,14 @@ function switchScope() {
       if (ready.migrated) {
         originalFingerprint = saveFingerprint(data);
         store.retainOriginal = true;
-        notice ||= 'Progresso atualizado para esta versão. O original será preservado neste aparelho.';
+        notice ||= 'Progresso atualizado. O original será guardado neste aparelho.';
       }
       run = ready.game;
       profile = run?.profile || ready.payload.profile;
     }
   } catch {
     store.blocked = true;
-    localError = 'Salvamento ilegível ou incompatível. Original protegido. Abrir recuperação.';
+    localError = 'Salvamento ilegível ou incompatível. Original protegido.';
   }
   refreshSyncStatus();
 }
@@ -171,7 +196,7 @@ function writeLocal(payload) {
     localError = '';
   } catch (error) {
     if (activeScope())
-      localError = 'Falha ao salvar neste navegador. ' + failureMessage(error);
+      localError = 'Falha ao salvar. ' + failureMessage(error);
     refreshSyncStatus();
     throw error;
   }
@@ -195,7 +220,7 @@ async function syncPayload(payload, force = false) {
     return true;
   } catch (error) {
     if (current() && cloudReady) {
-      cloudStatus = 'Sincronização pendente. ' + failureMessage(error) + ' Use Sincronizar agora.';
+      cloudStatus = 'Sincronização pendente. ' + failureMessage(error);
       cloudReady = false;
       lastSubmitted = null;
     }
@@ -230,51 +255,63 @@ function applySave(ready) {
   view = 'menu';
 }
 const phaseTitle = {
-  egg: 'Escolha do ovo', prep: 'Preparação', battle: 'Início da onda', victory: 'Vitória', defeat: 'Derrota',
+  egg: 'Digiovo', prep: 'Preparação', battle: 'Início da onda', victory: 'Vitória', defeat: 'Derrota',
 };
-function saveDescription(payload) {
+function saveDescription(payload, comparing = false) {
   const s = saveSummary(payload);
-  const choices = s.pending === 1 ? '1 melhoria pendente' : s.pending + ' melhorias pendentes';
-  const wins = s.wins === 1 ? '1 vitória' : s.wins + ' vitórias';
-  if (!s.phase) return 'Coleção · ' + s.species + ' espécies liberadas · ' + wins;
-  return ['Onda ' + s.wave, phaseTitle[s.phase], choices, s.coins === 1 ? '1 moeda' : s.coins + ' moedas'].join(' · ');
+  const choices = ui.groupedCount(s.pending, 'carta pendente', 'cartas pendentes');
+  if (!s.phase) return 'Coleção · ' + ui.groupedCount(s.species, 'espécie liberada', 'espécies liberadas') +
+    ' · ' + ui.groupedCount(s.wins, 'vitória');
+  const where = s.phase === 'battle' ? 'Início da onda\u00a0' + s.wave
+    : [s.wave && 'Onda\u00a0' + s.wave, phaseTitle[s.phase]].filter(Boolean).join(' · ');
+  const balance = ui.groupedCount(s.coins, 'moeda');
+  if (comparing) return where + '\n' + choices + ' · ' + balance;
+  return [where, s.pending && choices, balance].filter(Boolean).join(' · ');
 }
 function versionPanel(title, payload, other, action = '') {
   const { run: r, profile: p } = payload;
-  const details = [saveDescription(payload)];
+  const details = saveDescription(payload, true).split('\n');
+  // The in-memory snapshot has a new timestamp. Only show a confirmed date.
+  let source = payload;
+  if (title === 'Neste aparelho') {
+    try {
+      const stored = JSON.parse(store.last);
+      source = stored && saveFingerprint(stored) === saveFingerprint(payload) ? stored : null;
+    } catch { source = null; }
+  }
+  const date = source?.updatedAt;
+  if (Number.isFinite(date) && date > 0 && date <= 8.64e15)
+    details.push(new Date(date).toLocaleString('pt-BR'));
+  else details.push('Horário indisponível');
   if (r) {
     details.push([
       BIOMES[r.biome].name, r.endless && 'Endless', r.routeChoice && 'Mapa ativo',
       r.id !== other.run?.id && 'Semente ' + r.seed,
-      r.inventory.map((id) => ITEMS[id].name).join(', '),
+      ui.compactList(r.inventory.map((id) => ITEMS[id].name)),
     ].filter(Boolean).join(' · '));
     for (const [i, a] of r.team.entries()) {
       const cards = r.offers.find((o) => o.uid === a.uid)?.cards;
-      const upgrades = a.cardHistory.map((id) => CARDS.find((c) => c.id === id)?.name);
+      const upgrades = a.cardHistory.map((id) => id === 'range' ? 'Alcance' : CARDS.find((c) => c.id === id)?.name);
       details.push([
-        (i + 1) + '. ' + SPECIES[a.species].name, Math.ceil(a.hp) + '/' + a.maxHp + ' HP',
-        'Mira · ' + TARGETS[a.target], a.equipment && ITEMS[a.equipment].name,
-        upgrades.length && 'Melhorias · ' + upgrades.join(', '),
-        cards && 'Oferta · ' + cards.map((c) => c.name).join(', '),
+        (i + 1) + '.\u00a0' + SPECIES[a.species].name, Math.ceil(a.hp) + '/' + a.maxHp + '\u00a0HP',
+        'Mira · ' + ui.priority(a).replace(' % HP', '\u00a0%\u00a0HP'), a.equipment && ITEMS[a.equipment].name,
+        upgrades.length && 'Cartas usadas · ' + ui.compactList(upgrades),
+        cards && 'Oferta · ' + cards.map((c) => c.id === 'range' ? 'Alcance' : c.name).join(', '),
       ].filter(Boolean).join(' · '));
     }
     if (r.eggOffers) details.push('Digiovos · ' + r.eggOffers.map((id) => SPECIES[id].name).join(', '));
   }
-  if (saveFingerprint({ profile: p }) !== saveFingerprint({ profile: other.profile })) {
-    const xp = Object.values(p.species).reduce((total, e) => total + e.xp, 0);
-    details.push('Coleção · ' + p.unlocked.length + ' espécies liberadas · ' + xp + ' XP · Recorde na onda ' +
-      p.records.wave + ' · Vitórias ' + p.records.wins);
-  }
-  return '<article class="panel"><h3>' + esc(title) + '</h3><p>' +
-    details.map(esc).join('<br>') + '</p>' + action + '</article>';
+  const changes = ui.collectionChanges(p, other.profile, !!r);
+  return '<article class="notice version-panel"><h3>' + esc(title) + '</h3><p>' +
+    details.map(esc).join('<br>').replaceAll(' · ', '&nbsp;· ') + '</p>' + changes + action + '</article>';
 }
 function recoveryDialog() {
   openDialog(
-    '<h2>Recuperar salvamento</h2><p>' +
+    '<h2>Recuperar salvamento</h2><p role="alert">' +
       esc(localError) +
-      '</p><p>Exporte o arquivo para análise. Reiniciar guarda o original neste navegador antes de liberar o espaço de jogo.</p>' +
+      '</p><p>Ao reiniciar, o original fica guardado neste navegador.</p>' +
       btn('Exportar original', 'recover-export') +
-      btn('Guardar e reiniciar', 'recover-reset') +
+      btn('Reiniciar…', 'recover-reset') +
       (cloud.connected() ? btn('Sair da conta', 'cloud-logout') : ''),
   );
 }
@@ -291,14 +328,14 @@ function downloadSave(payload, filename = 'DigiTD-save.json') {
 function staleDialog() {
   openDialog(
     '<h2>Sessão alterada em outra aba</h2><p role="alert">Exporte esta cópia antes de recarregar.</p>' +
-      btn('Exportar arquivo', store.blocked ? 'recover-export' : 'export'),
+      btn('Exportar cópia', store.blocked ? 'recover-export' : 'export'),
   );
 }
 function originalsPanel() {
   const prefix = store.key + ':recovery:';
   const sourceNames = {
-    legacy: 'da versão anterior', local: 'do aparelho antes da atualização',
-    cloud: 'da nuvem antes da atualização', import: 'do arquivo antes da conversão',
+    legacy: 'Versão anterior', local: 'Aparelho antes da atualização',
+    cloud: 'Nuvem antes da atualização', import: 'Antes da conversão',
   };
   shownOriginals = [];
   try {
@@ -307,15 +344,15 @@ function originalsPanel() {
       if (key?.startsWith(prefix)) shownOriginals.push(key);
     }
   } catch {
-    return '<p role="alert">Não foi possível consultar os originais preservados.</p>';
+    return '<p role="alert">Falha ao consultar os originais.</p>';
   }
   if (!shownOriginals.length) return '';
-  return '<details><summary id="preservedSummary">Originais preservados (' + shownOriginals.length +
-    ')</summary><p>Estas cópias permanecem neste navegador. Exporte para guardar em outro local.</p>' +
+  return '<details><summary id="preservedSummary">Originais neste navegador (' + shownOriginals.length +
+    ')</summary>' +
     shownOriginals.sort().map((key, i) => {
       const source = key.slice(prefix.length).split('-')[0];
-      const name = Object.hasOwn(sourceNames, source) ? sourceNames[source] : 'anterior ao reinício';
-      return btn('Exportar original ' + (i + 1) + ' · ' + name, 'recovery-file', 'data-index="' + i + '"');
+      const name = Object.hasOwn(sourceNames, source) ? sourceNames[source] : 'Antes do reinício';
+      return btn('Exportar ' + (i + 1) + ' · ' + name, 'recovery-file', 'data-index="' + i + '"');
     }).join('') + '</details>';
 }
 function saveDialog() {
@@ -337,27 +374,30 @@ function saveDialog() {
   const value = JSON.stringify(snapshot());
   shownBackups = readBackups();
   const account = cloud.enabled()
-    ? '<section class="panel"><h3>Conta e sincronização</h3><p id="syncStatus" role="status">' +
-      esc(displayStatus()) +
-      '</p>' +
+    ? '<section class="account stack"><div class="notice account-state" data-state="' + syncState() + '">' +
+      '<p class="sync" id="syncStatus" role="status">' + esc(displayStatus()) + '</p>' +
+      (cloud.connected()
+        ? '<p class="mini wait-sync">Troque de aparelho só após “Sincronizado”.</p>'
+        : '<p class="mini">Conta e visitante têm salvamentos separados.</p>') + '</div>' +
       (cloud.connected()
         ? btn('Sincronizar agora', 'cloud-load') + btn('Sair da conta', 'cloud-logout')
-        : '<p>Você está jogando como visitante. A conta tem um espaço separado.</p><input id="cloudEmail" type="email" aria-label="E-mail" placeholder="E-mail" autocomplete="email"><input id="cloudPassword" type="password" aria-label="Senha" placeholder="Senha" autocomplete="current-password">' +
+        : '<label>E-mail<input id="cloudEmail" type="email" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false"></label>' +
+          '<label>Senha<input id="cloudPassword" type="password" autocomplete="current-password"></label>' +
           btn('Entrar', 'cloud-login') +
           btn('Criar conta', 'cloud-signup')) +
       '</section>'
-    : '';
+    : '<p class="notice">Salvamento só neste navegador. Exporte para guardar uma cópia.</p>';
   openDialog(
-    '<h2>Salvamento</h2><p>As decisões ficam neste aparelho. Aguarde “Sincronizado” antes de trocar de dispositivo.</p>' +
-      (localError ? '<p role="alert">' : '<p role="status">') +
-      esc(localError || notice) +
-      '</p>' +
-      (notice ? btn('Entendi', 'dismiss-notice') : '') +
-      (localError ? btn('Tentar salvar novamente', 'retry-save') : '') +
+    '<h2>Salvamento</h2>' +
+      (run?.phase === 'battle' ? '<p class="notice mini">Ao trocar de aparelho ou sincronizar, a onda recomeça.</p>' : '') +
+      (localError ? '<p role="alert">' + esc(localError) + '</p>' :
+        notice ? '<p role="status">' + esc(notice) + '</p>' : '') +
+      (!localError && notice ? btn('Entendi', 'dismiss-notice') : '') +
+      (localError ? btn('Tentar salvar', 'retry-save') : '') +
       account +
-      '<div class="row">' +
+      '<div class="file-actions stack">' +
       btn('Exportar arquivo', 'export') +
-      '<label>Importar arquivo<input id="importFile" type="file" accept="application/json,.json"></label></div>' +
+      '<label class="file-picker"><span class="btn quiet">Importar JSON</span><input id="importFile" type="file" accept="application/json,.json"></label></div>' +
       originalsPanel() +
       (shownBackups.length
         ? '<h3>Cópias de segurança</h3>' +
@@ -365,28 +405,33 @@ function saveDialog() {
             .map((b, i) => {
               const attr = 'data-index="' + i + '"';
               const ally = b.payload.run?.team?.[0];
-              const target = ally && TARGETS[ally.target] ? ' · Mira · ' + TARGETS[ally.target] : '';
+              const target = ally && TARGETS[ally.target] ? ' · ' + (SPECIES[ally.species]?.name || 'Alvo') + ' · ' + TARGETS[ally.target] : '';
               const date = Number.isFinite(b.date) ? new Date(b.date).toLocaleString('pt-BR') : '';
               return '<article class="panel"><h4>' + (i + 1) + '. ' + esc(b.label) +
                 '</h4><p>' + esc(date) + '<br>' + esc(saveDescription(b.payload) + target) + '</p>' +
-                btn('Comparar e restaurar', 'backup-restore', attr + ' aria-label="Comparar e restaurar cópia ' +
+                btn('Comparar', 'backup-restore', attr + ' aria-label="Comparar e restaurar cópia ' +
                   (i + 1) + '"') +
                 btn('Exportar', 'backup-export', attr + ' aria-label="Exportar cópia ' + (i + 1) + '"') +
                 '</article>';
             })
             .join('')
         : '') +
-      '<textarea id="saveText" aria-label="Código de salvamento">' +
-      esc(value) +
-      '</textarea>' +
-      btn('Importar código', 'import'),
+      '<details class="save-code"><summary>Código de salvamento</summary>' +
+      '<div class="stack"><textarea id="saveText" rows="3" aria-label="Código de salvamento" spellcheck="false">' +
+      esc(value) + '</textarea>' + btn('Importar código', 'import') + '</div></details>',
+    store.uid ? 'Conta' : 'Visitante', 'save',
   );
 }
 
-function openDialog(html) {
+function openDialog(html, tag = '', glyph = 'info') {
   modalContent.innerHTML = html;
-  if (!modal.open) modal.showModal();
-  ui.focusDialog(modal);
+  ui.prepareDialog(modal, tag, glyph);
+}
+function busy(value) {
+  cloudBusy = value;
+  modal.setAttribute('aria-busy',String(value));
+  if(value) modal.dataset.pending = 'Aguarde…';
+  else delete modal.dataset.pending;
 }
 function canPlay() {
   if (cloudBusy) return false;
@@ -396,16 +441,20 @@ function canPlay() {
   }
   return true;
 }
+
+const visualActions = {
+  'cloud-login':['save','primary'], 'cloud-signup':['plus','quiet'], 'cloud-load':['redo','primary'],
+  'guest-copy':['save',''], 'cloud-choose-local':['save',''], 'cloud-choose-remote':['save',''],
+  'cloud-logout':['back','quiet'], 'retry-save':['redo','primary'], 'recover-reset':['warning','quiet'],
+  'recover-apply':['warning','destructive'], 'logout-apply':['warning','destructive'],
+  'cancel-import':['back','primary'], 'confirm-import':['warning','destructive'],
+  'backup-restore':['redo',''], 'recover-export':['save','primary'], 'export':['save',''],
+};
 function btn(label, action, args = '', extra = '') {
-  return '<button data-act="' + action + '" ' + args + ' ' + extra + '>' + label + '</button>';
+  const [symbol,cls] = visualActions[action] || ['',''];
+  return ui.btn(action, label, symbol, cls, args + ' ' + extra);
 }
 
-function teamHTML(prep = false) {
-  return ui.team(run, prep);
-}
-function eggsHTML() {
-  return ui.eggs(run);
-}
 let returnToRun = null;
 function leaveRun() {
   returnToRun = null;
@@ -417,7 +466,7 @@ function leaveRun() {
 function showMenu() {
   returnToRun = null;
   view = 'menu';
-  ui.mount(main, ui.home(run, profile), 'menu');
+  ui.mount(main, ui.home(run, profile, !!store.uid), 'menu');
 }
 function startNew() {
   if (localError) {
@@ -426,17 +475,18 @@ function startNew() {
   }
   if (run && run.phase !== 'defeat') {
     const progress = run.victory
-      ? 'A vitória já foi registrada. Você perderá a continuação no endless.'
+      ? 'A vitória fica registrada. Você perde a continuação no endless.'
       : run.wave > (run.phase === 'battle' ? 1 : 0)
-        ? 'Você manterá a XP e os marcos conquistados nas ondas concluídas.'
-        : 'Você ainda não concluiu uma onda. Encerrar agora não dá recompensas.';
+        ? 'XP e marcos das ondas concluídas serão mantidos.'
+        : 'Sem ondas concluídas, não há recompensas.';
     openDialog(
-      '<h2>Substituir aventura?</h2><p>' + progress +
-        ' A equipe atual será descartada.</p><div class="confirm-actions">' +
-        btn('Manter aventura', 'new-cancel', '', 'class="primary"') +
-        btn('Encerrar e começar', 'new-confirm',
-          'data-run="' + esc(run.id) + '" data-rev="' + run.rev + '"', 'class="danger-action"') +
-        '</div>',
+      '<h2>Começar outra aventura?</h2>' +
+      '<div class="notice danger"><b>Você perderá a equipe e as escolhas pendentes.</b></div>' +
+      '<p>' + progress + '</p><div class="dialog-actions">' +
+      ui.btn('new-cancel','Manter a atual','back','primary') +
+      ui.btn('new-confirm','Encerrar e começar outra','warning','destructive',
+        'data-run="' + esc(run.id) + '" data-rev="' + run.rev + '"') +
+      '</div>', [phaseTitle[run.phase], run.wave && 'Onda\u00a0' + run.wave].filter(Boolean).join(' · '), 'warning',
     );
     return;
   }
@@ -445,72 +495,69 @@ function startNew() {
   persist();
   render();
 }
+
 function collection() {
   if (view === 'collection') return;
   returnToRun = view === 'run' && run ? { run, y: window.scrollY } : null;
+  if (modal.open) {
+    modal.close();
+    modalContent.replaceChildren();
+  }
   view = 'collection';
-  ui.mount(main, ui.collection(run?.profile || profile, !!returnToRun), 'collection');
-}
-function top() {
-  return ui.hud(run);
+  ui.mount(main, ui.collection(run?.profile || profile, returnToRun?.run.phase), 'collection');
 }
 function render() {
   if (view !== 'run' || !run) return;
   const r = run;
   let html;
   switch (r.phase) {
-    case 'egg':
-      html = ui.intro(eggsHTML());
-      break;
+    case 'egg': html=ui.intro(r); break;
     case 'defeat':
-    case 'victory':
-      html = ui.results(r);
-      break;
-    case 'battle':
-      html = top() + ui.battle(r, teamHTML());
-      break;
-    case 'prep':
-      html = top() + ui.preparation(r, teamHTML(true), r.eggOffers ? eggsHTML() : '');
-      break;
-    default:
-      return;
+    case 'victory': html=ui.results(r); break;
+    case 'battle': html=ui.battle(r); break;
+    case 'prep': html=ui.preparation(r); break;
+    default: return;
   }
   ui.mount(main, html, r.phase, r);
   if (r.phase === 'battle') {
     draw();
     ui.updateBattle(r);
+    if (r.paused) {
+      pauseMenu.innerHTML=ui.pause(r);
+      pauseMenu.showModal();
+      pauseMenu.scrollTop=0;
+    }
+    refreshSyncStatus();
   }
 }
-function info(uid) {
-  const a = run.team.find((a) => a.uid === uid);
-  if (a) openDialog(ui.details(run, a));
+function info(uid, fromTeam) {
+  const a=run.team.find(a=>a.uid===uid);
+  if (a) openDialog(ui.details(run,a) + (fromTeam ? ui.btn('team-data','Voltar à equipe','back','quiet') : ''));
 }
 function conflictDialog() {
   const { local, remote } = pendingConflict;
-  // Use one click per download. Browsers may suppress a second automatic file.
-  const controls = btn('Exportar deste aparelho', 'cloud-export-local') +
-    btn('Exportar da nuvem', 'cloud-export-remote') +
-    btn('Sair da conta sem substituir', 'cloud-logout');
+  const controls = btn('Exportar do aparelho', 'cloud-export-local') +
+    btn('Exportar da nuvem', 'cloud-export-remote') + btn('Sair da conta sem substituir', 'cloud-logout');
   openDialog(
-    '<h2>Dois salvamentos diferentes</h2>' +
-      (conflictError ? '<p role="alert">' + esc(conflictError) + '</p>' + controls : '') +
-      '<p>Escolha a versão que deseja continuar. O jogo guardará as duas antes da troca.</p>' +
-      versionPanel('Neste aparelho', local, remote,
-        btn('Continuar com este aparelho', 'cloud-choose-local', '', 'class="primary"')) +
-      versionPanel('Na nuvem', remote, local,
-        btn('Continuar com a nuvem', 'cloud-choose-remote', '', 'class="primary"')) +
-      (conflictError ? '' : controls),
+    '<h2>Qual versão manter?</h2>' +
+    (conflictError ? '<p role="alert">' + esc(conflictError) + '</p>' + controls : '') +
+    '<p>A versão escolhida substitui a outra. As duas ficam nas cópias de segurança.</p>' +
+    versionPanel('Neste aparelho', local, remote, btn('Usar a do aparelho', 'cloud-choose-local')) +
+    versionPanel('Na nuvem', remote, local, btn('Usar a da nuvem', 'cloud-choose-remote')) +
+    ui.btn('close-panel','Voltar sem substituir','back','primary') +
+    (conflictError ? '' : controls),
   );
 }
+
 function offerGuest() {
   openDialog(
     '<h2>Conta sem aventura</h2>' +
       (conflictError ? '<p role="alert">' + esc(conflictError) + '</p>' : '') +
-      '<p>Existe uma partida de visitante neste navegador. Copie apenas se ela for sua. A versão de visitante ficará separada.</p><p>' +
+      '<p>Copie a partida de visitante só se for sua. O original ficará separado.</p><p>' +
       esc(saveDescription(guestOffer.payload)) +
       '</p>' +
-      btn('Copiar visitante para esta conta', 'guest-copy') +
-      btn('Começar com conta vazia', 'guest-skip') +
+      btn('Copiar para a conta', 'guest-copy') +
+      btn('Começar do zero', 'guest-skip') +
       btn('Sair da conta', 'cloud-logout'),
   );
 }
@@ -528,7 +575,7 @@ async function finishSync(payload, upload, converted = false) {
     migrationPending = converted;
     lastSubmitted = converted ? null : payload;
     cloudStatus = converted
-      ? 'Versão atualizada neste aparelho. Original da nuvem preservado. Use Sincronizar agora ou jogue para enviar.'
+      ? 'Original da nuvem preservado. Jogue ou sincronize para enviar a atualização.'
       : 'Sincronizado';
   }
   requireScope();
@@ -549,7 +596,7 @@ function syncFailed(error) {
 }
 async function chooseGuest(copy) {
   if (!guestOffer || cloudBusy || !activeScope()) return;
-  cloudBusy = true;
+  busy(true);
   try {
     if (localStorage.getItem('digitd-gdd-v1') !== guestOffer.source) {
       invalidateScope();
@@ -561,12 +608,12 @@ async function chooseGuest(copy) {
   } catch (error) {
     syncFailed(error);
   } finally {
-    cloudBusy = false;
+    busy(false);
   }
 }
 async function chooseCloud(localChoice) {
   if (!pendingConflict || cloudBusy || !activeScope()) return;
-  cloudBusy = true;
+  busy(true);
   const { local, remote, converted } = pendingConflict;
   try {
     store.backupVersions([
@@ -580,12 +627,12 @@ async function chooseCloud(localChoice) {
   } catch (error) {
     syncFailed(error);
   } finally {
-    cloudBusy = false;
+    busy(false);
   }
 }
 async function cloudLoad(manual = false) {
   if (cloudBusy || !store.uid || store.blocked || !activeScope()) return;
-  cloudBusy = true;
+  busy(true);
   cloudReady = false;
   pendingConflict = guestOffer = pendingImport = null;
   lastSubmitted = null;
@@ -593,7 +640,7 @@ async function cloudLoad(manual = false) {
   const epoch = cloudEpoch;
   try {
     cloudStatus = 'Consultando nuvem…';
-    openDialog('<h2>Sincronização</h2><p>Conferindo seu progresso local e na nuvem…</p>');
+    openDialog('<h2>Comparando salvamentos…</h2>');
     const raw = await cloud.pull();
     if (epoch !== cloudEpoch || !activeScope()) return;
     const ready = raw ? prepareSave(raw) : null;
@@ -604,7 +651,7 @@ async function cloudLoad(manual = false) {
       local: originalFingerprint, remote: ready?.migrated ? saveFingerprint(raw) : null,
     });
     if (decision === 'choose') {
-      cloudStatus = 'Escolha necessária entre dois salvamentos';
+      cloudStatus = 'Escolha qual salvamento manter.';
       pendingConflict = { local, remote, converted: ready.migrated };
       conflictDialog();
       return;
@@ -634,7 +681,7 @@ async function cloudLoad(manual = false) {
   } catch (error) {
     if (epoch === cloudEpoch) syncFailed(error);
   } finally {
-    cloudBusy = false;
+    busy(false);
     refreshSyncStatus();
   }
 }
@@ -643,39 +690,44 @@ async function cloudAuth(signup) {
   try {
     const email = document.querySelector('#cloudEmail').value.trim(),
       password = document.querySelector('#cloudPassword').value;
-    if (!email || password.length < 6) throw Error('Informe e-mail e senha com pelo menos 6 caracteres.');
-    if (localError) throw Error('Exporte ou recupere o progresso local antes de trocar de conta.');
-    cloudBusy = true;
+    if (!email || password.length < 6) throw Error('Informe o e-mail e uma senha de 6 ou mais caracteres.');
+    if (localError) throw Error('Exporte ou recupere a partida antes de trocar de conta.');
+    busy(true);
     const result = await cloud.authenticate(email, password, signup, activeScope);
     if (scopeChanged) return;
     if (result.confirmation) {
-      cloudStatus = 'Confirme seu e-mail pelo link recebido, volte e entre.';
+      cloudStatus = 'Confirme o e-mail pelo link recebido e entre.';
       saveDialog();
       return;
     }
     switchScope();
     showMenu();
-    cloudBusy = false;
+    busy(false);
     if (store.blocked) recoveryDialog();
     else await cloudLoad();
   } catch (error) {
     cloudStatus = failureMessage(error);
     saveDialog();
   } finally {
-    cloudBusy = false;
+    busy(false);
   }
 }
-async function signOut() {
+async function signOut(confirmed = false) {
   if (cloudBusy || !activeScope()) return;
   if (localError && !store.blocked) {
     try {
       writeLocal(snapshot());
     } catch {
-      if (!confirm('A cópia ainda não foi salva. Se já a exportou, deseja sair mesmo assim?')) return;
+      if (!confirmed) {
+        openDialog('<h2>Sair sem salvar?</h2><p role="alert">Exporte o progresso antes de sair.</p>' +
+          btn('Ficar na conta','cancel-import') + btn('Exportar arquivo','export') +
+          btn('Já exportei, sair da conta','logout-apply'));
+        return;
+      }
     }
   }
   if (!activeScope()) return;
-  cloudBusy = true;
+  busy(true);
   cloudReady = false;
   cloudEpoch++;
   try {
@@ -688,24 +740,24 @@ async function signOut() {
     localError = failureMessage(error);
     refreshSyncStatus();
   } finally {
-    cloudBusy = false;
+    busy(false);
   }
 }
 function importFailed(error) {
   pendingImport = null;
   if (!activeScope()) return staleDialog();
   openDialog('<h2>Não foi possível importar</h2><p role="alert">' + esc(failureMessage(error)) +
-    '</p><p>O progresso atual foi mantido.</p>' + btn('Voltar ao salvamento', 'cancel-import') +
-    btn('Exportar arquivo atual', 'export'));
+    '</p><p>Progresso atual mantido.</p>' + btn('Voltar', 'cancel-import') +
+    btn('Exportar versão atual', 'export'));
 }
 function checkBackup(backup) {
   if (backup && !store.backups().some((item) => sameWrite(item, backup)))
-    throw Error('A lista de cópias foi atualizada. Volte ao salvamento e escolha novamente.');
+    throw Error('A lista de cópias mudou. Escolha novamente.');
 }
 function commitImport(restore) {
   requireScope();
   if (!restore || restore.store !== store || saveFingerprint(snapshot()) !== saveFingerprint(restore.current))
-    throw Error('A partida mudou. Abra o arquivo novamente para comparar.');
+    throw Error('A partida mudou. Reabra o arquivo.');
   const { current, ready, source } = restore;
   checkBackup(restore.backup);
   if (ready.migrated) store.preserve(source, 'import');
@@ -731,7 +783,7 @@ function loadSave(text, backup = null) {
     const restore = { current, ready, store, source: text, backup };
     const kind = restoreKind(current, ready.payload);
     if (kind === 'same') {
-      notice = 'Essa versão já está neste aparelho.';
+      notice = 'Esta versão já está no aparelho.';
       refreshSyncStatus();
       saveDialog();
       return;
@@ -742,20 +794,20 @@ function loadSave(text, backup = null) {
     }
     pendingImport = restore;
     const warning = {
-      'earlier-wave': 'O arquivo está em uma onda anterior. Restaurá-lo voltará a esse ponto.',
-      'fewer-actions': 'O arquivo registra menos ações nesta aventura e pode ser anterior à partida atual.',
-      fork: 'O arquivo está em uma onda mais avançada, mas tem menos ações. São caminhos diferentes.',
-      alternative: 'Este arquivo contém outras decisões para a mesma aventura.',
-      different: 'O arquivo contém outra aventura ou coleção.',
+      'earlier-wave': 'Você voltará a uma onda anterior.',
+      'fewer-actions': 'Esta versão tem menos ações e pode ser mais antiga.',
+      fork: 'São caminhos diferentes. A cópia avançou mais ondas com menos ações.',
+      alternative: 'Mesma aventura, decisões diferentes.',
+      different: 'Outra aventura ou coleção.',
     }[kind];
     openDialog(
       '<h2>Restaurar esta versão?</h2><p role="alert">' + esc(warning) +
-        '</p><p>A restauração troca a aventura e a coleção. As duas versões ficarão nas cópias de segurança.' +
-        (store.uid ? ' A nova versão também será usada na próxima sincronização.' : '') + '</p>' +
+        '</p><p>A aventura e a coleção serão substituídas. As duas versões ficam nas cópias de segurança.' +
+        (store.uid ? ' A versão restaurada vai para a nuvem na próxima sincronização.' : '') + '</p>' +
         versionPanel('Neste aparelho', current, ready.payload) +
-        versionPanel('Do arquivo ou código', ready.payload, current) +
-        '<label><input type="checkbox" id="confirmRestore"> Quero substituir o progresso atual por esta versão.</label>' +
-        btn('Manter progresso atual', 'cancel-import') +
+        versionPanel(backup ? 'Cópia de segurança' : 'Versão importada', ready.payload, current) +
+        '<label class="toggle"><input type="checkbox" id="confirmRestore"> Substituir meu progresso atual</label>' +
+        btn('Manter versão atual', 'cancel-import') +
         btn('Restaurar e substituir', 'confirm-import', '', 'disabled'),
     );
   } catch (error) {
@@ -812,13 +864,21 @@ function handleStorageAction(b) {
       const raw = localStorage.getItem(key);
       if (raw !== null) downloadRaw(raw, 'DigiTD-original.json');
       else {
-        notice = 'Este original não está mais disponível no navegador.';
+        notice = 'Original indisponível neste navegador.';
         saveDialog();
       }
       break;
     }
+    case 'logout-apply':
+      if (modal.open && modal.contains(b)) signOut(true);
+      break;
     case 'recover-reset':
-      if (confirm('Guardar o arquivo original e reiniciar este espaço?')) {
+      if (!store.blocked) break;
+      openDialog('<h2>Reiniciar o progresso local?</h2><p class="notice danger">O original ficará guardado neste navegador.</p>' +
+        btn('Cancelar','cancel-import') + btn('Guardar e reiniciar','recover-apply'));
+      break;
+    case 'recover-apply':
+      if (store.blocked && modal.open && modal.contains(b)) {
         try {
           requireScope();
           store.quarantine();
@@ -857,7 +917,11 @@ modal.addEventListener('cancel', (e) => {
   if (cloudBusy) e.preventDefault();
 });
 modal.addEventListener('close', () => {
-  if (!modal.open) pendingImport = null;
+  if (!modal.open) {
+    pendingImport = null;
+    modalContent.replaceChildren();
+    modal.removeAttribute('aria-labelledby');
+  }
 });
 
 document.addEventListener('change', (e) => {
@@ -884,16 +948,27 @@ document.addEventListener('change', (e) => {
     });
   }
 });
+
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-act]');
   if (!b || !b.isConnected || b.disabled) return;
+  const action = b.dataset.act;
+  if (cloudBusy || modal.contains(b) !== modal.open) return;
+  if (!modal.open && pauseMenu.open && !pauseMenu.contains(b)) return;
+  if (action === 'close-panel') {
+    modal.close();
+    return;
+  }
+  if (action === 'save') {
+    saveDialog();
+    return;
+  }
   // A stale tab is read-only. Only its in-memory export remains available.
   if (!activeScope()) {
     if (b.dataset.act === 'export' || b.dataset.act === 'recover-export') handleStorageAction(b);
     else staleDialog();
     return;
   }
-  if (cloudBusy) return;
   if (handleStorageAction(b)) return;
   if (store.blocked) {
     recoveryDialog();
@@ -906,6 +981,34 @@ document.addEventListener('click', (e) => {
   const { act, id, index, dir, item, route } = b.dataset;
   let changed = false;
   switch (act) {
+    case 'settings':
+      openDialog(ui.settings());
+      return;
+    case 'team-data':
+      if (run?.phase === 'battle') openDialog(ui.showTeam(run),'Combate em pausa','team');
+      return;
+    case 'records':
+      openDialog(ui.records(run?.profile || profile));
+      return;
+    case 'select-offer':
+      ui.selectOffer(run,+id);
+      render();
+      return;
+    case 'jump':
+      ui.jump(b.dataset.jump);
+      return;
+    case 'page':
+    case 'filter': {
+      if(view!=='collection')return;
+      const shelf=document.querySelector('#prateleira');
+      const page=act==='page'?Number(b.dataset.page):0;
+      const filter=b.dataset.filter || shelf.querySelector('[aria-pressed=true]').dataset.filter;
+      shelf.innerHTML=ui.shelf(run?.profile || profile,filter,page);
+      const next=shelf.querySelector(act==='page' ? '.shelf' : '[aria-pressed=true]');
+      next.focus({preventScroll:true});
+      if(act==='page')shelf.scrollIntoView({block:'start',behavior:'instant'});
+      return;
+    }
     case 'cloud-login':
       cloudAuth(false);
       return;
@@ -951,10 +1054,13 @@ document.addEventListener('click', (e) => {
       modal.close();
       startNew();
       return;
-    case 'menu':
+    case 'menu': {
+      const fromBook = view === 'collection';
       leaveRun();
       showMenu();
+      if (fromBook) main.querySelector('#collection')?.focus({preventScroll:true});
       return;
+    }
     case 'collection':
       collection();
       return;
@@ -965,7 +1071,14 @@ document.addEventListener('click', (e) => {
         view = 'run';
         render();
         window.scrollTo({ top: y, behavior: 'instant' });
-        document.querySelector('#collection').focus({ preventScroll: true });
+        const teamButton = main.querySelector('[data-act=team-data]');
+        const destination = run.paused ? pauseMenu.querySelector('#collection') :
+          main.querySelector('#collection') ||
+          (teamButton?.getClientRects().length ? teamButton : main.querySelector('[data-act=pause]'));
+        destination?.focus({ preventScroll: true });
+        const bounds = destination?.getBoundingClientRect();
+        if (bounds && (bounds.top < 0 || bounds.bottom > innerHeight))
+          destination.scrollIntoView({block:'nearest',behavior:'instant'});
       }
       return;
     case 'species': {
@@ -979,7 +1092,7 @@ document.addEventListener('click', (e) => {
       render();
       return;
     case 'details':
-      info(+id);
+      info(+id, b.dataset.source==='team');
       return;
     case 'egg':
       changed = run.selectEgg(+index);
@@ -989,6 +1102,10 @@ document.addEventListener('click', (e) => {
       break;
     case 'cycle':
       changed = run.cycle(+id);
+      if (changed && run.phase === 'battle') {
+        ui.updateBattle(run,+id);
+        return;
+      }
       break;
     case 'card':
       changed = run.takeCard(+id, +index);
@@ -1011,11 +1128,12 @@ document.addEventListener('click', (e) => {
     case 'pause':
       run.paused = !run.paused;
       render();
+      if (!run.paused) main.querySelector('[data-act=pause]')?.focus({ preventScroll: true });
       return;
     case 'speed':
       run.speed = run.speed === 1 ? 2 : run.speed === 2 ? 4 : 1;
       persist();
-      render();
+      ui.updateBattle(run);
       return;
     case 'import':
       loadSave(document.querySelector('#saveText').value);
@@ -1026,39 +1144,23 @@ document.addEventListener('click', (e) => {
     render();
   }
 });
-document.querySelector('#home').onclick = () => {
-  if (modal.open || !canPlay()) return;
-  leaveRun();
-  showMenu();
-};
-document.querySelector('#collection').onclick = () => {
-  if (modal.open || !canPlay()) return;
-  collection();
-};
-document.querySelector('#save').onclick = () => {
-  if (!cloudBusy) saveDialog();
-};
-document.querySelector('#closeModal').onclick = () => {
-  if (!cloudBusy) modal.close();
-};
-function drawImage(ctx, id, x, y, size) {
-  let im = images.get(id);
-  if (!im) {
-    im = new Image();
-    im.src = 'assets/sprites/' + id + '.png';
-    images.set(id, im);
-    im.onload = () => {
-      if (view === 'run' && run?.phase === 'battle' && run.paused) draw();
-    };
+
+pauseMenu.addEventListener('cancel',event=>{
+  event.preventDefault();
+  pauseMenu.querySelector('[data-act=pause]')?.click();
+});
+document.addEventListener('keydown',event=>{
+  if(event.repeat || event.defaultPrevented || event.isComposing) return;
+  if(event.key==='Escape' && view==='run' && run?.phase==='battle' && !modal.open && !pauseMenu.open) {
+    event.preventDefault();
+    main.querySelector('[data-act=pause]')?.click();
+  } else if(event.key==='Enter' && modal.open && event.target.matches('#cloudEmail,#cloudPassword')){
+    event.preventDefault();
+    modal.querySelector('[data-act=cloud-login]')?.click();
   }
-  if (im.complete && im.naturalWidth) ctx.drawImage(im, x - size / 2, y - size / 2, size, size);
-  else {
-    ctx.fillStyle = '#89d9bd';
-    ctx.fillRect(x - 10, y - 10, 20, 20);
-  }
-}
+});
 function draw() {
-  ui.renderArena(run, drawImage, canPlay);
+  ui.renderArena(run);
 }
 function loop(now) {
   const dt = Math.min(0.1, (now - lastTime) / 1000);

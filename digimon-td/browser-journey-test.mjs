@@ -68,8 +68,8 @@ export async function journeys({ cdp, js, fresh, reload, shot }) {
         assert(!turn.purchases.includes('route'));
         await reopen();
       }
-      const [bottom, aim, count] = await js(`[q('canvas').getBoundingClientRect().bottom,
-        q('.ally:last-of-type .ally-aim').getBoundingClientRect().bottom,all('.ally-aim').length]`);
+      const [bottom, aim, count] = await js(`[q('#arena').getBoundingClientRect().bottom,
+        all('.ally-aim').at(-1).getBoundingClientRect().bottom,all('.ally-aim').length]`);
       assert(bottom <= h + 1, 'Arena below the viewport ' + [w, h, bottom]);
       assert(aim <= h + 1, 'Targeting below the viewport ' + [w, h, aim]);
       assert.equal(count, turn.team.length);
@@ -136,6 +136,7 @@ export async function journeys({ cdp, js, fresh, reload, shot }) {
       assert.deepEqual(next.profile.species, profile.species);
     }
 
+    if (expected.win) await js("action('pause')");
     await js("click('#home');action('new');if(q('dialog').open)action('new-confirm')");
     const started = await read();
     assert.equal(started.run.phase, 'egg');

@@ -1,0 +1,224 @@
+/* DigiTD · valores de referência → funções → componentes. */
+@font-face {
+  font-family: Oxanium;
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url('fonts/Oxanium.ttf') format('truetype');
+}
+
+:root {
+  color-scheme: dark;
+  /* Referências cromáticas. Conservar os pontos de partida da v3. */
+  --ref-midnight: #050c18;
+  --ref-navy-950: #09131f;
+  --ref-navy-900: #0b1b2c;
+  --ref-navy-850: #102439;
+  --ref-navy-800: #142c42;
+  --ref-navy-750: #19354d;
+  --ref-navy-700: #20425b;
+  --ref-navy-600: #31546c;
+  --ref-navy-500: #4c7492;
+  --ref-navy-400: #6d91aa;
+  --ref-navy-300: #91afc4;
+  --ref-navy-200: #bcd0de;
+  --ref-navy-100: #dbe9f5;
+  --ref-snow: #f0f7fc;
+  --ref-white: #fff;
+  --ref-black: #000;
+  --ref-mint-100: #caffec;
+  --ref-mint-200: #8cf2c6;
+  --ref-mint-300: #5fedbd;
+  --ref-mint-400: #3dddae;
+  --ref-mint-700: #17826b;
+  --ref-mint-900: #073734;
+  --ref-mint-950: #042b2c;
+  --ref-gold-100: #fff4b8;
+  --ref-gold-200: #ffda87;
+  --ref-gold-300: #ffc453;
+  --ref-gold-600: #af5b1b;
+  --ref-sky-200: #90dcff;
+  --ref-sky-400: #46bffd;
+  --ref-sky-700: #196794;
+  --ref-lilac-200: #d6baff;
+  --ref-lilac-400: #b385ff;
+  --ref-lilac-800: #503784;
+  --ref-coral-200: #ffada6;
+  --ref-coral-300: #ff827e;
+  --ref-coral-600: #aa344c;
+  --ref-coral-950: #410f25;
+  /* Cores do cenário sem função de leitura. */
+  --ref-dusk: #122552;
+  --ref-lagoon: #145e70;
+  --ref-berry: #33204f;
+  --ref-abyss: #131027;
+
+  /* Superfícies, texto e conteúdo do jogo. */
+  --ui-world: var(--ref-navy-950);
+  --ui-dark: var(--ref-midnight);
+  --ui-deep: var(--ref-navy-900);
+  --ui-panel: var(--ref-navy-850);
+  --ui-layer: var(--ref-navy-800);
+  --ui-raised: var(--ref-navy-750);
+  --ui-hover: var(--ref-navy-700);
+  --ui-seam: var(--ref-navy-600);
+  --ui-edge: var(--ref-navy-400);
+  --ui-ink: var(--ref-snow);
+  --ui-muted: var(--ref-navy-200);
+  --ui-faint: var(--ref-navy-300);
+  --ui-on-action: var(--ref-mint-950);
+  --ui-action: var(--ref-mint-200);
+  --ui-action-hot: var(--ref-mint-100);
+  --ui-action-down: var(--ref-mint-400);
+  --ui-success: var(--ref-mint-200);
+  --ui-life: var(--ref-mint-300);
+  --ui-gold: var(--ref-gold-200);
+  --ui-focus: var(--ref-gold-100);
+  --ui-info: var(--ref-sky-200);
+  --ui-charge: var(--ref-sky-400);
+  --ui-evolution: var(--ref-lilac-200);
+  --ui-danger: var(--ref-coral-200);
+  --ui-loss: var(--ref-coral-300);
+  --ui-on-danger: var(--ref-coral-950);
+  --ui-shade: color-mix(in srgb, var(--ui-dark) 78%, transparent);
+  --ui-light: color-mix(in srgb, var(--ref-white) 12%, transparent);
+  --ui-halo: color-mix(in srgb, var(--ui-action) 18%, transparent);
+  --ui-terrain: var(--ref-mint-200);
+  --ui-boss: var(--ref-gold-200);
+  --ui-grid: color-mix(in srgb, var(--ui-info) 6%, transparent);
+
+  /* Tipografia, espaçamento, áreas seguras e movimento. */
+  --font-display: Oxanium, system-ui, sans-serif;
+  --font-body: system-ui, 'Segoe UI', sans-serif;
+  --type-flag: 0.75rem;
+  --type-meta: 0.875rem;
+  --type-body: 1rem;
+  --type-action: 1.125rem;
+  --type-name: clamp(1.125rem, 1rem + 0.5vw, 1.5rem);
+  --type-scene: clamp(1.5rem, 1.17rem + 1.4vw, 2.5rem);
+  --type-hero: clamp(2.25rem, 1.6rem + 3vw, 4rem);
+  --weight-regular: 450;
+  --weight-label: 600;
+  --weight-bold: 700;
+  --weight-display: 800;
+  --leading-title: 1.12;
+  --leading-short: 1.25;
+  --leading-body: 1.45;
+  --tracking: 0.1em;
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+  --sp-10: 40px;
+  --sp-12: 48px;
+  --gutter: clamp(var(--sp-3), 3.3vw, var(--sp-12));
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  --window: 100vh;
+  --touch: 48px;
+  --target: var(--touch);
+  --radius-s: 4px;
+  --radius-m: 8px;
+  --radius-l: 12px;
+  --bevel: 4px;
+  --ring: 3px;
+  --time-press: 80ms;
+  --time-state: 140ms;
+  --layer-bar: 2;
+  --layer-hint: 5;
+
+  /* Contratos de componentes. */
+  --btn-fill: var(--ui-raised);
+  --btn-text: var(--ui-ink);
+  --btn-edge: var(--ui-edge);
+  --btn-foot: var(--ui-dark);
+  --btn-primary: var(--ui-action);
+  --btn-primary-ink: var(--ui-on-action);
+  --btn-primary-foot: var(--ref-mint-700);
+  --card-fill: var(--ui-panel);
+  --card-seam: var(--ui-seam);
+  --card-pad: clamp(var(--sp-3), 1.55vw, var(--sp-6));
+  --bar-track: var(--ui-dark);
+  --bar-height: 8px;
+  --bar-compact: 5px;
+  --portrait: 52px;
+  --icon: 20px;
+  --stage-max: 1200px;
+  --modal-width: 520px;
+  --arena-ratio: 360 / 570;
+  --panel-shadow: 0 5px 0 var(--ui-dark), 0 12px 28px var(--ui-shade);
+  --art-shadow: drop-shadow(0 5px 0 var(--ui-shade));
+}
+@supports (height: 100dvh) {
+  :root {
+    --window: 100dvh;
+  }
+}
+@media (pointer: fine) and (min-width: 950px) {
+  :root {
+    --target: 44px;
+  }
+}
+:root:is([data-leitura], [data-texto]) {
+  font-size: 118%;
+}
+:root:is([data-leitura], [data-contraste]) {
+  --ui-ink: var(--ref-white);
+  --ui-muted: var(--ref-snow);
+  --ui-faint: var(--ref-navy-100);
+  --ui-world: var(--ref-black);
+  --ui-dark: var(--ref-black);
+  --ui-panel: var(--ref-navy-950);
+  --ui-layer: var(--ref-navy-900);
+  --ui-edge: var(--ref-navy-200);
+  --ui-seam: var(--ref-navy-400);
+  --ui-focus: var(--ref-gold-200);
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --time-press: 0ms;
+    --time-state: 0ms;
+  }
+}
+
+/* Pigmentos do cenário desenhado em baixa resolução. Sem função de UI. */
+:root {
+  --art-zenith: #111a48;
+  --art-cobalt: #164d89;
+  --art-aqua: #42b5c3;
+  --art-mist: #a9ebce;
+  --art-peach: #ffb67a;
+  --art-water: #185984;
+  --art-ray: #ffda8b;
+  --art-sun: #fff3bd;
+  --art-cloud: #93dcdc;
+  --art-cloud-light: #e1fbc7;
+  --art-cloud-dark: #4caabf;
+  --art-range: #568fa8;
+  --art-peak: #87c9cd;
+  --art-rock: #326f8e;
+  --art-hill: #194a70;
+  --art-pine: #133357;
+  --art-trees: #102441;
+  --art-iris: #4ecdbd;
+  --art-haze: #268e9c;
+  --art-turf: #6ad273;
+  --art-leaf: #2b9a6d;
+  --art-grass: #b9ec71;
+  --art-shrub: #125257;
+  --art-ground-shadow: #0a1e33;
+  --art-slate: #162640;
+  --art-stone: #233c55;
+  --art-tile: #315363;
+  --art-glint: #ecffca;
+  --art-moss: #1a6c62;
+  --art-magic: #61f2de;
+  --art-trail: #428cb4;
+  --art-petal: #ffc45c;
+  --art-pink: #ff9086;
+}

@@ -28,21 +28,25 @@ export async function controls({ cdp, js, fresh, reload, sleep, shot, downloads 
     if(!b.contains(document.elementFromPoint(x,y)))throw Error('Button covered: ${selector}');
     return {x,y};
   })()`);
-  const press = async (point, mobile, count = 1) => {
+  const press = async (point, mobile, count = 1, at) => {
     if (mobile) {
-      await cdp('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
-      await cdp('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await cdp('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point], timestamp: at });
+      await cdp('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [], timestamp: at && at + 0.012 });
     } else {
       const mouse = { ...point, button: 'left', clickCount: count };
-      await cdp('Input.dispatchMouseEvent', { type: 'mousePressed', ...mouse });
-      await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', ...mouse });
+      await cdp('Input.dispatchMouseEvent', { type: 'mousePressed', timestamp: at, ...mouse });
+      await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', timestamp: at && at + 0.012, ...mouse });
     }
   };
   const pair = async (sel, mobile) => {
     const point = await center(sel);
-    await press(point, mobile);
-    await sleep(mobile ? 105 : 80);
-    await press(point, mobile, 2);
+    // Give both physical gestures explicit timestamps. Waiting on CDP also includes
+    // paint and layout time, which can put the second tap outside the 180 ms guard.
+    const delay = mobile ? 105 : 80;
+    const at = Date.now() / 1000;
+    await press(point, mobile, 1, at);
+    await sleep(delay);
+    await press(point, mobile, 2, at + delay / 1000);
     await sleep(60);
   };
   const state = () => js('state()');
@@ -62,7 +66,7 @@ export async function controls({ cdp, js, fresh, reload, sleep, shot, downloads 
     const original = await shop(w, h);
     await js("click('#home')");
     if (w === 320) {
-      await js(`q('[data-pref=large-text]').click();scrollTo(0,56)`);
+      await js(`action('settings');click('[data-pref=large-text]');click('#closeModal');scrollTo(0,56)`);
       assert(await js("document.body.classList.contains('large-text')"));
     }
     await pair('[data-act=new]', w < 600);
@@ -180,10 +184,10 @@ export async function controls({ cdp, js, fresh, reload, sleep, shot, downloads 
   await js("click('#closeModal');action('back-to-run');tick(300)");
   assert.deepEqual(await reading(), battle);
   assert.deepEqual(await state(), before);
-  await js("action('pause');click('#collection');tick(300);action('back-to-run')");
+  await js("action('pause');action('team-data');click('#collection');tick(300);action('back-to-run')");
   assert.equal((await reading())[0], battle[0]);
   assert.equal((await reading())[1], 'false');
-  await js("click('#home');action('resume')");
+  await js("action('pause');click('#home');action('resume')");
   assert.equal(+(await reading())[3], 0);
   assert.deepEqual(await state(), before);
   console.log('PASS XP boundary, egg objective, species sheet, collection pause, aiming and checkpoint');

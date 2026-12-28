@@ -7,15 +7,16 @@
     "test:sync": "node cloud-sync-test.mjs && node save-reconcile-test.mjs",
     "test:sync:browser": "node browser-cloud-v3.mjs",
     "test:journeys": "node browser-v3.mjs --journeys",
+    "test:ui": "node browser-v3.mjs --ui",
     "test:controls": "node browser-v3.mjs --controls",
     "test:recovery": "node browser-save-regression-test.mjs",
     "test:preview": "node preview-test.mjs",
     "test:isolation": "node browser-isolation-test.mjs",
     "test:balance": "node balance-v3.mjs 100 && node balance-v3.mjs 25 shop && node balance-v3.mjs 25 random",
     "test:legacy:browser": "node browser-test.mjs",
-    "test:local": "npm test && npm run test:preview && npm run test:sync && npm run test:legacy && npm run test:isolation && npm run test:recovery && npm run test:browser && npm run test:controls && npm run test:journeys",
+    "test:local": "npm test && npm run test:preview && npm run test:sync && npm run test:legacy && npm run test:isolation && npm run test:recovery && npm run test:browser && npm run test:controls && npm run test:journeys && npm run test:ui",
     "start": "node serve.mjs"
   },
-  "version": "0.3.3",
+  "version": "0.3.4",
   "private": true
 }
