@@ -1,0 +1,449 @@
+/* Mesmo palco para o combate e o intervalo entre ondas. A largura útil se
+   mantém alinhada do topo à base, inclusive quando há recortes nas bordas. */
+.f-world {
+  --f-span: min(100%, max(720px, calc(var(--window) * 1.48)), 1620px);
+  --f-pad: clamp(8px, calc(var(--window) * .015), 20px);
+  --f-side: clamp(12px, 3vw, 36px);
+  --f-gap: clamp(6px, calc(var(--window) * .013), 14px);
+  --f-ally: clamp(36px, calc(var(--window) * .077), 88px);
+  --f-wall: clamp(16px, calc(var(--window) * .038), 36px);
+  --f-energy: var(--art-magic);
+  --f-filter: none;
+  --f-earth: var(--ui-world);
+  --f-fade: color-mix(in srgb, var(--f-earth) 95%, transparent);
+  --f-shadow: 0 1px 2px var(--ui-dark), 0 1px 5px var(--ui-dark);
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  grid-template-rows: auto minmax(0,1fr) auto;
+  height: var(--window);
+  padding: calc(var(--safe-t) + var(--f-pad)) calc(var(--safe-r) + var(--f-side))
+    calc(var(--safe-b) + var(--f-pad) + 4px) calc(var(--safe-l) + var(--f-side));
+  background: var(--f-earth);
+}
+.f-world.f-ice {
+  --f-filter: hue-rotate(64deg) saturate(1.15);
+  --f-earth: var(--ref-dusk);
+  --f-energy: var(--ref-sky-200);
+}
+.f-world.f-ruins {
+  --f-filter: hue-rotate(-102deg) saturate(1.12);
+  --f-earth: var(--ref-coral-950);
+  --f-energy: var(--ref-gold-200);
+}
+.f-world.f-rift {
+  --f-filter: hue-rotate(-151deg) saturate(1.55) brightness(.77);
+  --f-earth: var(--ref-coral-950);
+  --f-energy: var(--ref-coral-200);
+  --art-core: var(--ref-coral-300);
+  --art-core-track: var(--ref-coral-200);
+  --art-core-shadow: var(--ref-coral-600);
+  --art-core-outline: var(--ref-coral-300);
+  --art-core-glint: var(--ref-gold-100);
+}
+.f-world.f-core {
+  --f-filter: hue-rotate(129deg) saturate(1.35) brightness(.86);
+  --f-earth: var(--ref-abyss);
+  --f-energy: var(--ref-lilac-200);
+}
+.f-world::before,
+.f-world::after,
+.f-scenery {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.f-world::before {
+  z-index: -3;
+  background: var(--v-forest) center top / 100% max(100%, 116vw) no-repeat;
+  filter: var(--f-filter);
+}
+.f-world::after {
+  z-index: -1;
+  background:
+    linear-gradient(to bottom, var(--f-fade), transparent calc(104px + var(--safe-t) + 1rem)),
+    linear-gradient(to top, var(--f-fade), color-mix(in srgb, var(--f-earth) 68%, transparent)
+      calc(44px + var(--safe-b)), transparent calc(var(--safe-b) + var(--f-ally) + var(--f-wall) + 108px)),
+    linear-gradient(to right, var(--ui-shade) -24%, transparent 16%, transparent 84%, var(--ui-shade) 124%);
+}
+.f-scenery {
+  z-index: -2;
+}
+.f-scenery svg {
+  position: absolute;
+  width: clamp(17px, 5.8vmin, 64px);
+  filter: drop-shadow(0 3px 2px var(--ui-shade));
+}
+.f-scenery svg:nth-child(1) { top: 17%; left: 0; }
+.f-scenery svg:nth-child(2) { top: 58%; left: 0; transform: scale(.8); transform-origin: left; }
+.f-scenery svg:nth-child(3) { top: 12%; right: 0; transform: translateX(8%) scale(-.84,.84); }
+.f-scenery svg:nth-child(4) { top: 49%; right: 0; transform: scaleX(-1); }
+.f-world > :is(.f-hud,.f-team,.f-play) {
+  width: var(--f-span);
+  min-width: 0;
+  justify-self: center;
+}
+.f-play {
+  position: relative;
+  min-height: 0;
+}
+.f-play .f-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.f-world > .f-hud {
+  anchor-name: --battle-hud;
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-area: auto;
+  grid-template-columns: var(--touch) minmax(0,1fr) var(--touch);
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+  text-shadow: var(--f-shadow);
+}
+/* A troca de alvo mantém livres os cinco postos e os especiais manuais.
+   O cabeçalho cresce quando o usuário amplia o texto. */
+#main[data-page="battle"] ~ #toast {
+  top: calc(var(--safe-t) + max(56px, 3.4rem) + clamp(4px, 1.5dvh, 20px));
+  bottom: auto;
+}
+@supports (top: anchor(bottom)) {
+  #main[data-page="battle"] ~ #toast {
+    position-anchor: --battle-hud;
+    top: calc(anchor(bottom) + 4px);
+  }
+}
+
+.f-mission {
+  display:grid;
+  justify-items:center;
+  text-align:center;
+  gap:4px;
+}
+.f-mission h1 {
+  font-size:clamp(1rem,1.65vw,1.55rem);
+  line-height:1.16;
+  text-wrap:balance;
+}
+.f-summary, .f-foes {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:4px;
+}
+.f-summary {
+  flex-wrap:wrap;
+  gap:2px 12px;
+  font:var(--weight-bold) clamp(.8125rem,1.23vw,1.125rem)/1.15 var(--font-display);
+  color:var(--ui-ink);
+}
+.f-summary:empty { display:none; }
+.f-foes .icon { --icon:1em; }
+.f-hud .btn:is(.f-pause,.f-speed) {
+  --icon:clamp(22px,2.3vw,32px);
+  width:var(--touch);
+  min-height:var(--touch);
+  min-width:var(--touch);
+  padding:0;
+  flex-direction:column;
+  gap:0;
+  border:none;
+  box-shadow:none;
+  background:none;
+  color:var(--ui-ink);
+  text-shadow:var(--f-shadow);
+}
+.f-hud .icon { display:block; filter:drop-shadow(0 2px 2px var(--ui-dark)); }
+.f-speed span {
+  margin-left:.8em;
+  font-weight:800;
+  line-height:1;
+  color:var(--ui-gold);
+  font-size:clamp(.75rem,.9vw,.9375rem);
+}
+.f-hud .btn:active { background-color:var(--ui-shade); }
+@media (hover:hover) {
+  .f-hud .btn:hover { color:var(--ui-action-hot); background-color:var(--ui-shade); }
+}
+
+/* M — o feixe não representa um segundo recurso. A altura e a cor respondem
+   ao espaço útil e ao bioma. O contato acompanha a origem real do golpe. */
+.f-team {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: var(--f-gap);
+}
+.f-shield {
+  position: relative;
+  height: var(--f-wall);
+  color: var(--f-energy);
+  pointer-events: none;
+}
+.f-energy {
+  position: absolute;
+  inset: 7% 4px;
+  color: color-mix(in srgb, var(--f-energy) 62%, var(--ref-white));
+  background: linear-gradient(
+    color-mix(in srgb, var(--f-energy) 52%, transparent),
+    color-mix(in srgb, var(--f-energy) 13%, transparent) 67%,
+    color-mix(in srgb, var(--f-energy) 43%, transparent));
+  border-block: 2px solid currentColor;
+  box-shadow: 0 0 11px color-mix(in srgb, var(--f-energy) 43%, transparent),
+    inset 0 0 7px color-mix(in srgb, var(--f-energy) 23%, transparent);
+}
+.f-energy svg {
+  display: block;
+  opacity: .38;
+}
+.f-emitter {
+  position: absolute;
+  top: -10%;
+  left: calc(var(--f-wall) * -.17);
+  height: 118%;
+  filter: drop-shadow(0 1px 2px var(--ui-dark));
+}
+.f-emitter:last-of-type { left: auto; right: calc(var(--f-wall) * -.17); transform: scaleX(-1); }
+.f-contact {
+  position: absolute;
+  top: 40%;
+  left: var(--hit-x);
+  transform: translate(-50%, -50%);
+  height: 100%;
+  aspect-ratio: 1;
+  border: 2px solid var(--ref-white);
+  border-radius: 50%;
+  background: radial-gradient(var(--ref-white) 15%, var(--f-energy) 17%, transparent 69%);
+  box-shadow: 0 0 15px var(--f-energy);
+}
+.f-contact::before, .f-contact::after {
+  position: absolute;
+  content: '';
+  inset: -22%;
+  background: linear-gradient(90deg, transparent 47%, var(--ref-white) 47% 53%, transparent 53%),
+    linear-gradient(transparent 47%, var(--ref-white) 47% 53%, transparent 53%);
+}
+.f-contact::after { inset: -3%; transform: rotate(45deg); }
+
+
+/* A grade de cinco colunas não varia com a forma. A mira e o especial
+   têm alvos independentes. No automático fica visível apenas a energia. */
+.f-row {
+  display:grid;
+  grid-template-columns:repeat(5,minmax(0,1fr));
+  gap:var(--sp-2);
+  margin-inline:-4px;
+}
+.f-post {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  align-content:start;
+  justify-self:center;
+  justify-items:center;
+  width:min(100%,max(5.5rem,var(--f-ally) * 1.4));
+  min-width:0;
+  container:f-post / inline-size;
+  color:var(--ui-ink);
+  font:800 clamp(.75rem,1.23vw,1rem)/1.12 var(--font-display);
+  text-shadow:var(--f-shadow);
+}
+.f-aim,.f-rest {
+  display:grid;
+  grid-template-rows:var(--f-ally) auto;
+  grid-template-columns:minmax(0,1fr);
+  justify-items:center;
+  gap:3px;
+}
+.f-aim {
+  position:relative;
+  min-height:var(--touch);
+  width:100%;
+  border-radius:var(--radius-m);
+}
+.f-post .art {
+  height:var(--f-ally);
+  width:min(100%,var(--f-ally));
+  object-position:center bottom;
+  filter:drop-shadow(0 3px 0 var(--ui-shade)) drop-shadow(0 1px 4px var(--ui-dark));
+}
+.f-tactic {
+  position:absolute;
+  top:0;
+  right:0;
+  display:grid;
+  place-items:center;
+  width:clamp(16px,calc(var(--f-ally) * .32),23px);
+  aspect-ratio:1;
+  border:1px solid currentColor;
+  border-radius:50%;
+  background:var(--ui-deep);
+  color:var(--ui-gold);
+  box-shadow:0 1px 2px var(--ui-dark);
+  pointer-events:none;
+}
+.f-tactic .icon { width:78%; height:78%; }
+.f-caption {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:3px 5px;
+  min-width:min(100%,3em);
+  max-width:100%;
+  color:var(--ui-ink);
+  background:color-mix(in srgb,var(--ui-dark) 84%,transparent);
+  border-radius:var(--radius-s);
+  text-shadow:var(--f-shadow);
+}
+.f-caption .icon { --icon:1em; }
+.f-short { display:none; }
+.f-aim:focus-visible,.f-special:focus-visible { outline-offset:1px; }
+.f-aim:is(:active,:focus-visible) .f-caption,
+.f-rest.f-selected .f-caption {
+  color:var(--ui-action-hot);
+  background:var(--ui-layer);
+}
+.f-rest.f-selected .f-caption { box-shadow:0 2px 0 var(--ui-action); }
+.f-rest.f-selected .art { filter:drop-shadow(0 0 4px var(--ui-action)) drop-shadow(0 3px 0 var(--ui-shade)); }
+.f-auto, .f-special {
+  display:grid;
+  width:min(100%,5.25rem);
+  justify-items:center;
+  align-content:center;
+  gap:3px;
+  padding:1px 3px;
+  font-size:clamp(.75rem,1.1vw,.875rem);
+  color:var(--ui-gold);
+}
+.f-charge {
+  display:flex;
+  width:100%;
+  align-items:center;
+  gap:3px;
+  min-width:0;
+}
+.f-charge .icon {
+  --icon:.88em;
+  filter:drop-shadow(0 1px 1px var(--ui-dark));
+}
+.f-charge .v-bar.special {
+  display:block;
+  flex:1;
+  height:var(--bar-compact);
+  box-shadow:0 0 0 1px var(--ui-shade);
+}
+.f-auto-label { display:none; }
+.f-manual :is(.f-auto,.f-special) {
+  min-height:var(--touch);
+  margin-top:var(--sp-2);
+}
+.f-manual .f-auto-label { display:block; color:var(--ui-ink); }
+.f-special {
+  border:1px solid var(--ui-gold);
+  border-radius:var(--radius-m);
+  background:var(--ui-gold);
+  color:var(--ui-on-action);
+  text-shadow:none;
+  box-shadow:inset 0 -3px var(--ref-gold-600);
+}
+.f-special:disabled {
+  color:var(--ui-gold);
+  background:var(--ui-dark);
+  border-color:var(--ui-edge);
+  box-shadow:none;
+}
+.f-special:not(:disabled) .icon { filter:none; }
+.f-special:not(:disabled) .v-bar.special i { background:var(--ui-on-action); }
+.f-health {
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr) auto;
+  align-items:center;
+  gap:var(--sp-2);
+  padding-block:var(--sp-1);
+  font:800 clamp(.8125rem,1.3vw,1.125rem)/1.1 var(--font-display);
+  text-shadow:var(--f-shadow);
+}
+.f-health .icon { --icon:1em; color:var(--ui-life); }
+.f-health b { white-space:nowrap; font-weight:inherit; }
+@media (hover:hover) {
+  .f-aim:hover .f-caption { background:var(--ui-layer); color:var(--ui-action-hot); }
+  .f-aim:hover .art { filter:drop-shadow(0 0 4px var(--ui-action)) drop-shadow(0 3px 0 var(--ui-shade)); }
+  .f-special:not(:disabled):hover { background:var(--ui-focus); }
+}
+
+/* K3 mantém o cenário e a largura do combate, só reduz os postos. */
+.f-break {
+  --f-ally:clamp(38px,6.4dvh,60px);
+  --f-gap:clamp(4px, .72dvh, 8px);
+  --f-wall:clamp(18px,3dvh,28px);
+  --f-pad:clamp(6px,1.1dvh,14px);
+}
+.f-overlay {
+  width:min(calc(100% + 2 * var(--f-side)),680px);
+  min-width:0;
+  min-height:0;
+  height:100%;
+  justify-self:center;
+  align-self:stretch;
+}
+.f-break .f-health { padding:0; }
+.f-rest .f-caption { min-width:min(100%,2.4em); padding-block:2px; gap:3px; }
+@media (max-width:374px) {
+  .f-world { --f-side:8px; }
+  .f-row { margin-inline:0; }
+}
+@media (max-height:740px) {
+  .f-world:not(.f-break) { --f-gap:7px; }
+}
+@media (max-height:645px) {
+  .f-world { --f-gap:4px; --f-pad:5px; }
+  .f-break { --f-ally:33px; --f-wall:14px; --f-pad:3px; }
+  .f-health { padding-block:1px; }
+}
+@media (max-height:500px) {
+  .f-world { --f-ally:32px; --f-wall:15px; --f-pad:4px; }
+  .f-world.f-break { --f-ally:26px; --f-wall:12px; }
+  .f-play { min-height:90px; }
+  .f-world:not(.f-break) { min-height:calc(264px + 2.7rem + var(--safe-t) + var(--safe-b)); }
+  .f-aim { gap:1px; }
+  .f-health { padding-block:0; }
+  .f-hud .btn:is(.f-pause,.f-speed) .icon { --icon:20px; }
+}
+@container f-post (max-width:4rem) {
+  .f-caption { padding-inline:2px; }
+}
+@container f-post (max-width:3.35rem) {
+  .f-caption { padding-inline:0; }
+  .f-caption .f-full { display:none; }
+  .f-caption .f-short { display:inline; }
+  .f-fire { font-size:.75rem; }
+}
+@container f-post (max-width:2.7rem) {
+  .f-caption, .f-fire, .f-auto-label { font-size:30cqi; }
+}
+:root[data-contraste] .f-caption { background:var(--ui-dark); }
+@media (forced-colors:active) {
+  .f-world::before,.f-world::after,.f-scenery { display:none; }
+  .f-world :is(.f-aim,.f-special,.f-hud .btn) { border:1px solid ButtonText; }
+  .f-rest.f-selected .f-caption { border-bottom:3px solid Highlight; }
+  .f-energy { border-color:CanvasText; }
+}
+
+.f-cue,.f-guard {
+  position:absolute;z-index:2;left:50%;transform:translateX(-50%);top:0;
+  padding:2px 4px; color:var(--ui-gold);background:var(--ui-deep);
+  font:var(--weight-bold) var(--type-flag)/1.1 var(--font-display);border-radius:var(--radius-s);
+  pointer-events:none;
+}
+.f-cue { max-width:100%; overflow:hidden;white-space:nowrap; text-overflow:ellipsis; }
+.f-guard { top:50%; transform:translate(-50%,-50%);color:var(--ui-info);border:1px solid; }
+@media (prefers-reduced-motion:reduce) { .f-cue { display:none; } }
+[data-menos-movimento] .f-cue { display:none; }
