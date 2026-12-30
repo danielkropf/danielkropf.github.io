@@ -1,32 +1,30 @@
 <!doctype html>
 <html lang="pt-BR" data-tema="campo">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-    <meta name="theme-color" content="#091f1a" />
-    <title>DigiTD</title>
-    <link rel="preload" href="ui/fonts/Oxanium.ttf" as="font" type="font/ttf" crossorigin />
-    <link rel="license" href="ui/fonts/OFL.txt" title="Oxanium · SIL Open Font License" />
-    <link rel="stylesheet" href="ui/tokens.css?v=0.3.5" />
-    <link rel="stylesheet" href="ui/componentes.css?v=0.3.5" />
-    <link rel="stylesheet" href="v3.css?v=0.3.5" />
-    <link rel="stylesheet" href="ui/jogo.css?v=0.3.5" />
-    <link rel="stylesheet" href="ui/direcao.css?v=0.3.5" />
-    <link rel="stylesheet" href="ui/arena.css?v=0.3.5" />
-    <link rel="stylesheet" href="ui/entrada.css?v=0.3.5" />
-    <link rel="stylesheet" href="ui/album.css?v=0.3.5" />
-    <link rel="stylesheet" href="ui/preparo.css?v=0.3.5" />
-  </head>
-  <body>
-    <main id="main"></main>
-    <dialog id="modal" aria-label="Informações">
-      <div class="dialog-inner" id="modalContent"></div>
-    </dialog>
-    <dialog id="pauseMenu" aria-labelledby="pauseHeading"></dialog>
-    <div id="gameAnnouncement" class="sr-only" role="status" aria-atomic="true"></div>
-    <template id="version">Teste 0.3.5</template>
-    <noscript>Ative o JavaScript para jogar DigiTD.</noscript>
-    <script src="ui/arte.js?v=0.3.5"></script>
-    <script type="module" src="game-v3.js?v=0.3.5"></script>
-  </body>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0b211c">
+  <meta name="robots" content="noindex,nofollow">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>DigiTD · 2.0.0</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="ui/tokens.css?v=2.0.0">
+  <link rel="stylesheet" href="ui/componentes.css?v=2.0.0">
+  <link rel="stylesheet" href="ui/entrada.css?v=2.0.0">
+  <link rel="stylesheet" href="r2.0.0/ui/common.css">
+  <link rel="stylesheet" href="r2.0.0/ui/base.css">
+  <link rel="stylesheet" href="r2.0.0/ui/album.css">
+  <link rel="stylesheet" href="r2.0.0/ui/field.css">
+  <link rel="stylesheet" href="r2.0.0/ui/rewards.css">
+</head>
+<body>
+  <div id="main" tabindex="-1"><p class="v-load">Preparando a base…</p></div>
+  <noscript>Ative o JavaScript para jogar.</noscript>
+  <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+  <div id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+  <div id="announcer" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+  <input id="import-file" type="file" hidden accept=".json,application/json">
+  <script src="ui/arte.js?v=2.0.0"></script>
+  <script type="module" src="r2.0.0/app.js"></script>
+</body>
 </html>
